@@ -1,0 +1,5 @@
+# test overlay
+~/.codex-personal/auth.json
+
+~/notes/*.rtf
+~/.netrc

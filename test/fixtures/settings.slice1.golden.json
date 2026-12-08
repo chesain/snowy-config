@@ -1,0 +1,74 @@
+{
+  "env": {
+    "EXAMPLE_API_TOKEN": "dummy-secret-9f2c71ab",
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(npm test:*)",
+      "WebFetch(domain:docs.example.com)"
+    ],
+    "deny": [
+      "Read(~/.netrc)",
+      "Bash(rm -rf /:*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.npmrc)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.codex-personal/auth.json)",
+      "Read(~/notes/*.rtf)",
+      "Read(//**/.env)",
+      "Read(//**/.env.local)",
+      "Read(//**/.env.*.local)",
+      "Read(//**/.env.development)",
+      "Read(//**/.env.production)",
+      "Read(//**/.env.staging)",
+      "Read(//**/.env.test)"
+    ],
+    "defaultMode": "default",
+    "ask": [
+      "Bash(snowy env --reveal *)",
+      "Bash(*/snowy env --reveal *)"
+    ]
+  },
+  "model": "opus",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/bin/format-on-save.sh --fast",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/dev/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "example-plugin@example-marketplace": true,
+    "other-plugin@example-marketplace": false
+  },
+  "effortLevel": "high",
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/dev/bin/statusline.sh"
+  },
+  "theme": "dark",
+  "verbose": false
+}

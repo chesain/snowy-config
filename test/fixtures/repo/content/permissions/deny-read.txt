@@ -1,0 +1,11 @@
+# Personal login stores that no project needs an agent to read.
+# Claude Code: generated as permissions.deny "Read(<path>)" rules. Programs that
+# use these files (git, ssh, gh, npm, docker) keep working.
+# Codex: not denied in its sandbox (that would break those programs); see docs/03 §Credentials.
+# Project secrets (.env, service configs) are intentionally NOT listed.
+~/.ssh/**
+~/.config/gh/hosts.yml
+~/.netrc
+~/.npmrc
+~/.docker/config.json
+~/.codex/auth.json

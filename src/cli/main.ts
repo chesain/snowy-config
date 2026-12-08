@@ -1,0 +1,205 @@
+// snowy command line. No argument library: subcommands, --flags, exit codes
+// 0 ok, 1 failure or refusal, 2 usage error.
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolvePaths } from '../core/paths.ts';
+import { makeOutput } from '../core/redact.ts';
+import type { Output } from '../core/redact.ts';
+import { formatDoctor, runDoctor } from '../slice1/doctor.ts';
+import { applySlice1, backupList, backupRestore, cleanupCcdeck, switchOff, switchOn, uninstall } from '../slice1/ops.ts';
+import type { Ctx, Feature } from '../slice1/ops.ts';
+import type { OsascriptRunner, TrashMover } from '../slice1/ccdeck.ts';
+import { collectSecrets } from '../core/redact.ts';
+import { envCommand, revealCommand } from '../env/command.ts';
+import { readJson } from '../core/jsonfile.ts';
+
+export const VERSION = '0.1.0';
+
+const HELP = `snowy ${VERSION}: one setup for Claude Code and Codex
+
+Usage:
+  snowy doctor [--json] [--days N]            read-only health report (hooks, deny rules,
+                                              ccdeck leftovers, managed policy, hook cost)
+  snowy switch dead-hooks on|off [--dry-run]  remove / restore the ccdeck and cc-status hooks
+  snowy switch cred-deny on|off [--dry-run]   add / remove snowy's credential-store deny rules
+  snowy switch env-mask on|off [--dry-run]    .env read denies, an ask rule for --reveal, the
+                                              ~/.claude/CLAUDE.md block, the ~/.local/bin/snowy link
+  snowy cleanup ccdeck [--dry-run]            move ccdeck leftovers to the Trash
+  snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck
+  snowy install [--dry-run]                   apply every implemented slice (today: slice1)
+  snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
+  snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
+  snowy uninstall [--dry-run]                 undo every snowy change, newest first
+  snowy backup list [--json]                  list journal entries
+  snowy backup restore <id> [--dry-run]       undo one journal entry
+
+Every change is backed up and journaled in $XDG_DATA_HOME/snowy (default
+~/.local/share/snowy). --dry-run writes nothing. SNOWY_HOME replaces the home
+folder for trial runs; then the Trash is $SNOWY_HOME/.Trash and Finder is never used.
+
+Exit codes: 0 ok, 1 failure or refusal, 2 usage error.`;
+
+export type MainOpts = {
+  env?: NodeJS.ProcessEnv;
+  stdout?: (s: string) => void;
+  stderr?: (s: string) => void;
+  trash?: TrashMover;
+  osascript?: OsascriptRunner;
+  now?: () => Date;
+  cwd?: string;
+};
+
+type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
+
+const VALUE_FLAGS = new Set(['--reveal', '--file']);
+
+const KNOWN = new Set(['--dry-run', '--json']);
+
+function parse(argv: string[]): Parsed {
+  const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '-h' || a === '--help') p.help = true;
+    else if (a === '-V' || a === '--version') p.version = true;
+    else if (a === '--days' || a.startsWith('--days=')) {
+      const v = a.includes('=') ? a.slice(7) : argv[++i];
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 3650) p.error = '--days needs a whole number of days (1-3650)';
+      else p.days = n;
+    } else if (VALUE_FLAGS.has(a.split('=')[0])) {
+      const name = a.split('=')[0];
+      const v = a.includes('=') ? a.slice(name.length + 1) : argv[++i];
+      if (!v || v.startsWith('--')) p.error = `${name} needs a value`;
+      else p.values.set(name, v);
+      p.flags.add(name);
+    } else if (a.startsWith('-')) {
+      if (KNOWN.has(a)) p.flags.add(a);
+      else p.error = `unknown option ${a}`;
+    } else p.args.push(a);
+  }
+  return p;
+}
+
+function usage(o: Output, msg: string): number {
+  o.err(`snowy: ${msg}`);
+  o.err('Run `snowy --help` for usage.');
+  return 2;
+}
+
+function allow(o: Output, p: Parsed, flags: string[]): boolean {
+  for (const f of p.flags) {
+    if (!flags.includes(f)) {
+      usage(o, `${f} is not valid for \`${p.args.join(' ')}\``);
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function main(argv: string[], opts: MainOpts = {}): Promise<number> {
+  const o = makeOutput(opts.stdout ?? ((s) => process.stdout.write(s)), opts.stderr ?? ((s) => process.stderr.write(s)));
+  const p = parse(argv);
+  if (p.version) {
+    o.out(VERSION);
+    return 0;
+  }
+  if (p.help || p.args.length === 0) {
+    o.out(HELP);
+    return p.help ? 0 : 2;
+  }
+  if (p.error) return usage(o, p.error);
+  const paths = resolvePaths(opts.env ?? process.env);
+  const ctx: Ctx = { paths, o, trash: opts.trash, osascript: opts.osascript, now: opts.now };
+  const dry = p.flags.has('--dry-run');
+  const [cmd, a1, a2, ...rest] = p.args;
+  try {
+    switch (cmd) {
+      case 'doctor': {
+        if (p.args.length > 1) return usage(o, 'doctor takes no arguments');
+        if (!allow(o, p, ['--json'])) return 2;
+        // collect env values first so nothing below can print them
+        try {
+          collectSecrets(readJson(paths.claudeSettings).data, o.secrets);
+        } catch {
+          /* doctor reports the problem */
+        }
+        const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH });
+        if (p.flags.has('--json')) o.out(JSON.stringify(report, null, 2));
+        else for (const line of formatDoctor(report, paths)) o.out(line);
+        return 0;
+      }
+      case 'switch': {
+        if (!['dead-hooks', 'cred-deny', 'env-mask'].includes(a1) || !['on', 'off'].includes(a2) || rest.length) return usage(o, 'usage: snowy switch dead-hooks|cred-deny|env-mask on|off [--dry-run]');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return a2 === 'on' ? switchOn(ctx, a1 as Feature, dry) : switchOff(ctx, a1 as Feature, dry);
+      }
+      case 'cleanup': {
+        if (a1 !== 'ccdeck' || a2 !== undefined) return usage(o, 'usage: snowy cleanup ccdeck [--dry-run]');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return cleanupCcdeck(ctx, dry);
+      }
+      case 'apply': {
+        if (a1 !== 'slice1' || a2 !== undefined) return usage(o, 'usage: snowy apply slice1 [--dry-run]');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return applySlice1(ctx, dry);
+      }
+      case 'install': {
+        // install = apply every implemented slice; today that is slice1
+        if (p.args.length > 1) return usage(o, 'install takes no arguments');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return applySlice1(ctx, dry);
+      }
+      case 'env': {
+        const cwd = opts.cwd ?? process.cwd();
+        if (p.flags.has('--reveal')) {
+          if (!allow(o, p, ['--reveal', '--file'])) return 2;
+          if (p.args.length > 1) return usage(o, 'usage: snowy env --reveal KEY [--file F]');
+          return revealCommand(o, o.raw, cwd, p.values.get('--reveal')!, p.values.get('--file'));
+        }
+        if (!allow(o, p, ['--json'])) return 2;
+        return envCommand(o, cwd, p.args.slice(1), p.flags.has('--json'));
+      }
+      case 'uninstall': {
+        if (p.args.length > 1) return usage(o, 'uninstall takes no arguments');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return uninstall(ctx, dry);
+      }
+      case 'backup': {
+        if (a1 === 'list' && a2 === undefined) {
+          if (!allow(o, p, ['--json'])) return 2;
+          return backupList(ctx, p.flags.has('--json'));
+        }
+        if (a1 === 'restore' && a2 && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return backupRestore(ctx, a2, dry);
+        }
+        return usage(o, 'usage: snowy backup list | snowy backup restore <id>');
+      }
+      default:
+        return usage(o, `unknown command ${cmd}`);
+    }
+  } catch (e: any) {
+    o.err(`snowy: ${e?.message ?? e}`);
+    return 1;
+  }
+}
+
+function isEntry(): boolean {
+  const meta = import.meta as any;
+  if (typeof meta.main === 'boolean') return meta.main;
+  try {
+    return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntry()) {
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (e: any) => {
+      if (e?.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+      throw e;
+    });
+  }
+  process.exitCode = await main(process.argv.slice(2));
+}

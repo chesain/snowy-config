@@ -1,0 +1,11 @@
+# Common .env file names. Claude: generated as permissions.deny "Read(<path>)" rules,
+# so direct reads are refused and the instructions point to `snowy env` (masked view).
+# `//` anchors at the filesystem root, so these match in every repo.
+# .env.example, .env.sample and .env.template are deliberately NOT listed.
+//**/.env
+//**/.env.local
+//**/.env.*.local
+//**/.env.development
+//**/.env.production
+//**/.env.staging
+//**/.env.test

@@ -1,0 +1,33 @@
+#!/bin/sh
+# snowy launcher: find the repo (following symlinks), check node, run the TypeScript CLI.
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+repo=$(cd "$(dirname "$self")/.." && pwd -P)
+
+node=${SNOWY_NODE:-node}
+if ! command -v "$node" >/dev/null 2>&1; then
+  echo "snowy: node not found; snowy needs Node.js 22.18 or newer" >&2
+  exit 127
+fi
+ver=$("$node" --version 2>/dev/null || echo v0.0.0)
+ver=${ver#v}
+major=${ver%%.*}
+rest=${ver#*.}
+minor=${rest%%.*}
+case $major$minor in
+  *[!0-9]*|'') major=0 minor=0 ;;
+esac
+if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$minor" -lt 18 ]; }; then
+  echo "snowy: Node.js $ver is too old; snowy needs 22.18 or newer (TypeScript type stripping)" >&2
+  exit 1
+fi
+
+exec "$node" --disable-warning=ExperimentalWarning "$repo/src/cli/main.ts" "$@"
