@@ -1,6 +1,6 @@
-# Milou
+# snowy-config
 
-Milou is a personal, standard setup for AI-assisted development. **Claude Code** and **Codex CLI** are both first-class agents. Everything is defined once here and installed into each agent in its native format:
+snowy-config is a personal, standard setup for AI-assisted development. **Claude Code** and **Codex CLI** are both first-class agents. Everything is defined once here and installed into each agent in its native format:
 - instructions, skills and subagents
 - hooks, MCP servers and permissions
 - status line and notifications
@@ -14,9 +14,9 @@ It works in a plain terminal. Harnesses such as herdr, tmux and iTerm2, and the 
 | Doc | What |
 |---|---|
 | [docs/SUMMARY.md](docs/SUMMARY.md) | One page: what exists, keep/cut, recommended stack, **decisions to make** |
-| [docs/01-portability.md](docs/01-portability.md) | Claude Code ↔ Codex mapping for every primitive, with citations; why Milou uses a thin generator |
+| [docs/01-portability.md](docs/01-portability.md) | Claude Code ↔ Codex mapping for every primitive, with citations; why snowy uses a thin generator |
 | [docs/02-landscape.md](docs/02-landscape.md) | Tools sorted into layers and scored; what we adopt (tool, pattern or idea) |
-| [docs/03-architecture.md](docs/03-architecture.md) | Layers, repo layout, `milou` commands, the single event pipeline, latency budget, migration, testing, ranked additions |
+| [docs/03-architecture.md](docs/03-architecture.md) | Layers, repo layout, `snowy` commands, the single event pipeline, latency budget, migration, testing, ranked additions |
 | [docs/04-session-tree.md](docs/04-session-tree.md) | Feature A: the session tree (repo → worktree → session → fork/subagent) |
 | [docs/05-turn-review.md](docs/05-turn-review.md) | Feature B: review in VS Code what each agent turn changed, plus the pace guard |
 | [docs/06-roadmap.md](docs/06-roadmap.md) | Thin, reversible slices; slice 1 takes under a day |
@@ -28,12 +28,12 @@ It works in a plain terminal. Harnesses such as herdr, tmux and iTerm2, and the 
 | `docs/` | Design and research | yes |
 | `content/`, `src/`, `shim/`, `adapters/`, `vscode/`, `tui/`, `test/` (planned) | Canonical content, CLI and daemon, Codex hook client, surface adapters, tests | yes |
 | `local/` | Machine-specific data: inventory (`inventory.json`, `inventory.md`), raw evidence, helper briefs, and the **work overlay** (anything employer-specific) | **no** (gitignored) |
-| `~/.config/milou`, `~/.local/share/milou`, `~/.local/state/milou` (planned) | Config, journal and backups, runtime state (XDG) | — |
+| `~/.config/snowy`, `~/.local/share/snowy`, `~/.local/state/snowy` (planned) | Config, journal and backups, runtime state (XDG) | — |
 
 ## Principles
 
 1. One source of truth; each agent receives its native format.
 2. Harness-independent core. Hooks fail open and stay fast (p95 under 50 ms, and no Node process per event).
-3. Milou edits only the keys it owns, never whole files, and every change is backed up and journaled.
+3. snowy edits only the keys it owns, never whole files, and every change is backed up and journaled.
 4. Org policy is read, respected and never worked around. Work-specific content stays in `local/`.
 5. Defaults come from measured usage, not generic best practice.

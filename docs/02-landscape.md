@@ -11,7 +11,7 @@ Tools compete only within their own layer. Scores and facts were checked 2026-12
 
 | Question | Answer |
 |---|---|
-| Keep herdr, switch, or go harness-free? | **Keep herdr, but only as an adapter.** Milou's core emits one event feed, and herdr reads it. herdr runs both agents unmodified, persists sessions, has a 102-method socket API with an event stream, and every existing add-on targets it. Its risks are why Milou must not depend on it:<br>• No stable release since 0.9.5 (2026-10-14).<br>• The vendor is investing in the new Herdr app.<br>• The sidebar can't nest.<br>• Claude and Codex state is partly screen-scraped. |
+| Keep herdr, switch, or go harness-free? | **Keep herdr, but only as an adapter.** snowy's core emits one event feed, and herdr reads it. herdr runs both agents unmodified, persists sessions, has a 102-method socket API with an event stream, and every existing add-on targets it. Its risks are why snowy must not depend on it:<br>• No stable release since 0.9.5 (2026-10-14).<br>• The vendor is investing in the new Herdr app.<br>• The sidebar can't nest.<br>• Claude and Codex state is partly screen-scraped. |
 | Pi or Oh My Pi as a third agent? | **Pi, later, in a narrow role:**<br>• cheap or local second opinions (around 30 providers, Ollama, headless JSON mode)<br>• experiments with tree-shaped sessions<br>Not Oh My Pi: 118 releases in 90 days, approvals off by default, and Claude OAuth rotation that risks the account. **OpenCode** is the fallback if a general third agent is ever wanted. |
 | Adopt a premade setup wholesale? | **No. Build a thin layer.** Agent Deck and Paradev (formerly Superset) come closest, but each replaces herdr rather than sitting beside it. Others are gone or tied to another runtime:<br>• Conductor: acquired, cloud shut down.<br>• Vibe Kanban: the company shut down.<br>• Crystal: dead.<br>• Hive and Nimbalyst: run Claude through the Agent SDK, not the CLI.<br>Borrow patterns instead (§Finalists). |
 | Feature A (session tree) | **Build** a collector and renderers. Reuse **agents-tree**'s tree schema, **AgentHUD**'s event contract and **claude-code-log**'s fork detection. pando is the reference user experience. → [04](04-session-tree.md) |
@@ -19,13 +19,13 @@ Tools compete only within their own layer. Scores and facts were checked 2026-12
 
 ## Layer map
 
-| Layer | Candidates | Milou's pick |
+| Layer | Candidates | snowy's pick |
 |---|---|---|
 | 1. Agent harness | Claude Code, Codex, Pi, Oh My Pi, OpenCode, Crush, Goose, Amp, Droid, Gemini CLI (now `agy`), Copilot CLI, Cursor CLI (now Grok Build), Hermes, Kimi Code | **Claude Code + Codex** as first-class agents. Pi optional ([SUMMARY D13](SUMMARY.md)). |
 | 2. Workspace / orchestration | herdr TUI, Herdr app + herdr-core, pando, Agent Deck, Paradev, cmux, Sidecar, ccmanager, Claude Squad, Crystl, tmux, zellij, Conductor, Vibe Kanban, Hive, Nimbalyst, Crystal | **herdr TUI** as an adapter. **tmux** as the fallback multiplexer. Terminal only, so no Herdr app ([SUMMARY D4](SUMMARY.md)). |
-| 3. Front-end protocol / IDE | ACP (Zed, Toad, JetBrains, Neovim), VS Code Agents window and Sessions, the Claude Code extension and `/ide`, Claude Code **mods** | **VS Code extension** (Milou's own) for turn review. A Claude mod is an optional in-agent pane. ACP is not needed now. |
-| 4. VCS for agent work | GitButler, jj, Claude checkpoints and `/diff`, Codex `turn/diff/updated`, PromptVC, git-ai, Entire, agentdiff, Cline shadow git | **Milou snapshots** (private refs). Checkpoints and transcript `bashEditDiff` for attribution. |
-| 5. Config distribution and packs | rulesync, ruler, agentsync, Vercel `skills` CLI; chezmoi, stow; Superpowers, BMAD, Spec Kit, OpenSpec, oh-my-claudecode, ECC, wshobson/agents | **Thin Milou generator** ([01](01-portability.md)). Packs are idea sources only. Skip chezmoi and stow, because stow's symlinks break Claude's `/rewind`. |
+| 3. Front-end protocol / IDE | ACP (Zed, Toad, JetBrains, Neovim), VS Code Agents window and Sessions, the Claude Code extension and `/ide`, Claude Code **mods** | **VS Code extension** (snowy's own) for turn review. A Claude mod is an optional in-agent pane. ACP is not needed now. |
+| 4. VCS for agent work | GitButler, jj, Claude checkpoints and `/diff`, Codex `turn/diff/updated`, PromptVC, git-ai, Entire, agentdiff, Cline shadow git | **snowy snapshots** (private refs). Checkpoints and transcript `bashEditDiff` for attribution. |
+| 5. Config distribution and packs | rulesync, ruler, agentsync, Vercel `skills` CLI; chezmoi, stow; Superpowers, BMAD, Spec Kit, OpenSpec, oh-my-claudecode, ECC, wshobson/agents | **Thin snowy generator** ([01](01-portability.md)). Packs are idea sources only. Skip chezmoi and stow, because stow's symlinks break Claude's `/rewind`. |
 
 ## Scored matrix: layer 2 (0–3 per criterion, higher is better)
 
@@ -94,7 +94,7 @@ Key facts behind the scores:
 
 **Recommended stack:**
 - Claude Code + Codex as the agents.
-- Milou core: hooks → one event pipeline → state on disk.
+- snowy core: hooks → one event pipeline → state on disk.
 - Adapters:
   - herdr TUI (now)
   - plain terminal and tmux (always)
@@ -104,8 +104,8 @@ Key facts behind the scores:
 | Risk | Mitigation |
 |---|---|
 | herdr's TUI stagnates, or the vendor pivots to the app | The core never imports herdr. Switching harness only means swapping one adapter. |
-| Agent hook or schema churn (both ship weekly) | Record real payloads per agent version as fixtures. `milou doctor` flags unknown fields and events. |
-| Claude forks have no parent id | Milou's launcher records lineage. Otherwise match heuristically: a fork's history duplicates its parent's prefix. |
+| Agent hook or schema churn (both ship weekly) | Record real payloads per agent version as fixtures. `snowy doctor` flags unknown fields and events. |
+| Claude forks have no parent id | snowy's launcher records lineage. Otherwise match heuristically: a fork's history duplicates its parent's prefix. |
 | Parallel sessions in one checkout blur turn attribution | Attribute from tool events and `bashEditDiff`, and mark overlapping turns as `mixed`. Suggest a worktree per parallel session. |
 
 ## Sources (all checked 2026-12-08)

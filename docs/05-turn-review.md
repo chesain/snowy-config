@@ -2,10 +2,10 @@
 
 ## In plain terms
 
-- **When you send a prompt,** Milou quietly records the state of every file in the repo. **When the agent finishes,** it records it again. The difference is exactly what that turn changed, including edits made through Bash and by subagents.
-- **Where it's kept:** inside the repo's own `.git`, under hidden refs (`refs/milou/…`). They aren't branches or commits on your branch, they don't show in `git log` or `git branch`, they never touch your staging area or stash, and they aren't pushed. Git stores each file version once, so a snapshot costs only the new versions of changed files.
-- **Next to it,** a small JSON record per turn (in `~/.local/state/milou/turns/`): which files changed and by how much, who changed each (the agent, Bash, a subagent, another session, or you), the agent's "Changed / Why / Check" lines, and the first 80 characters of your prompt so you can recognize the turn. It stays on this machine.
-- **How long:** 30 days, or 7 days after you mark the turn reviewed. Turns that changed nothing keep nothing. `milou gc --all` removes everything.
+- **When you send a prompt,** snowy quietly records the state of every file in the repo. **When the agent finishes,** it records it again. The difference is exactly what that turn changed, including edits made through Bash and by subagents.
+- **Where it's kept:** inside the repo's own `.git`, under hidden refs (`refs/snowy/…`). They aren't branches or commits on your branch, they don't show in `git log` or `git branch`, they never touch your staging area or stash, and they aren't pushed. Git stores each file version once, so a snapshot costs only the new versions of changed files.
+- **Next to it,** a small JSON record per turn (in `~/.local/state/snowy/turns/`): which files changed and by how much, who changed each (the agent, Bash, a subagent, another session, or you), the agent's "Changed / Why / Check" lines, and the first 80 characters of your prompt so you can recognize the turn. It stays on this machine.
+- **How long:** 30 days, or 7 days after you mark the turn reviewed. Turns that changed nothing keep nothing. `snowy gc --all` removes everything.
 - **What you see:** a list of turns in VS Code. Click one for its multi-file diff, then mark it reviewed.
 
 ## Conclusions
@@ -34,19 +34,19 @@
 T=$(mktemp -u); cp "$(git rev-parse --git-path index)" "$T"     # inherit stat cache, untracked cache, fsmonitor
 GIT_INDEX_FILE=$T git add -A -- . ':(exclude)<untracked >10MB, LFS paths>'
 tree=$(GIT_INDEX_FILE=$T git write-tree); rm -f "$T"
-c=$(git commit-tree "$tree" -p <HEAD | start> -m "milou <agent> <session> turn <n> start|stop")
-git update-ref refs/milou/t/<session8>/<n>/{start|stop} "$c"
+c=$(git commit-tree "$tree" -p <HEAD | start> -m "snowy <agent> <session> turn <n> start|stop")
+git update-ref refs/snowy/t/<session8>/<n>/{start|stop} "$c"
 git diff-tree -r -M -z --numstat <start> <stop>
 ```
 
 - **The user's repo state is untouched.** `.git/index`, HEAD, branch, reflog and stash are unchanged; only the temp index takes a lock.
 - **Untracked files are captured; ignored files never are.** So `.env` and build output stay out.
-- **Refs survive `git gc`.** Default push refspecs never push `refs/milou/*`.
+- **Refs survive `git gc`.** Default push refspecs never push `refs/snowy/*`.
 - **Fast enough.** On a 30k-file repo a snapshot takes **0.2–0.5 s** with the copied index, against 40–82 s when rebuilt from HEAD.
 - **Ruled out:**
   - `git stash create`: it misses untracked files and **rewrote the index** in testing.
   - Shadow `--git-dir`: it duplicates blobs and starts cold. It is kept only for non-git folders.
-- **Any `git status` Milou runs uses `GIT_OPTIONAL_LOCKS=0`,** so it never rewrites the user's index.
+- **Any `git status` snowy runs uses `GIT_OPTIONAL_LOCKS=0`,** so it never rewrites the user's index.
 - **Retention.** Refs are pruned 30 days after the turn, or 7 days after it is marked reviewed. Turns where `start == stop` keep no refs at all.
 
 ### When snapshots run (meeting the hook budget)
@@ -67,7 +67,7 @@ The hook itself takes about 5 ms; the snapshot runs in the daemon:
 | Subagents | `SubagentStart` / `SubagentStop` (`agent_id`, `agent_type`) | `SubagentStart` / `SubagentStop`; rollouts with `parent_thread_id` |
 | Turn closes | `Stop` → `stop` snapshot → diff → record. `StopFailure` closes it as `failed` | `Stop` → same |
 | Interrupted | No interrupt event. Closed lazily at the next `UserPromptSubmit` (its start is the previous turn's stop), at `SessionEnd`, or after 10 min idle → `interrupted` | `Interrupt` event → `interrupted` |
-| Hook trust | settings.json `hooks` (managed policy permitting) | `~/.codex/hooks.json` needs a one-time trust approval in `/hooks`. Milou never uses `--dangerously-bypass-hook-trust`. |
+| Hook trust | settings.json `hooks` (managed policy permitting) | `~/.codex/hooks.json` needs a one-time trust approval in `/hooks`. snowy never uses `--dangerously-bypass-hook-trust`. |
 
 ### Attribution and flags
 
@@ -96,11 +96,11 @@ Turn flags:
 | User edits during the turn | Tagged `user` from VS Code save events. Anything else unexplained is `unknown`, never silently blamed on the agent. |
 | Interrupted turn | See the flow table. The record still shows what changed up to the interruption. |
 | Parallel sessions, one worktree | One snapshot queue per worktree. Overlapping turns get `mixed` and per-file `session:<id>`. The tree view and the doctor suggest `claude -w` / `codex --worktree` when overlap is frequent. |
-| Folder that isn't a git repo | A shadow repo at `$XDG_DATA_HOME/milou/shadow/<hash>.git` with default excludes (`node_modules`, `.venv`, `dist`, `.env*`) and a 200 MB cap, else `skip`. |
-| Large repo | Snapshot budget 2 s, then the turn is marked `partial` and only tool-attributed files are listed. Untracked files over 10 MB and LFS paths are excluded. `milou doctor` may *suggest* `feature.manyFiles`, but never sets it. |
+| Folder that isn't a git repo | A shadow repo at `$XDG_DATA_HOME/snowy/shadow/<hash>.git` with default excludes (`node_modules`, `.venv`, `dist`, `.env*`) and a 200 MB cap, else `skip`. |
+| Large repo | Snapshot budget 2 s, then the turn is marked `partial` and only tool-attributed files are listed. Untracked files over 10 MB and LFS paths are excluded. `snowy doctor` may *suggest* `feature.manyFiles`, but never sets it. |
 | Submodules | Flagged. Recursive snapshots come later if needed. |
 
-### Turn record (`$XDG_STATE_HOME/milou/turns/<repoKey>/<session>-<n>.json`)
+### Turn record (`$XDG_STATE_HOME/snowy/turns/<repoKey>/<session>-<n>.json`)
 
 ```json
 { "v": 1, "id": "01JF…", "agent": "claude", "session": "3fcc…", "turn": 7,
@@ -117,18 +117,18 @@ Turn flags:
 
 `summary` is taken from the agent's closing "Changed / Why / Check" block (see Pace guard).
 
-## Review surface: the "Milou Turns" VS Code extension
+## Review surface: the "Snowy Turns" VS Code extension
 
 | Need | Implementation (VS Code API verified 2026-12-08) |
 |---|---|
 | The right window | **One extension host per window.** Each window watches only `turns/<repoKey>/` for its own workspace folders, using a non-recursive `createFileSystemWatcher(RelativePattern(Uri.file(dir), '*.json'))`. This needs no URI routing. A plain `vscode://` URI would go to the *active* window instead. |
-| No window open for the repo | Each window writes a heartbeat to `$XDG_STATE_HOME/milou/vscode/windows/`. If none covers the repo and the turn changed files, the daemon runs `code <repo-root>` right away. `code <folder>` focuses an existing window for that folder, and otherwise opens one. If you close that window (its heartbeat stops), Milou doesn't reopen it during the same agent session: new turns only raise the unreviewed count, and `r` in `milou tree` or `milou turns review` opens it on request. `auto_open = false` in Milou's config turns this off (D7). |
+| No window open for the repo | Each window writes a heartbeat to `$XDG_STATE_HOME/snowy/vscode/windows/`. If none covers the repo and the turn changed files, the daemon runs `code <repo-root>` right away. `code <folder>` focuses an existing window for that folder, and otherwise opens one. If you close that window (its heartbeat stops), snowy doesn't reopen it during the same agent session: new turns only raise the unreviewed count, and `r` in `snowy tree` or `snowy turns review` opens it on request. Auto-open is on by default; `auto_open = false` in snowy's config turns it off (D7). |
 | Turns tree | `createTreeView`: session → turn (badge: files, ±lines, flags) → file (status, `by`) |
-| One file's diff | `vscode.diff(milou-git:<start>:<path>, milou-git:<stop>:<path>, title)`. A `TextDocumentContentProvider` runs `git cat-file blob`, which works in Restricted Mode. |
+| One file's diff | `vscode.diff(snowy-git:<start>:<path>, snowy-git:<stop>:<path>, title)`. A `TextDocumentContentProvider` runs `git cat-file blob`, which works in Restricted Mode. |
 | The whole turn | `vscode.changes(title, [[label, original, modified], …])`, the multi-file diff editor (1.85+, on by default since 1.86). The fallback is a per-file `vscode.diff`. |
 | Mark reviewed | A command that writes `reviewed {at}` to the record with an atomic rename. There is also "Mark all reviewed". |
 | Unreviewed count | A status bar item, `$(git-compare) 2 unreviewed`. Clicking it opens the oldest unreviewed turn. |
-| Auto-reveal | `milou.turns.reveal`: `off` / `badge` / `reveal` (default) / `open`. Turns that are `oversized` always open. |
+| Auto-reveal | `snowy.turns.reveal`: `off` / `badge` / `reveal` (default) / `open`. Turns that are `oversized` always open. |
 | Touched files | A `FileDecorationProvider` badge ("T7") on files changed by unreviewed turns |
 | Trust | `capabilities.untrustedWorkspaces: "limited"` |
 
@@ -139,11 +139,11 @@ Turn flags:
 | quiet | < 8 files and < 400 lines | about 89% | Record only |
 | notice | ≥ 8 or ≥ 400 (about p75–p80) | about 11% | Badge in VS Code and in the herdr token |
 | warn | ≥ 15 or ≥ 1,000 (about p90) | about 6% | Turn opens automatically. At the next prompt the agent is told: "previous turn unreviewed and large; keep this one small" |
-| gate (opt-in) | ≥ 25 or ≥ 2,500 (about p95) | about 3% | **Hold the next prompt** until the turn is marked reviewed. Override: `milou turns ack`, or start the prompt with `!skip` |
+| gate (opt-in) | ≥ 25 or ≥ 2,500 (about p95) | about 3% | **Hold the next prompt** until the turn is marked reviewed. Override: `snowy turns ack`, or start the prompt with `!skip` |
 
 - Git sync turns (pull, merge, checkout) are recognized and excluded. They cause the 50–207-file outliers.
-- `milou stats --recalibrate` recomputes the thresholds from the last 90 days.
-- Gate mechanics: in both agents, `UserPromptSubmit` can block (`decision: "block"` + reason, or exit 2), and its plain stdout becomes context for the model ([CC-H](https://code.claude.com/docs/en/hooks), [CX-H](https://learn.chatgpt.com/docs/hooks), checked 2026-12-08). The "warn" message goes in as context, and the gate is a block. The gate fails open if Milou is down.
+- `snowy stats --recalibrate` recomputes the thresholds from the last 90 days.
+- Gate mechanics: in both agents, `UserPromptSubmit` can block (`decision: "block"` + reason, or exit 2), and its plain stdout becomes context for the model ([CC-H](https://code.claude.com/docs/en/hooks), [CX-H](https://learn.chatgpt.com/docs/hooks), checked 2026-12-08). The "warn" message goes in as context, and the gate is a block. The gate fails open if snowy is down.
 - **Instructions to both agents** (a core instruction fragment):
   - Work in steps of at most about 8 files or 400 lines.
   - End every turn that changed files with three lines: **Changed / Why / Check**.
@@ -157,11 +157,11 @@ Turn flags:
 | Claude checkpoints and `/diff` | Claude only, edit tools only, and no hook API. **Reused for attribution** through transcript rows. |
 | Codex `turn/diff/updated` | An app-server event only. It could enrich Codex attribution later. |
 | GitButler, jj, Entire, PromptVC | Hooks removed, detached HEAD, refs pushed by default, or abandoned (respectively) |
-| **Milou snapshots + extension** | **Build.** About two hook handlers plus 300–500 lines of extension code. It covers both agents, Bash edits and shared checkouts. |
+| **snowy snapshots + extension** | **Build.** About two hook handlers plus 300–500 lines of extension code. It covers both agents, Bash edits and shared checkouts. |
 
 ## MVP
 
-1. **Snapshotter and records.** Daemon-side `turn.start` / `turn.stop` for both agents, in git repos only, with the PreToolUse barrier, `mixed` detection and the CLI `milou turns list|show|diff|review`.
+1. **Snapshotter and records.** Daemon-side `turn.start` / `turn.stop` for both agents, in git repos only, with the PreToolUse barrier, `mixed` detection and the CLI `snowy turns list|show|diff|review`.
 2. **Extension.** The Turns tree, per-file and whole-turn diffs, mark reviewed, the status bar count, per-window watchers, and opening VS Code when no window has the repo.
 3. **Pace guard.** The notice and warn levels, plus the Changed / Why / Check instruction.
 
