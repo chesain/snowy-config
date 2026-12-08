@@ -1,20 +1,38 @@
-<p align="center">
-  <img src="assets/snowy-hero.svg" alt="snowy-config: an original white fox terrier mascot beside the project name and its workflow commands" width="100%">
-</p>
+# snowy-config
 
-**snowy-config** is a personal, standard setup for AI-assisted coding with **Claude Code** and **Codex CLI**. Instructions, skills, subagents, hooks, MCP servers and permissions are defined once here and installed into each agent in its own format. Every change is backed up first and undone with one command.
+```text
+                              /\
+                             /  \__
+     __                   .-'      `-.__________
+    (  )                 /     o                `-._
+    |  |                |                          (@)
+    |  |                |                  _____.--'
+    |  |               /          ___.---''
+    |  \______________/          /
+   /                            /
+  /                            |
+ |                             \
+(                               )
+(                              /
+ \         \  ________        /
+  \        |  |       |   |   |
+   |      /   |       |   |   |
+   |     |    |       |   |   |
+   |     \    \       |   |   \
+   |_____\_)__\_)     |___|___\_)
+```
+
+A personal, standard setup for AI-assisted coding with **Claude Code** and **Codex CLI**. Instructions, skills, subagents, hooks, MCP servers and permissions are defined once here and installed into each agent in its own format. Every change is backed up first and undone with one command.
 
 | | Status |
 |---|---|
-| Dead-hook cleanup, credential deny rules, masked `.env`, backups and one-command undo | ✅ works today |
+| Dead-hook cleanup, credential deny rules, masked `.env`, skill and plugin pruning, backups and one-command undo | ✅ works today |
 | `/snowy:*` workflow commands | ⏭️ next ([Slice 3](docs/06-roadmap.md)) |
 | Per-turn review in VS Code, session graph, one event pipeline | 📐 designed |
 
-## The workflow
+## Workflow commands
 
-<p align="center">
-  <img src="assets/workflow.svg" alt="The workflow: plan, tasks, execute, review, validate, push; failed criteria loop back to execute" width="100%">
-</p>
+`plan → tasks → execute → review → validate → push`. Each command also works on its own, and `ask` works at any time.
 
 | Command | Does |
 |---|---|
@@ -27,14 +45,6 @@
 | `/snowy:ask` | Answers a side question without adding it to the session |
 
 In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side questions.
-
-## The session graph
-
-<p align="center">
-  <img src="assets/graph-view.svg" alt="snowy tree: each agent session is a lane, each turn a node; a fork branches off turn 5 and subagents hang off turn 7" width="80%">
-</p>
-
-Every agent session in a project is a lane, and every turn is a node you can open as a diff. Forks branch off like git branches, and subagents hang off the turn that ran them. See [docs/04](docs/04-session-tree.md).
 
 ## Setup
 
@@ -51,7 +61,3 @@ bin/snowy uninstall            # undo everything
 ## Docs
 
 [Summary and decisions](docs/SUMMARY.md) · [Portability](docs/01-portability.md) · [Landscape](docs/02-landscape.md) · [Architecture](docs/03-architecture.md) · [Session tree](docs/04-session-tree.md) · [Turn review](docs/05-turn-review.md) · [Roadmap](docs/06-roadmap.md) · [Workflow commands](docs/07-workflow-commands.md)
-
-## The name
-
-Named after Snowy, Milou in the original French: Tintin's loyal white fox terrier, and this repo's first name. The mascot is an original drawing, not Hergé's; Snowy and Tintin belong to their rights holders.
