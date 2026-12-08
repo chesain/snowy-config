@@ -1,39 +1,57 @@
-# snowy-config
+<p align="center">
+  <img src="assets/snowy-hero.svg" alt="snowy-config: an original white fox terrier mascot beside the project name and its workflow commands" width="100%">
+</p>
 
-snowy-config is a personal, standard setup for AI-assisted development. **Claude Code** and **Codex CLI** are both first-class agents. Everything is defined once here and installed into each agent in its native format:
-- instructions, skills and subagents
-- hooks, MCP servers and permissions
-- status line and notifications
+**snowy-config** is a personal, standard setup for AI-assisted coding with **Claude Code** and **Codex CLI**. Instructions, skills, subagents, hooks, MCP servers and permissions are defined once here and installed into each agent in its own format. Every change is backed up first and undone with one command.
 
-It works in a plain terminal. Harnesses such as herdr, tmux and iTerm2, and the VS Code extension, are optional adapters. Install, update, doctor and uninstall will each be one command, and every change is backed up first.
-
-> **Status: design phase.** This repo holds research and design only. Nothing has been installed, and no files outside this repo have been changed. The decisions and answers are in [docs/SUMMARY.md](docs/SUMMARY.md); building starts with Slice 1 of the [roadmap](docs/06-roadmap.md).
-
-## Read in this order
-
-| Doc | What |
+| | Status |
 |---|---|
-| [docs/SUMMARY.md](docs/SUMMARY.md) | One page: what exists, keep/cut, recommended stack, **decisions to make** |
-| [docs/01-portability.md](docs/01-portability.md) | Claude Code ↔ Codex mapping for every primitive, with citations; why snowy uses a thin generator |
-| [docs/02-landscape.md](docs/02-landscape.md) | Tools sorted into layers and scored; what we adopt (tool, pattern or idea) |
-| [docs/03-architecture.md](docs/03-architecture.md) | Layers, repo layout, `snowy` commands, the single event pipeline, latency budget, migration, testing, ranked additions |
-| [docs/04-session-tree.md](docs/04-session-tree.md) | Feature A: the session tree (repo → worktree → session → fork/subagent) |
-| [docs/05-turn-review.md](docs/05-turn-review.md) | Feature B: review in VS Code what each agent turn changed, plus the pace guard |
-| [docs/06-roadmap.md](docs/06-roadmap.md) | Thin, reversible slices; slice 1 takes under a day |
+| Dead-hook cleanup, credential deny rules, masked `.env`, backups and one-command undo | ✅ works today |
+| `/snowy:*` workflow commands | ⏭️ next ([Slice 3](docs/06-roadmap.md)) |
+| Per-turn review in VS Code, session graph, one event pipeline | 📐 designed |
 
-## Where things live
+## The workflow
 
-| Path | Contents | Published |
-|---|---|---|
-| `docs/` | Design and research | yes |
-| `content/`, `src/`, `shim/`, `adapters/`, `vscode/`, `tui/`, `test/` (planned) | Canonical content, CLI and daemon, Codex hook client, surface adapters, tests | yes |
-| `local/` | Machine-specific data: inventory (`inventory.json`, `inventory.md`), raw evidence, helper briefs, and the **work overlay** (anything employer-specific) | **no** (gitignored) |
-| `~/.config/snowy`, `~/.local/share/snowy`, `~/.local/state/snowy` (planned) | Config, journal and backups, runtime state (XDG) | — |
+<p align="center">
+  <img src="assets/workflow.svg" alt="The workflow: plan, tasks, execute, review, validate, push; failed criteria loop back to execute" width="100%">
+</p>
 
-## Principles
+| Command | Does |
+|---|---|
+| `/snowy:plan` | Interviews you, writes `PLAN.md`, and has it reviewed |
+| `/snowy:tasks` | Splits the plan into test-first tasks, each with a model and effort sized to its difficulty |
+| `/snowy:execute` | Runs an implementer and a reviewer per task, RED before GREEN, in waves |
+| `/snowy:review` | Checks dependencies against CISA's exploited-vulnerability list, scans for secrets, then has the *other* agent review; blocks on high or critical findings |
+| `/snowy:validate` | Walks through each done criterion with you and records pass or fail |
+| `/snowy:push` | Commits, pushes and opens the PR |
+| `/snowy:ask` | Answers a side question without adding it to the session |
 
-1. One source of truth; each agent receives its native format.
-2. Harness-independent core. Hooks fail open and stay fast (p95 under 50 ms, and no Node process per event).
-3. snowy edits only the keys it owns, never whole files, and every change is backed up and journaled.
-4. Org policy is read, respected and never worked around. Work-specific content stays in `local/`.
-5. Defaults come from measured usage, not generic best practice.
+In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side questions.
+
+## The session graph
+
+<p align="center">
+  <img src="assets/graph-view.svg" alt="snowy tree: each agent session is a lane, each turn a node; a fork branches off turn 5 and subagents hang off turn 7" width="80%">
+</p>
+
+Every agent session in a project is a lane, and every turn is a node you can open as a diff. Forks branch off like git branches, and subagents hang off the turn that ran them. See [docs/04](docs/04-session-tree.md).
+
+## Setup
+
+Needs macOS, git, Node ≥ 22.18, and Claude Code, Codex, or both.
+
+```sh
+git clone https://github.com/chesain/snowy-config.git && cd snowy-config
+bin/snowy doctor               # read-only health check
+bin/snowy install --dry-run    # preview every change
+bin/snowy install              # apply; each file is backed up first
+bin/snowy uninstall            # undo everything
+```
+
+## Docs
+
+[Summary and decisions](docs/SUMMARY.md) · [Portability](docs/01-portability.md) · [Landscape](docs/02-landscape.md) · [Architecture](docs/03-architecture.md) · [Session tree](docs/04-session-tree.md) · [Turn review](docs/05-turn-review.md) · [Roadmap](docs/06-roadmap.md) · [Workflow commands](docs/07-workflow-commands.md)
+
+## The name
+
+Named after Snowy, Milou in the original French: Tintin's loyal white fox terrier, and this repo's first name. The mascot is an original drawing, not Hergé's; Snowy and Tintin belong to their rights holders.
