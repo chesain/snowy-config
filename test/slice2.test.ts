@@ -336,7 +336,7 @@ test('slice2: switch plugins off restores the previous values; ids not present a
   assert.match(r.out, /github@anthropic-plugin-directory is not in enabledPlugins; skipped/);
   const after = JSON.parse(readSettings(home)).enabledPlugins;
   assert.equal(after['postman@anthropic-plugin-directory'], false);
-  assert.equal(after['postman@claude-plugins-official'], true);
+  assert.equal(after['postman@claude-plugins-official'], false);
   assert.equal('github@anthropic-plugin-directory' in after, false, 'never adds keys');
   await run(home, ['switch', 'plugins', 'off']);
   assert.equal(readSettings(home), JSON.stringify(s, null, 2) + '\n');
@@ -402,6 +402,7 @@ test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragrap
   assert.deepEqual(rep.herdrSkill, { claude: 'copy', drift: 'same' });
   assert.deepEqual(rep.plugins, [
     { id: 'postman@anthropic-plugin-directory', value: 'true' },
+    { id: 'postman@claude-plugins-official', value: 'true' },
     { id: 'github@anthropic-plugin-directory', value: 'true' },
   ]);
   assert.deepEqual(rep.attribution, { value: 'unset', block: 'absent' });
@@ -413,7 +414,7 @@ test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragrap
   assert.deepEqual(rep.listing.rows[0], { source: 'personal ~/.claude/skills', count: 23, chars: personal, tokens: Math.round(personal / 4) });
   assert.equal(rep.listing.rows.find((x: any) => x.source === 'plugin skills').count, 2 + 2 + 2, 'both postman plugins, slack and its manifest folder');
   assert.equal(rep.listing.rows.find((x: any) => x.source === 'plugin commands').count, 2, 'nested commands count');
-  assert.equal(rep.listing.after.count, rep.listing.total.count - 13 - 2);
+  assert.equal(rep.listing.after.count, rep.listing.total.count - 13 - 2 - 2, 'the 13 skills and both postman plugins');
   const text = (await run(home, ['doctor'], { herdr: h.run })).out;
   assert.match(text, /7\. Prune and tidy \(slice2\)/);
   assert.match(text, /~\/\.claude\/skills\/herdr: copy \(matches `herdr --skill`\)/);

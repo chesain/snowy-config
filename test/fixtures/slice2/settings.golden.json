@@ -265,7 +265,7 @@
     "github@anthropic-plugin-directory": false,
     "slack@anthropic-plugin-directory": true,
     "postman@anthropic-plugin-directory": false,
-    "postman@claude-plugins-official": true,
+    "postman@claude-plugins-official": false,
     "example-plugin@example-marketplace": true,
     "other-plugin@example-marketplace": false
   },
