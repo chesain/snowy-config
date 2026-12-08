@@ -8,7 +8,7 @@
 - **One hidden folder per piece of work** holds the plan, tasks, review and UAT results, so any session of either agent can pick it up.
 - **Model and effort are chosen per task,** at the moment each subagent starts. Both agents support this: Claude's Agent tool takes `model` and `effort` per call, and Codex's `spawn_agent` takes `model` and `reasoning_effort` [CC-SUB][CX-SPAWN]. A failing task escalates.
 - **Review is deterministic first, then cross-model.** Zero-install scanners run before any model. The reviewer is the other agent family, run headless and read-only, and CRITICAL or HIGH findings with evidence block `:push`.
-- **`:ask` uses what each agent already has.** Codex's `/side` already answers with tools in a separate transcript. Claude's `/btw` doesn't grow the context but has no tools, so snowy adds a small Claude mod for that one gap.
+- **`:ask` uses what each agent already has.** Codex's `/side` already answers with tools in a separate transcript. Claude's `/btw` doesn't grow the context but has no tools, so snowy adds `/snowy:ask` for that one gap: a plugin skill gives it the name, and a small mod in the same plugin answers it on the side.
 
 ## The flow
 
@@ -115,9 +115,9 @@ Claude's bundled `/ship` also commits, pushes and opens PRs [CC-SHIP]. `:push` s
 | | Claude Code | Codex |
 |---|---|---|
 | Built in | `/btw`: sees the whole conversation, adds nothing to it, but **has no tools** [CC-IM] | `/side`: inherits the conversation, **has tools**, keeps its own transcript [CX-CMD] |
-| snowy adds | A mod command. It answers from a fork of the conversation through the prompt cache (`$.model.fork`), which adds nothing to the main context, and shows the answer in a pane beside the chat. With `--tools` it runs a forked headless session with read-only tools (`claude -p --resume <id> --fork-session --permission-mode dontAsk`) into the same pane. Answers are saved to a notes file [CC-MOD][CC-SESS] | Nothing: use `/side` |
+| snowy adds | `/snowy:ask <question>`. The plugin skill `ask` gives the name and the `/` menu entry. The plugin's mod catches the command before the skill runs: a `command.run` hook answers without calling `next`, as display-only text [CC-MODEV][CC-MODTYPES]. It answers from a fork of the conversation through the prompt cache (`$.model.fork`) and shows the answer in a pane beside the chat. `--tools` starts an in-process fork that has the conversation and tools (`$.agent.spawn`, `subagentType: "fork"`). The mod consumes its report (`agent.report`), so the report never reaches the main conversation, and a `tool.check` hook keeps it read-only. Answers are kept in a notes file. If mods are off, the skill only says to use `/btw` [CC-MOD] | The same skill (`$snowy:ask`) says to use `/side` |
 
-A skill-based `:ask` would put the question and answer into the conversation, which defeats the purpose, so there isn't one. Mod command names can't contain `:`, so the Claude command is `/snowy-ask` unless the plugin prefix turns out to apply (to check when building).
+The skill exists only for the name: mod commands can't be namespaced (they run as `/<name>`) [CC-MOD], and a plain skill would put the question and answer into the conversation. To check in one short trial when building: whether the typed `/snowy:ask` line itself reaches the model (the answer doesn't), whether one typed mid-turn waits for the turn to end, and whether starting the `--tools` fork leaves a notice in the main conversation.
 
 ## Worker agents
 
@@ -156,7 +156,7 @@ Codebase exploration uses each agent's built-in explorer.
 | Per-task model and effort | Agent tool `model` (alias) + `effort` | `spawn_agent` `model` + `reasoning_effort` |
 | Interviews and UAT | `AskUserQuestion` | Numbered questions in chat |
 | Who drove? | `CLAUDECODE=1` is set | No documented marker, so the Codex copy of the skill has the driver written in |
-| `:ask` | Mod command | `/side` |
+| `:ask` | Plugin skill (the name) + mod (the answer) | `/side` |
 
 Built as **Slice 3** ([roadmap](06-roadmap.md)): the skills, the four agents, `snowy scan deps|secrets`, the review gate, the `:ask` mod, and the plugin in this repo's own marketplace, with tests for the scanners and the gate.
 
@@ -171,13 +171,13 @@ Built as **Slice 3** ([roadmap](06-roadmap.md)): the skills, the four agents, `s
 
 ## Open questions (settled when building)
 
-1. Does a plugin mod command get the `snowy:` prefix, which would make `/snowy:ask` possible in Claude?
+1. The three `/snowy:ask` checks above (typed line, mid-turn timing, fork notice). `/snowy:ask` itself works in Claude either way.
 2. Does `codex exec review` treat a custom prompt as extra instructions or as a replacement for its rubric?
 3. The Antigravity CLI isn't installed. It's only a fallback reviewer and needs a Google sign-in, so it stays optional.
 
 ## Sources (all checked 2026-12-08)
 
-- [CC-SK] https://code.claude.com/docs/en/skills · [CC-SUB] https://code.claude.com/docs/en/sub-agents · [CC-TOOLS] https://code.claude.com/docs/en/tools-reference · [CC-IM] https://code.claude.com/docs/en/interactive-mode · [CC-SESS] https://code.claude.com/docs/en/sessions · [CC-CACHE] https://code.claude.com/docs/en/prompt-caching · [CC-HL] https://code.claude.com/docs/en/headless · [CC-MODEL] https://code.claude.com/docs/en/model-config · [CC-SHIP] https://code.claude.com/docs/en/ship-command · [CC-MOD] https://code.claude.com/docs/en/plugins/mods/api
+- [CC-SK] https://code.claude.com/docs/en/skills · [CC-SUB] https://code.claude.com/docs/en/sub-agents · [CC-TOOLS] https://code.claude.com/docs/en/tools-reference · [CC-IM] https://code.claude.com/docs/en/interactive-mode · [CC-SESS] https://code.claude.com/docs/en/sessions · [CC-CACHE] https://code.claude.com/docs/en/prompt-caching · [CC-HL] https://code.claude.com/docs/en/headless · [CC-MODEL] https://code.claude.com/docs/en/model-config · [CC-SHIP] https://code.claude.com/docs/en/ship-command · [CC-MOD] https://code.claude.com/docs/en/plugins/mods/api · [CC-MODEV] https://code.claude.com/docs/en/plugins/mods/events · [CC-MODTYPES] https://raw.githubusercontent.com/anthropics/claude-code/main/mods/types/claude-code.d.ts
 - [CX-SK] https://learn.chatgpt.com/docs/build-skills · [CX-MAN] https://learn.chatgpt.com/docs/codex-manual.md · [CX-CMD] https://learn.chatgpt.com/docs/developer-commands?surface=cli · [CX-SUB] https://learn.chatgpt.com/docs/agent-configuration/subagents · [CX-MODELS] https://learn.chatgpt.com/docs/models · [CX-HELP] local `codex exec review --help` (0.174.0) · [CX-SPAWN] https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs · [CX-RUI] …/core/src/tools/handlers/request_user_input.rs · [CX-PLAN] …/collaboration-mode-templates/templates/plan.md
 - [AGY] https://antigravity.google/docs/cli/headless/
 - [OWASP] https://top10.owasp.org/2025/ · [KEV] https://www.cisa.gov/known-exploited-vulnerabilities-catalog · [OSV] https://google.github.io/osv.dev/post-v1-querybatch/ · [GL] https://github.com/gitleaks/gitleaks · [OG] https://github.com/opengrep/opengrep · [SG] https://semgrep.dev/legal/rules-license · [CQ] https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md · [CSR] https://github.com/anthropics/claude-code-security-review
