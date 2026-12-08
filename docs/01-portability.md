@@ -86,7 +86,7 @@ Checked against Claude Code **2.1.339** and Codex CLI **0.174.0** (the installed
 | Codex subagents, hooks, MCP (Codex), permissions, status line | generated owned keys and files, recorded in a manifest | Exact ownership, which allows a surgical uninstall |
 | MCP (Claude) | the `claude mcp` CLI | The supported path into an account-bearing file |
 | Mods, evals, shareable bundles | snowy marketplace, with per-agent plugin folders | Native install and update; Codex hooks stay out of plugins (per-run re-hash cost) |
-| Third-party skills | pinned in `snowy.lock` (repo + sha). Vercel `skills -g` is allowed for those, with `DISABLE_TELEMETRY=1` | Keeps upstream updates explicit |
+| Third-party skills | copied into snowy, pinned in `snowy.lock` (repo + sha + license); Vercel's `skills` CLI is dropped (D15) | Keeps upstream updates explicit |
 
 ## Sync tools compared
 
@@ -96,7 +96,7 @@ Checked against Claude Code **2.1.339** and Codex CLI **0.174.0** (the installed
 | ruler | no | no | project only | no | no | revert + `.bak` | 2 releases | no |
 | agentsync (spxrogers) | command only, drops events | no | yes | read-only | yes | revert, doctor | 5, 44★ | no |
 | agentsync (dallay) | no | no | project | no | no | revert | 11 | no |
-| Vercel `skills` | no | no | no | — | yes | lock + remove | 15, 42.8k★ | **third-party skills only** |
+| Vercel `skills` | no | no | no | — | yes | lock + remove | 15, 42.8k★ | no: can't pin versions (D15) |
 | skillshare | native, no translation | no | yes | via native CLIs | yes | backups, uninstall | 92 | no |
 | getsentry/dotagents | Claude only | no | yes | both marketplaces | yes | remove, doctor | 5 | ideas |
 

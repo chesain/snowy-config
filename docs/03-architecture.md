@@ -7,7 +7,7 @@
   - Claude Code posts hook events straight to the daemon over `http` (no process spawn). Codex calls the C client.
   - The daemon normalizes every event to `snowy.event.v1` and fans it out to consumers.
   - Two of today's chains are dead weight. They are measured, not guessed (below).
-- **No Node in the hot path.** On this Mac `node -e 0` takes 172 ms (p50) and 211 ms (p95), so the hook budget is met by not spawning Node at all.
+- **No Node in the hot path.** On this Mac `node -e 0` takes 172 ms (p50) and 184–211 ms (p95, two runs; see [01](01-portability.md)), so the hook budget is met by not spawning Node at all.
 - **Everything is reversible.**
   - Every write outside the repo goes through a journal: back up first, record the hash before and after.
   - `snowy uninstall` walks the journal backwards.
@@ -59,10 +59,12 @@ There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `
 
 ## Repository layout
 
+Target layout. Slice 1's code lives in `src/{cli,core,env,slice1}` and moves into these folders as later slices land.
+
 ```
 snowy-config/
   README.md  docs/  package.json  tsconfig.json  snowy.lock      # snowy.lock pins third-party skills and plugins (repo+sha)
-  bin/snowy                       # sh launcher → node dist/cli.js, using the node path recorded at install
+  bin/snowy                       # sh launcher: checks Node ≥ 22.18, then runs src/cli/main.ts directly (type stripping, no build)
   src/
     cli/        install sync update doctor uninstall status stats switch backup turns tree
     daemon/     http (127.0.0.1) + unix socket server, normalizers, bus, per-worktree job queues
@@ -110,7 +112,7 @@ snowy-config/
 
 | Part | Choice | Why |
 |---|---|---|
-| CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22** | It's the user's stack (FrontMan, agent-board, read-aloud mod, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
+| CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22.18** (runs `.ts` directly) | It's the user's stack (FrontMan, agent-board, read-aloud mod, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
 | Codex hook client | **C (~150 lines), built at install with the system `cc`** | Apple clang is present; Go, Rust and Zig aren't. A tiny binary starts in about 3 ms. A POSIX `sh` + `curl --unix-socket` fallback (~15 ms) covers machines without `cc`. |
 | Claude hook transport | **`http` hook → `http://127.0.0.1:<port>/v1/hook/claude/<event>`** | No spawn at all [CC-H]. Fails open on connection errors unless `onFailure: block`. `allowedHttpHookUrls: ["http://127.0.0.1:*"]` is set in snowy's user settings. |
 | Daemon start | **On demand.** Every Codex event, and Claude's `SessionStart` and `UserPromptSubmit`, go through `snowy-hook` as command hooks (~10 ms). The client starts the daemon (detached) if its socket is missing, then delivers the event. So the first session starts it, a crash is repaired by the next prompt without losing that turn's start snapshot, and it exits after 2 h idle with no live sessions. **A crash is never silent:** when the client finds a pid file with no live process, it alerts you (a notification, plus a one-line message in the agent: crash time, restart result, how many turns have no review record) and offers a retry (`snowy restart`, or simply the next prompt). Work is never blocked. | No OS service to install or remove (D5). |
@@ -229,7 +231,7 @@ The `/snowy:*` workflow commands ([07](07-workflow-commands.md)) are a requireme
 | Rank | Addition | Evidence | Value | Effort | Where |
 |---|---|---|---|---|---|
 | 1 | **Hook diet**: retire ccdeck and cc-status hooks | They save ~1–3 s per tool call and ~1.2 s per turn; both consumers are dead | very high | trivial | Slice 1 |
-| 2 | **Credential-store deny rules** for both agents (§Credentials) | Login stores such as SSH keys and tokens sit in the home folder. Auto mode is the default, and managed telemetry can export tool details, so an accidental read can leave the machine. Project secrets stay readable | high | small | Slice 1 (Claude), Slice 11 (Codex) |
+| 2 | **Credential-store deny rules** for both agents (§Credentials) | Login stores such as SSH keys and tokens sit in the home folder. Auto mode is the default, and managed telemetry can export tool details, so an accidental read can leave the machine. `.env` files are masked, not denied (D11) | high | small | Slice 1 (Claude), Slice 11 (Codex) |
 | 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. Listing is ~12.6k tokens, over budget. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 2 |
 | 4 | **Per-turn Changed / Why / Check summaries** | Feeds review and the VS Code tree | high | small | Slice 5 |
 | 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 7 |

@@ -151,13 +151,7 @@ Turn flags:
 
 ## Build vs adopt
 
-| Option | Verdict |
-|---|---|
-| VS Code Changes view, "Last Turn" | It covers only turns VS Code ran itself, and the user's turns run in the terminal. Keep it for sessions continued in VS Code. |
-| Claude checkpoints and `/diff` | Claude only, edit tools only, and no hook API. **Reused for attribution** through transcript rows. |
-| Codex `turn/diff/updated` | An app-server event only. It could enrich Codex attribution later. |
-| GitButler, jj, Entire, PromptVC | Hooks removed, detached HEAD, refs pushed by default, or abandoned (respectively) |
-| **snowy snapshots + extension** | **Build.** About two hook handlers plus 300–500 lines of extension code. It covers both agents, Bash edits and shared checkouts. |
+**Build** snowy snapshots plus the extension: about two hook handlers and 300–500 lines of extension code. No existing tool covers both agents, Bash edits and shared checkouts ([02 §Layer 4](02-landscape.md#layer-4-vcs-for-agent-work-why-we-build-turn-snapshots)). Two are still used: Claude's checkpoints, read through transcript rows for attribution, and VS Code's "Last Turn" view for sessions continued in VS Code. Codex's `turn/diff/updated` could enrich Codex attribution later.
 
 ## MVP
 

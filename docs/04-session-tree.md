@@ -2,11 +2,7 @@
 
 ## Conclusions
 
-- **Build it, small.** snowy's daemon already receives every hook event, so the tree is mostly a view over the `sessions` consumer ([03](03-architecture.md)). Three existing tools contribute parts:
-  - **agents-tree**: its provider-neutral JSON tree schema, which we pin or fork
-  - **AgentHUD**: its NDJSON lifecycle event contract
-  - **claude-code-log**: its fork detection
-  - **pando** is the reference user experience; it is the only workspace that already nests project → worktree → session → subagent.
+- **Build it, small.** snowy's daemon already receives every hook event, so the tree is mostly a view over the `sessions` consumer ([03](03-architecture.md)). It borrows agents-tree's JSON tree schema, AgentHUD's event contract and claude-code-log's fork detection, and pando is the reference user experience (§Build vs adopt).
 - **herdr's sidebar can't nest.** Rows are panes, subagents aren't panes, and plugin v1 has no native UI. Upstream closed the request as not planned (#3153, #5948). So the full tree runs as **`snowy tree` in a narrow herdr pane**, and herdr's native rows get glyph and count tokens (the herdr-radar technique).
 - **Telling forks from subagents is mostly a data problem.**
   - Codex records `forked_from_id` and `parent_thread_id`.

@@ -92,14 +92,7 @@ Key facts behind the scores:
 
 ## Recommendation and risks
 
-**Recommended stack:**
-- Claude Code + Codex as the agents.
-- snowy core: hooks → one event pipeline → state on disk.
-- Adapters:
-  - herdr TUI (now)
-  - plain terminal and tmux (always)
-  - VS Code extension (turn review and tree)
-  - Claude mod (later and optional)
+**Recommended stack:** Claude Code + Codex as the agents; snowy core (hooks → one event pipeline → state on disk); adapters for the herdr TUI (now), plain terminal and tmux (always), a VS Code extension (turn review and tree) and a Claude mod (later, optional).
 
 | Risk | Mitigation |
 |---|---|
