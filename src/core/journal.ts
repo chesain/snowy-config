@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import type { Paths } from './paths.ts';
 import { atomicWrite, sha256 } from './jsonfile.ts';
 
-export type Op = 'edit' | 'trash' | 'link' | 'revert';
+// move: a path moved into its record's backup folder (Slice 2); unlink: a symlink removed
+export type Op = 'edit' | 'trash' | 'link' | 'move' | 'unlink' | 'revert';
 
 export type JournalRecord = {
   id: string;
@@ -105,6 +106,8 @@ function writeOwned(paths: Paths, records: JournalRecord[]): void {
   const files: Record<string, Owned> = {};
   const trash: { from: string; to: string; id: string }[] = [];
   const links: { path: string; to: string; id: string }[] = [];
+  const moved: { from: string; to: string; id: string }[] = [];
+  const unlinked: { path: string; to: string; id: string }[] = [];
   for (const r of activeRecords(records)) {
     const d = r.details ?? {};
     if (r.op === 'edit') {
@@ -113,13 +116,17 @@ function writeOwned(paths: Paths, records: JournalRecord[]): void {
       if (d.feature === 'cred-deny') f.rules.push(...(d.added ?? []));
       if (d.feature === 'dead-hooks') f.hooksRemoved += (d.removed ?? []).length;
       if (d.part === 'settings') f.rules.push(...(d.deny?.added ?? []), ...(d.ask?.added ?? []));
-      if (d.part === 'claude-md') f.blocks.push('snowy:env');
+      if (d.part === 'claude-md') f.blocks.push(`snowy:${d.block ?? 'env'}`);
     } else if (r.op === 'trash') {
       trash.push({ from: r.target, to: d.to, id: r.id });
     } else if (r.op === 'link') {
       links.push({ path: r.target, to: d.to, id: r.id });
+    } else if (r.op === 'move') {
+      moved.push({ from: r.target, to: d.to, id: r.id });
+    } else if (r.op === 'unlink') {
+      unlinked.push({ path: r.target, to: d.linkTo, id: r.id });
     }
   }
   ensureDataDir(paths);
-  atomicWrite(paths.ownedFile, JSON.stringify({ version: 1, files, trash, links }, null, 2) + '\n', { mode: 0o600 });
+  atomicWrite(paths.ownedFile, JSON.stringify({ version: 1, files, trash, links, moved, unlinked }, null, 2) + '\n', { mode: 0o600 });
 }

@@ -36,32 +36,59 @@ export function removeEnvSettings(data: any, change: EnvSettingsChange): { data:
   return { data: d.data, removed: a.removed.length + d.removed.length };
 }
 
-export type BlockChange = { part: 'claude-md'; created: boolean; sep: string };
+/** `block` names the marked block; records written before Slice 2 have none and mean `env`. */
+export type BlockChange = { part: 'claude-md'; created: boolean; sep: string; block?: string };
 
-/** Append the block. Returns null when a snowy env block is already there. */
-export function addBlock(text: string | null): { text: string; change: BlockChange } | null {
-  if (text !== null && text.includes(BLOCK_BEGIN)) return null;
-  if (text === null || text === '') return { text: ENV_BLOCK + '\n', change: { part: 'claude-md', created: text === null, sep: '' } };
+/** A marked block `<!-- snowy:<name>:begin -->` … `<!-- snowy:<name>:end -->`. */
+export type MarkedBlock = { name: string; begin: string; end: string; text: string };
+
+export function markedBlock(name: string, body: string[]): MarkedBlock {
+  const begin = `<!-- snowy:${name}:begin -->`;
+  const end = `<!-- snowy:${name}:end -->`;
+  return { name, begin, end, text: [begin, ...body, end].join('\n') };
+}
+
+const ENV: MarkedBlock = { name: 'env', begin: BLOCK_BEGIN, end: BLOCK_END, text: ENV_BLOCK };
+const BLOCKS = new Map<string, MarkedBlock>([['env', ENV]]);
+
+/** Make a block known to the undo path (a record names its block). */
+export function registerBlock(b: MarkedBlock): MarkedBlock {
+  BLOCKS.set(b.name, b);
+  return b;
+}
+
+export function blockFor(change: { block?: string }): MarkedBlock {
+  const b = BLOCKS.get(change.block ?? 'env');
+  if (!b) throw new Error(`unknown snowy block ${change.block}`);
+  return b;
+}
+
+/** Append a marked block. Returns null when that block is already there. */
+export function addMarkedBlock(text: string | null, b: MarkedBlock): { text: string; change: BlockChange } | null {
+  const block = b.name === 'env' ? undefined : b.name;
+  const tag = block ? { block } : {};
+  if (text !== null && text.includes(b.begin)) return null;
+  if (text === null || text === '') return { text: b.text + '\n', change: { part: 'claude-md', created: text === null, sep: '', ...tag } };
   const sep = text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
-  return { text: text + sep + ENV_BLOCK + '\n', change: { part: 'claude-md', created: false, sep } };
+  return { text: text + sep + b.text + '\n', change: { part: 'claude-md', created: false, sep, ...tag } };
 }
 
 /** Remove the block (and the separator snowy added). null means "delete the file". */
-export function removeBlock(text: string, change: BlockChange): { text: string | null; removed: boolean } {
+export function removeMarkedBlock(text: string, change: BlockChange, b: MarkedBlock = blockFor(change)): { text: string | null; removed: boolean } {
   let out = text;
   let removed = false;
-  const exact = change.sep + ENV_BLOCK + '\n';
+  const exact = change.sep + b.text + '\n';
   const i = text.lastIndexOf(exact);
   if (i >= 0) {
     out = text.slice(0, i) + text.slice(i + exact.length);
     removed = true;
   } else {
-    const b = text.indexOf(BLOCK_BEGIN);
-    const e = text.indexOf(BLOCK_END, b);
-    if (b >= 0 && e >= 0) {
-      let end = e + BLOCK_END.length;
+    const s = text.indexOf(b.begin);
+    const e = text.indexOf(b.end, s);
+    if (s >= 0 && e >= 0) {
+      let end = e + b.end.length;
       if (text[end] === '\n') end++;
-      out = text.slice(0, b) + text.slice(end);
+      out = text.slice(0, s) + text.slice(end);
       removed = true;
     }
   }
@@ -69,9 +96,22 @@ export function removeBlock(text: string, change: BlockChange): { text: string |
   return { text: out, removed };
 }
 
+export function markedBlockState(text: string | null, b: MarkedBlock): 'present' | 'absent' | 'differs' {
+  if (text === null || !text.includes(b.begin)) return 'absent';
+  return text.includes(b.text) ? 'present' : 'differs';
+}
+
+/** Append the env block. Returns null when a snowy env block is already there. */
+export function addBlock(text: string | null): { text: string; change: BlockChange } | null {
+  return addMarkedBlock(text, ENV);
+}
+
+export function removeBlock(text: string, change: BlockChange): { text: string | null; removed: boolean } {
+  return removeMarkedBlock(text, change);
+}
+
 function blockState(text: string | null): 'present' | 'absent' | 'differs' {
-  if (text === null || !text.includes(BLOCK_BEGIN)) return 'absent';
-  return text.includes(ENV_BLOCK) ? 'present' : 'differs';
+  return markedBlockState(text, ENV);
 }
 
 type LinkState = { state: 'absent' | 'ours' | 'other'; what?: string };

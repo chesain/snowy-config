@@ -1,0 +1,98 @@
+{
+  "version": 3,
+  "skills": {
+    "caveman": {
+      "source": "example/caveman",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/caveman.git",
+      "skillPath": "skills/caveman/SKILL.md",
+      "skillFolderHash": "c3a88a6c856cd50c11a0457dfa4a2dec879b64a4",
+      "installedAt": "2026-09-30T16:53:02.000Z",
+      "updatedAt": "2026-09-30T16:53:02.000Z"
+    },
+    "find-skills": {
+      "source": "example/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/skills.git",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "skillFolderHash": "314f7ce117fcffcce14a78ceefd232de89425271",
+      "installedAt": "2026-09-30T16:53:15.000Z",
+      "updatedAt": "2026-09-30T16:53:15.000Z"
+    },
+    "herdr": {
+      "source": "example/herdr",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/herdr.git",
+      "skillPath": "skills/herdr/SKILL.md",
+      "skillFolderHash": "2e6793284b84580cf66f096c7ed73eef97c67197",
+      "installedAt": "2026-09-30T16:53:16.000Z",
+      "updatedAt": "2026-09-30T16:53:16.000Z",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "investigate-first": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/investigate-first/SKILL.md",
+      "skillFolderHash": "b41a547de3d52694820ce9b18648f6d697feee98",
+      "installedAt": "2026-09-30T16:53:17.000Z",
+      "updatedAt": "2026-09-30T16:53:17.000Z"
+    },
+    "lean-build": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/lean-build/SKILL.md",
+      "skillFolderHash": "bc277e6dcfe192375b1f3d038d9bbeb6397d49ef",
+      "installedAt": "2026-09-30T16:53:18.000Z",
+      "updatedAt": "2026-09-30T16:53:18.000Z"
+    },
+    "migration": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/migration/SKILL.md",
+      "skillFolderHash": "fb23f86c06ba94a77b2c1c0d59db1437e05eca49",
+      "installedAt": "2026-09-30T16:53:19.000Z",
+      "updatedAt": "2026-09-30T16:53:19.000Z"
+    },
+    "safe-refactor": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/safe-refactor/SKILL.md",
+      "skillFolderHash": "c26ab9ea2e2d7e077acec6a241fddc7dd7ca9698",
+      "installedAt": "2026-09-30T16:53:20.000Z",
+      "updatedAt": "2026-09-30T16:53:20.000Z"
+    },
+    "surgical-patch": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/surgical-patch/SKILL.md",
+      "skillFolderHash": "b872e10a3c7b4964862bd63c697238e6ad93eeb7",
+      "installedAt": "2026-09-30T16:53:21.000Z",
+      "updatedAt": "2026-09-30T16:53:21.000Z"
+    },
+    "verify-and-stop": {
+      "source": "example/native-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/example/native-skills.git",
+      "skillPath": "skills/verify-and-stop/SKILL.md",
+      "skillFolderHash": "93b46d5bb02318b59478761936e335000456b46b",
+      "installedAt": "2026-09-30T16:53:22.000Z",
+      "updatedAt": "2026-09-30T16:53:22.000Z"
+    }
+  },
+  "dismissed": {
+    "findSkillsPrompt": true
+  },
+  "lastSelectedAgents": [
+    "amp",
+    "codex",
+    "cursor",
+    "gemini-cli",
+    "opencode",
+    "claude-code"
+  ]
+}

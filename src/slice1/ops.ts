@@ -20,6 +20,7 @@ import { defaultTrashMover, dirTrashMover, diskUsage, existingLeftovers, human, 
 import { addBlock, addEnvSettings, createLink, envDenyRules, linkState, removeBlock, removeEnvSettings } from './envmask.ts';
 import type { BlockChange, EnvSettingsChange } from './envmask.ts';
 import type { OsascriptRunner, TrashMover } from './ccdeck.ts';
+import type { HerdrRunner } from '../slice2/herdr.ts';
 
 export type Ctx = {
   paths: Paths;
@@ -28,22 +29,24 @@ export type Ctx = {
   trash?: TrashMover;
   /** override how osascript runs (tests) */
   osascript?: OsascriptRunner;
+  /** how herdr runs; null means "never run herdr" (any SNOWY_HOME other than the real home) */
+  herdr?: HerdrRunner | null;
   now?: () => Date;
 };
 
 export type Feature = 'dead-hooks' | 'cred-deny' | 'env-mask';
 
-const now = (ctx: Ctx): Date => (ctx.now ? ctx.now() : new Date());
+export const now = (ctx: Ctx): Date => (ctx.now ? ctx.now() : new Date());
 
 /** Read a settings file and register its env values for scrubbing before anything prints. */
-function loadSettings(ctx: Ctx, file: string = ctx.paths.claudeSettings): JsonDoc {
+export function loadSettings(ctx: Ctx, file: string = ctx.paths.claudeSettings): JsonDoc {
   const doc = readJson(file);
   collectSecrets(doc.data, ctx.o.secrets);
   return doc;
 }
 
 /** Back up the file, check it still has the bytes snowy read, write the new text, journal the edit. */
-function writeEdit(ctx: Ctx, file: string, feature: Feature, read: string | null, after: string, mode: number, details: any): JournalRecord {
+export function writeEdit(ctx: Ctx, file: string, feature: string, read: string | null, after: string, mode: number, details: any): JournalRecord {
   const { paths } = ctx;
   const name = tilde(file, paths);
   const id = newId(now(ctx));
@@ -56,22 +59,22 @@ function writeEdit(ctx: Ctx, file: string, feature: Feature, read: string | null
   return rec;
 }
 
-function showDiff(ctx: Ctx, doc: JsonDoc, before: any, after: any): void {
-  const name = tilde(ctx.paths.claudeSettings, ctx.paths);
+export function showDiff(ctx: Ctx, doc: JsonDoc, before: any, after: any): void {
+  const name = tilde(doc.file, ctx.paths);
   const a = doc.exists ? render(doc, redactSettings(before)) : '';
   const b = render(doc, redactSettings(after));
   const d = unifiedDiff(a, b, `a/${name}`, `b/${name}`);
   if (d) ctx.o.out(d.trimEnd());
 }
 
-type Transform = (data: any) => { data: any; details: any; changed: boolean; summary: string[] };
+export type Transform = (data: any) => { data: any; details: any; changed: boolean; summary: string[] };
 
-/** Apply a transform to settings.json with backup + journal. Returns the new record or null. */
-function editSettings(ctx: Ctx, feature: Feature, transform: Transform, dryRun: boolean): JournalRecord | null {
+/** Apply a transform to a JSON file (default settings.json) with backup + journal. Returns the new record or null. */
+export function editSettings(ctx: Ctx, feature: string, transform: Transform, dryRun: boolean, file: string = ctx.paths.claudeSettings): JournalRecord | null {
   const { paths, o } = ctx;
-  const doc = loadSettings(ctx);
+  const doc = loadSettings(ctx, file);
   const res = transform(doc.data);
-  const name = tilde(paths.claudeSettings, paths);
+  const name = tilde(file, paths);
   if (!res.changed) {
     o.out(`${feature}: nothing to change in ${name}`);
     return null;
@@ -82,7 +85,7 @@ function editSettings(ctx: Ctx, feature: Feature, transform: Transform, dryRun: 
     showDiff(ctx, doc, doc.data, res.data);
     return null;
   }
-  return writeEdit(ctx, paths.claudeSettings, feature, doc.exists ? doc.text : null, render(doc, res.data), doc.mode ?? 0o600, res.details);
+  return writeEdit(ctx, file, feature, doc.exists ? doc.text : null, render(doc, res.data), doc.mode ?? 0o600, res.details);
 }
 
 function deadHooksTransform(data: any): ReturnType<Transform> {
@@ -133,7 +136,7 @@ function envMaskSettingsTransform(ctx: Ctx): Transform {
 }
 
 /** Apply a text transform to a plain file (CLAUDE.md) with backup + journal. */
-function editText(ctx: Ctx, file: string, feature: Feature, fn: (text: string | null) => { text: string; details: any; summary: string[] } | null, dryRun: boolean): JournalRecord | null {
+export function editText(ctx: Ctx, file: string, feature: string, fn: (text: string | null) => { text: string; details: any; summary: string[] } | null, dryRun: boolean): JournalRecord | null {
   const { paths, o } = ctx;
   const name = tilde(file, paths);
   let text: string | null = null;
@@ -190,8 +193,8 @@ function envMaskOn(ctx: Ctx, dryRun: boolean, opts: { skipSettings?: boolean } =
   return 0;
 }
 
-export function switchOff(ctx: Ctx, feature: Feature, dryRun: boolean): number {
-  const recs = activeRecords(readJournal(ctx.paths)).filter((r) => (r.op === 'edit' || r.op === 'link') && r.details?.feature === feature);
+export function switchOff(ctx: Ctx, feature: string, dryRun: boolean): number {
+  const recs = activeRecords(readJournal(ctx.paths)).filter((r) => ['edit', 'link', 'move', 'unlink'].includes(r.op) && r.details?.feature === feature);
   if (!recs.length) {
     ctx.o.out(`${feature}: nothing to undo (no change of this kind is in effect)`);
     return 0;
@@ -200,8 +203,33 @@ export function switchOff(ctx: Ctx, feature: Feature, dryRun: boolean): number {
   return 0;
 }
 
+/**
+ * Undo hooks for edits added after Slice 1, keyed by details.part. When the file changed
+ * since snowy wrote it: `json` undoes only snowy's part of a JSON file, `text` of a text
+ * file; with neither, the file is left as it is and a warning printed. `afterRestore`
+ * runs after a byte-for-byte restore.
+ */
+export type UndoHooks = {
+  json?: (data: any, rec: JournalRecord) => { data: any; note: string };
+  text?: (text: string, rec: JournalRecord) => { text: string | null; note: string };
+  afterRestore?: (ctx: Ctx, rec: JournalRecord, dryRun: boolean) => void;
+  /** said when the file changed and there is no inverse */
+  leaveNote?: string;
+};
+const UNDO = new Map<string, UndoHooks>();
+export function registerUndo(part: string, hooks: UndoHooks): void {
+  UNDO.set(part, hooks);
+}
+
+function claudeMdInverse(text: string, rec: JournalRecord): { text: string | null; note: string } {
+  const r = removeBlock(text, rec.details as BlockChange);
+  return { text: r.text, note: `${r.removed ? 'removed the snowy block' : 'the snowy block is already gone'}${r.text === null ? ' and the file snowy created' : ''}` };
+}
+
 /** The inverse of an owned change, for a file that changed since snowy wrote it. */
 function inverse(rec: JournalRecord, data: any): { data: any; note: string } {
+  const hooks = UNDO.get(rec.details?.part);
+  if (hooks?.json) return hooks.json(data, rec);
   if (rec.details?.feature === 'dead-hooks') {
     const r = reinsertHooks(data, rec.details.removed as RemovedHook[]);
     return { data: r.data, note: `re-inserted ${r.inserted} hook entries${r.skipped ? `, ${r.skipped} already present` : ''}` };
@@ -215,6 +243,16 @@ function inverse(rec: JournalRecord, data: any): { data: any; note: string } {
     return { data: r.data, note: `removed ${r.removed} snowy env-mask rules` };
   }
   throw new Error(`journal ${rec.id}: unknown edit feature`);
+}
+
+/** true when something (even a dangling symlink) is at p */
+function present(p: string): boolean {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function writeRevert(ctx: Ctx, rec: JournalRecord, method: string, write: (() => { after: Buffer | string | null }) | null, extra: any = {}): void {
@@ -237,22 +275,49 @@ function writeRevert(ctx: Ctx, rec: JournalRecord, method: string, write: (() =>
 function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
   const { paths, o } = ctx;
   const name = tilde(rec.target, paths);
-  if (rec.op === 'trash') {
+  if (rec.op === 'trash' || rec.op === 'move') {
     const to: string = rec.details?.to;
-    const inTrash = !!to && fs.existsSync(to);
-    const back = fs.existsSync(rec.target);
+    const inTrash = !!to && present(to);
+    const back = present(rec.target);
+    const where = rec.op === 'trash' ? 'the Trash' : `backup ${rec.id}`;
+    const label = rec.op === 'move' ? `${rec.details?.feature}: ` : '';
     if (inTrash && !back) {
-      o.out(`${dryRun ? 'would move' : 'moving'} back from the Trash: ${name}`);
+      o.out(`${label}${dryRun ? 'would move' : 'moving'} back from ${where}: ${name}`);
       if (!dryRun) {
         moveBack(to, rec.target);
         writeRevert(ctx, rec, 'move-back', null, { from: to });
       }
     } else if (back) {
-      o.out(`already back in place: ${name}`);
+      o.out(`${label}already back in place: ${name}`);
       if (!dryRun) writeRevert(ctx, rec, 'already-back', null);
     } else {
-      o.err(`warning: ${name} is no longer in the Trash (emptied?); cannot move it back`);
+      o.err(rec.op === 'trash' ? `warning: ${name} is no longer in the Trash (emptied?); cannot move it back` : `warning: ${name}: its backup ${tilde(to, paths)} is gone; cannot move it back`);
       if (!dryRun) writeRevert(ctx, rec, 'missing', null);
+    }
+    return;
+  }
+  if (rec.op === 'unlink') {
+    const raw: string = rec.details?.linkTo;
+    let cur: string | null = null;
+    let there = true;
+    try {
+      cur = fs.lstatSync(rec.target).isSymbolicLink() ? fs.readlinkSync(rec.target) : null;
+    } catch {
+      there = false;
+    }
+    const f = rec.details?.feature;
+    if (!there) {
+      o.out(`${f}: ${dryRun ? 'would recreate' : 'recreating'} the link ${name} -> ${raw}`);
+      if (dryRun) return;
+      fs.mkdirSync(path.dirname(rec.target), { recursive: true });
+      fs.symlinkSync(raw, rec.target);
+      writeRevert(ctx, rec, 'relink', null);
+    } else if (cur === raw) {
+      o.out(`${f}: the link ${name} is already back`);
+      if (!dryRun) writeRevert(ctx, rec, 'already-back', null);
+    } else {
+      o.err(`warning: ${name} exists again and is not the link snowy removed; left as is`);
+      if (!dryRun) writeRevert(ctx, rec, 'skipped-other', null);
     }
     return;
   }
@@ -265,8 +330,9 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
     } catch {
       present = false;
     }
+    const lf = rec.details?.feature ?? 'env-mask';
     if (isOurs) {
-      o.out(`env-mask: ${dryRun ? 'would remove' : 'removing'} the link ${name}`);
+      o.out(`${lf}: ${dryRun ? 'would remove' : 'removing'} the link ${name}`);
       if (dryRun) return;
       fs.unlinkSync(rec.target);
       for (const d of [...(rec.details?.createdDirs ?? [])].reverse()) {
@@ -278,7 +344,7 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
       }
       writeRevert(ctx, rec, 'unlink', null);
     } else if (!present) {
-      o.out(`env-mask: the link ${name} is already gone`);
+      o.out(`${lf}: the link ${name} is already gone`);
       if (!dryRun) writeRevert(ctx, rec, 'missing', null);
     } else {
       o.err(`warning: ${name} is no longer snowy's link; left as is`);
@@ -292,7 +358,10 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
   const backupOk = rec.backup === null || fs.existsSync(rec.backup);
   if (cur === rec.sha_after && backupOk) {
     o.out(`${feature}: ${dryRun ? 'would restore' : 'restoring'} ${name} from backup ${rec.id} (unchanged since snowy's edit)`);
-    if (dryRun) return;
+    if (dryRun) {
+      UNDO.get(rec.details?.part)?.afterRestore?.(ctx, rec, true);
+      return;
+    }
     writeRevert(ctx, rec, 'restore', () => {
       if (rec.backup === null) {
         fs.rmSync(rec.target, { force: true });
@@ -302,6 +371,7 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
       atomicWrite(rec.target, bytes, { mode: rec.details?.mode ?? null, expectSha: cur });
       return { after: bytes };
     });
+    UNDO.get(rec.details?.part)?.afterRestore?.(ctx, rec, false);
     return;
   }
   if (cur === null) {
@@ -310,10 +380,17 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
     return;
   }
   if (!backupOk) o.err(`warning: backup for ${rec.id} is missing`);
-  if (rec.details?.part === 'claude-md') {
+  const hooks = UNDO.get(rec.details?.part);
+  if (hooks && !hooks.json && !hooks.text) {
+    o.err(`warning: ${name} changed since snowy's ${feature} edit (${rec.id}); left as is${hooks.leaveNote ? ` (${hooks.leaveNote})` : ''}`);
+    if (!dryRun) writeRevert(ctx, rec, 'skipped-changed', null);
+    return;
+  }
+  const textInverse = rec.details?.part === 'claude-md' ? claudeMdInverse : hooks?.text;
+  if (textInverse) {
     const text = fs.readFileSync(rec.target, 'utf8');
-    const r = removeBlock(text, rec.details as BlockChange);
-    o.err(`warning: ${name} changed since snowy's ${feature} edit (${rec.id}); undoing only snowy's part: ${r.removed ? 'removed the snowy block' : 'the snowy block is already gone'}${r.text === null ? ' and the file snowy created' : ''}`);
+    const r = textInverse(text, rec);
+    o.err(`warning: ${name} changed since snowy's ${feature} edit (${rec.id}); undoing only snowy's part: ${r.note}`);
     if (dryRun) {
       const d = unifiedDiff(text, r.text ?? '', `a/${name}`, `b/${name}`);
       if (d) o.out(d.trimEnd());
@@ -440,14 +517,17 @@ function describe(r: JournalRecord): string {
   if (r.op === 'edit') {
     const d = r.details ?? {};
     let n: string;
-    if (d.feature === 'dead-hooks') n = `${(d.removed ?? []).length} hooks removed`;
+    if (d.what) n = d.what;
+    else if (d.feature === 'dead-hooks') n = `${(d.removed ?? []).length} hooks removed`;
     else if (d.part === 'settings') n = `${(d.deny?.added ?? []).length} deny + ${(d.ask?.added ?? []).length} ask rules added`;
     else if (d.part === 'claude-md') n = d.created ? 'CLAUDE.md created with block' : 'CLAUDE.md block added';
     else n = `${(d.added ?? []).length} deny rules added`;
     return `${d.feature} on: ${n}`;
   }
-  if (r.op === 'link') return `${r.details?.feature} on: link to the snowy launcher`;
+  if (r.op === 'link') return r.details?.feature === 'env-mask' ? 'env-mask on: link to the snowy launcher' : `${r.details?.feature} on: link -> ${r.details?.raw ?? r.details?.to}`;
   if (r.op === 'trash') return `to Trash (${human(r.details?.bytes ?? 0)})`;
+  if (r.op === 'move') return `${r.details?.feature} on: moved into backup (${human(r.details?.bytes ?? 0)})`;
+  if (r.op === 'unlink') return `${r.details?.feature} on: link removed (was -> ${r.details?.linkTo})`;
   return `undo of ${r.details?.reverts} (${r.details?.method})`;
 }
 

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
 import { ENV_BLOCK } from '../src/slice1/envmask.ts';
+import { ATTRIBUTION_BLOCK } from '../src/slice2/pieces.ts';
 
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
 const link = (home: string): string => path.join(home, '.local', 'bin', 'snowy');
@@ -113,21 +114,23 @@ test('env-mask --dry-run writes nothing and shows the plan', async () => {
   assert.deepEqual(snapshot(home), before);
 });
 
-test('install is apply slice1: same golden, same dry-run output; help says so', async () => {
+test('install is apply slice1 then apply slice2: same files, same dry-run output', async () => {
   const a = makeHome({ leftovers: true });
   const b = makeHome({ leftovers: true });
-  const da = await run(a, ['apply', 'slice1', '--dry-run']);
+  const da = (await run(a, ['apply', 'slice1', '--dry-run'])).out + (await run(a, ['apply', 'slice2', '--dry-run'])).out;
   const db = await run(b, ['install', '--dry-run']);
-  assert.equal(db.out.replaceAll(b, '~H'), da.out.replaceAll(a, '~H'));
+  assert.equal(db.out.replaceAll(b, '~H'), da.replaceAll(a, '~H'));
   assert.equal((await run(b, ['install'])).code, 0);
-  assert.equal(readSettings(b), GOLDEN);
-  assert.equal(fs.readFileSync(md(b), 'utf8'), ENV_BLOCK + '\n');
+  const golden = JSON.parse(GOLDEN);
+  golden.attribution = { pr: '' };
+  assert.equal(readSettings(b), JSON.stringify(golden, null, 2) + '\n');
+  assert.equal(fs.readFileSync(md(b), 'utf8'), ENV_BLOCK + '\n\n' + ATTRIBUTION_BLOCK.text + '\n');
   assert.equal(fs.readlinkSync(link(b)), BIN);
   assert.equal(exists(b, '.agents-deck'), false);
   const order = journalLines(b).map((l) => JSON.parse(l)).map((x) => x.details.feature ?? x.op);
-  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash')]);
+  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution']);
   const help = await run(b, ['--help']);
-  assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice \(today: slice1\)/);
+  assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice \(slice1, then slice2\)/);
   // second install: nothing new
   const n = journalLines(b).length;
   assert.equal((await run(b, ['install'])).code, 0);

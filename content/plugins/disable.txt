@@ -1,0 +1,6 @@
+# Plugin ids that `snowy switch plugins on` sets to false in ~/.claude/settings.json
+# enabledPlugins (keys are never deleted; `off` restores the previous values).
+# The 2.0.0 duplicate of the Postman plugin; postman@claude-plugins-official stays.
+postman@anthropic-plugin-directory
+# Its MCP server fails at every start; `gh` covers GitHub.
+github@anthropic-plugin-directory

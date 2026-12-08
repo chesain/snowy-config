@@ -29,6 +29,18 @@ export type Paths = {
   trashDir: string;
   repoDir: string;
   overlayDir: string;
+  /** ~/.claude/skills (personal skills, mostly symlinks into ~/.agents/skills) */
+  claudeSkills: string;
+  /** ~/.agents/skills and the skills CLI's lock file ~/.agents/.skill-lock.json */
+  agentsSkills: string;
+  skillLock: string;
+  /** Claude Code's record of installed plugin versions (read-only) */
+  installedPlugins: string;
+  /** herdr's plugin registry, written by `herdr plugin link|unlink` */
+  herdrPlugins: string;
+  herdrPluginConfigDir: string;
+  /** Postman bootstrap leftovers in the home folder */
+  postmanLeftovers: string[];
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,6 +107,13 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     trashDir: path.join(home, '.Trash'),
     repoDir,
     overlayDir: path.resolve(env.SNOWY_OVERLAY_DIR || path.join(repoDir, 'local', 'overlay')),
+    claudeSkills: path.join(claudeDir, 'skills'),
+    agentsSkills: path.join(home, '.agents', 'skills'),
+    skillLock: path.join(home, '.agents', '.skill-lock.json'),
+    installedPlugins: path.join(claudeDir, 'plugins', 'installed_plugins.json'),
+    herdrPlugins: path.join(home, '.config', 'herdr', 'plugins.json'),
+    herdrPluginConfigDir: path.join(home, '.config', 'herdr', 'plugins', 'config'),
+    postmanLeftovers: [path.join(home, 'AGENTS.md'), path.join(home, 'postman')],
   };
 }
 

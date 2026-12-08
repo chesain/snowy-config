@@ -9,6 +9,9 @@ import { formatDoctor, runDoctor } from '../slice1/doctor.ts';
 import { applySlice1, backupList, backupRestore, cleanupCcdeck, switchOff, switchOn, uninstall } from '../slice1/ops.ts';
 import type { Ctx, Feature } from '../slice1/ops.ts';
 import type { OsascriptRunner, TrashMover } from '../slice1/ccdeck.ts';
+import { applySlice2, isPiece, slice2Switch, SLICE2_PIECES } from '../slice2/pieces.ts';
+import { herdrFor } from '../slice2/herdr.ts';
+import type { HerdrRunner } from '../slice2/herdr.ts';
 import { envCommand, revealCommand } from '../env/command.ts';
 import { readJson } from '../core/jsonfile.ts';
 
@@ -18,14 +21,28 @@ const HELP = `snowy ${VERSION}: one setup for Claude Code and Codex
 
 Usage:
   snowy doctor [--json] [--days N]            read-only health report (hooks, deny rules,
-                                              ccdeck leftovers, managed policy, hook cost)
+                                              ccdeck leftovers, managed policy, hook cost,
+                                              slice2 state, skill-listing size)
   snowy switch dead-hooks on|off [--dry-run]  remove / restore the ccdeck and cc-status hooks
   snowy switch cred-deny on|off [--dry-run]   add / remove snowy's credential-store deny rules
   snowy switch env-mask on|off [--dry-run]    .env read denies, an ask rule for --reveal, the
                                               ~/.claude/CLAUDE.md block, the ~/.local/bin/snowy link
   snowy cleanup ccdeck [--dry-run]            move ccdeck leftovers to the Trash
   snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck
-  snowy install [--dry-run]                   apply every implemented slice (today: slice1)
+
+Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
+  skills             move the skills in content/skills/remove.txt out of ~/.agents/skills
+                     into the backup folder, drop their links and .skill-lock.json entries
+  herdr-skill        replace the ~/.claude/skills/herdr copy with a link to ~/.agents/skills/herdr,
+                     refreshing that SKILL.md from \`herdr --skill\` first
+  plugins            set the ids in content/plugins/disable.txt to false in enabledPlugins
+  pr-attribution     attribution.pr = "" (commit attribution unchanged) and a CLAUDE.md block
+                     that keeps AI attribution out of PR descriptions and comments
+  herdr-rule         reword the herdr helper paragraph in ~/.claude/CLAUDE.md
+  postman-leftovers  move ~/AGENTS.md and ~/postman into the backup folder
+  herdr-plugin       \`herdr plugin unlink testy-cool.herdr-sidebar\` (registry backed up first)
+  snowy apply slice2 [--dry-run]              every piece above, in that order
+  snowy install [--dry-run]                   apply every implemented slice (slice1, then slice2)
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
@@ -34,7 +51,8 @@ Usage:
 
 Every change is backed up and journaled in $XDG_DATA_HOME/snowy (default
 ~/.local/share/snowy). --dry-run writes nothing. SNOWY_HOME replaces the home
-folder for trial runs; then the Trash is $SNOWY_HOME/.Trash and Finder is never used.
+folder for trial runs; then the Trash is $SNOWY_HOME/.Trash, and neither Finder
+(osascript) nor herdr is ever run.
 
 Exit codes: 0 ok, 1 failure or refusal, 2 usage error.`;
 
@@ -44,6 +62,8 @@ export type MainOpts = {
   stderr?: (s: string) => void;
   trash?: TrashMover;
   osascript?: OsascriptRunner;
+  /** how herdr runs; null = never. Default: the real herdr, only when SNOWY_HOME is the real home */
+  herdr?: HerdrRunner | null;
   now?: () => Date;
   cwd?: string;
 };
@@ -107,7 +127,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   }
   if (p.error) return usage(o, p.error);
   const paths = resolvePaths(opts.env ?? process.env);
-  const ctx: Ctx = { paths, o, trash: opts.trash, osascript: opts.osascript, now: opts.now };
+  const ctx: Ctx = { paths, o, trash: opts.trash, osascript: opts.osascript, herdr: herdrFor(paths, opts.herdr), now: opts.now };
   const dry = p.flags.has('--dry-run');
   const [cmd, a1, a2, ...rest] = p.args;
   try {
@@ -121,14 +141,16 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         } catch {
           /* doctor reports the problem */
         }
-        const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH });
+        const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr });
         if (p.flags.has('--json')) o.out(JSON.stringify(report, null, 2));
         else for (const line of formatDoctor(report, paths)) o.out(line);
         return 0;
       }
       case 'switch': {
-        if (!['dead-hooks', 'cred-deny', 'env-mask'].includes(a1) || !['on', 'off'].includes(a2) || rest.length) return usage(o, 'usage: snowy switch dead-hooks|cred-deny|env-mask on|off [--dry-run]');
+        if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].join('|')} on|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
+        if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         return a2 === 'on' ? switchOn(ctx, a1 as Feature, dry) : switchOff(ctx, a1 as Feature, dry);
       }
       case 'cleanup': {
@@ -137,15 +159,15 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return cleanupCcdeck(ctx, dry);
       }
       case 'apply': {
-        if (a1 !== 'slice1' || a2 !== undefined) return usage(o, 'usage: snowy apply slice1 [--dry-run]');
+        if (!['slice1', 'slice2'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return applySlice1(ctx, dry);
+        return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
       }
       case 'install': {
-        // install = apply every implemented slice; today that is slice1
+        // install = apply every implemented slice, in order; each piece is a no-op where its target is absent
         if (p.args.length > 1) return usage(o, 'install takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return applySlice1(ctx, dry);
+        return applySlice1(ctx, dry) || applySlice2(ctx, dry);
       }
       case 'env': {
         const cwd = opts.cwd ?? process.cwd();

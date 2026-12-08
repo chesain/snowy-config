@@ -1,0 +1,40 @@
+[
+  {
+    "plugin_id": "example.radar",
+    "name": "Example Radar",
+    "version": "1.0.0",
+    "description": "synthetic",
+    "enabled": true,
+    "source": {
+      "kind": "github",
+      "owner": "example",
+      "repo": "radar"
+    },
+    "plugin_root": "/fixture/radar",
+    "manifest_path": "/fixture/radar/herdr-plugin.json",
+    "actions": [],
+    "events": [],
+    "panes": [],
+    "platforms": [],
+    "startup": null,
+    "min_herdr_version": "0.9.0"
+  },
+  {
+    "plugin_id": "testy-cool.herdr-sidebar",
+    "name": "Herdr Sidebar Config",
+    "version": "0.1.0",
+    "description": "synthetic",
+    "enabled": false,
+    "source": {
+      "kind": "local"
+    },
+    "plugin_root": "/fixture/herdr-sidebar-config",
+    "manifest_path": "/fixture/herdr-sidebar-config/herdr-plugin.json",
+    "actions": [],
+    "events": [],
+    "panes": [],
+    "platforms": [],
+    "startup": null,
+    "min_herdr_version": "0.9.0"
+  }
+]

@@ -13,6 +13,9 @@ import { currentRules, loadDenyRules } from './deny.ts';
 import { diskUsage, fixedLeftovers, human, npxCcdeckDirs } from './ccdeck.ts';
 import { envMaskStatus } from './envmask.ts';
 import type { EnvMaskStatus } from './envmask.ts';
+import { formatSlice2, slice2Status } from '../slice2/doctor.ts';
+import type { Slice2Status } from '../slice2/doctor.ts';
+import type { HerdrRunner } from '../slice2/herdr.ts';
 
 export type CostRow = { event: string; hook: string; count: number; median: number | null; p90: number | null; errors: number; cancelled: number };
 
@@ -25,6 +28,7 @@ export type DoctorReport = {
   managed: { path: string; exists: boolean; readable: boolean; allowManagedHooksOnly: boolean | null; allowManagedPermissionRulesOnly: boolean | null; denyCount: number | null };
   hookCost: { days: number; files: number; records: number; rows: CostRow[] };
   envMask: EnvMaskStatus;
+  slice2: Slice2Status;
   journal: { records: number; active: number };
 };
 
@@ -143,7 +147,7 @@ function managedFlags(p: string): DoctorReport['managed'] {
   return r;
 }
 
-export async function runDoctor(paths: Paths, opts: { days: number; now: Date; envPath?: string }): Promise<DoctorReport> {
+export async function runDoctor(paths: Paths, opts: { days: number; now: Date; envPath?: string; herdr?: HerdrRunner | null }): Promise<DoctorReport> {
   const settingsInfo: DoctorReport['settings'] = { path: paths.claudeSettings, exists: false, valid: false, roundTrips: null };
   let data: any = {};
   try {
@@ -196,6 +200,7 @@ export async function runDoctor(paths: Paths, opts: { days: number; now: Date; e
     managed: managedFlags(paths.managedSettings),
     hookCost: await hookCost(paths.claudeProjects, opts.days, opts.now),
     envMask: envMaskStatus(paths, data, opts.envPath),
+    slice2: slice2Status(paths, data, opts.herdr ?? null),
     journal: { records: records.length, active: active.length },
   };
 }
@@ -264,6 +269,8 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   const linkText = em.link.state === 'ours' ? 'links to snowy' : em.link.state === 'absent' ? 'absent' : `taken by ${em.link.what}`;
   out.push(`   ${ok(em.link.state === 'ours')}  ${t(paths.linkPath)}: ${linkText}`);
   out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : 'no'}`);
+  out.push('');
+  out.push(...formatSlice2(r.slice2, paths));
   out.push('');
   out.push(`journal: ${r.journal.records} records, ${r.journal.active} changes in effect (${t(paths.journalFile)})`);
   return out;
