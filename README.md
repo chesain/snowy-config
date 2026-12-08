@@ -1,26 +1,10 @@
 # snowy-config
 
-```text
-                              /\
-                             /  \__
-     __                   .-'      `-.__________
-    (  )                 /     o                `-._
-    |  |                |                          (@)
-    |  |                |                  _____.--'
-    |  |               /          ___.---''
-    |  \______________/          /
-   /                            /
-  /                            |
- |                             \
-(                               )
-(                              /
- \         \  ________        /
-  \        |  |       |   |   |
-   |      /   |       |   |   |
-   |     |    |       |   |   |
-   |     \    \       |   |   \
-   |_____\_)__\_)     |___|___\_)
-```
+<p align="center">
+  <img src="assets/snowy-1929.png" alt="Snowy, sitting, as Hergé drew him in 1929" width="180">
+  <br>
+  <sub>Snowy as Hergé drew him in <i>Le Petit Vingtième</i>, 1929 (public domain in the US). Not affiliated with Hergé's estate.</sub>
+</p>
 
 A personal, standard setup for AI-assisted coding with **Claude Code** and **Codex CLI**. Instructions, skills, subagents, hooks, MCP servers and permissions are defined once here and installed into each agent in its own format. Every change is backed up first and undone with one command.
 
