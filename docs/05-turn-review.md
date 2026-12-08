@@ -1,5 +1,13 @@
 # 05 · Feature B: per-turn change review in VS Code
 
+## In plain terms
+
+- **When you send a prompt,** Milou quietly records the state of every file in the repo. **When the agent finishes,** it records it again. The difference is exactly what that turn changed, including edits made through Bash and by subagents.
+- **Where it's kept:** inside the repo's own `.git`, under hidden refs (`refs/milou/…`). They aren't branches or commits on your branch, they don't show in `git log` or `git branch`, they never touch your staging area or stash, and they aren't pushed. Git stores each file version once, so a snapshot costs only the new versions of changed files.
+- **Next to it,** a small JSON record per turn (in `~/.local/state/milou/turns/`): which files changed and by how much, who changed each (the agent, Bash, a subagent, another session, or you), the agent's "Changed / Why / Check" lines, and the first 80 characters of your prompt so you can recognize the turn. It stays on this machine.
+- **How long:** 30 days, or 7 days after you mark the turn reviewed. Turns that changed nothing keep nothing. `milou gc --all` removes everything.
+- **What you see:** a list of turns in VS Code. Click one for its multi-file diff, then mark it reviewed.
+
 ## Conclusions
 
 - **Build it thin.** Nothing existing shows "the files changed by *this* turn, in VS Code, for terminal sessions of both Claude Code and Codex" ([02 §Layer 4](02-landscape.md)). The building blocks are all verified (below).
@@ -114,7 +122,7 @@ Turn flags:
 | Need | Implementation (VS Code API verified 2026-12-08) |
 |---|---|
 | The right window | **One extension host per window.** Each window watches only `turns/<repoKey>/` for its own workspace folders, using a non-recursive `createFileSystemWatcher(RelativePattern(Uri.file(dir), '*.json'))`. This needs no URI routing. A plain `vscode://` URI would go to the *active* window instead. |
-| No window open for the repo | Each window writes a heartbeat to `$XDG_STATE_HOME/milou/vscode/windows/`. If none covers the repo and the turn changed files, the daemon runs `code <repo-root>`, at most once every 10 min per repo. `code <folder>` focuses an existing window for that folder, and otherwise opens one. |
+| No window open for the repo | Each window writes a heartbeat to `$XDG_STATE_HOME/milou/vscode/windows/`. If none covers the repo and the turn changed files, the daemon runs `code <repo-root>` right away. `code <folder>` focuses an existing window for that folder, and otherwise opens one. If you close that window (its heartbeat stops), Milou doesn't reopen it during the same agent session: new turns only raise the unreviewed count, and `r` in `milou tree` or `milou turns review` opens it on request. `auto_open = false` in Milou's config turns this off (D7). |
 | Turns tree | `createTreeView`: session → turn (badge: files, ±lines, flags) → file (status, `by`) |
 | One file's diff | `vscode.diff(milou-git:<start>:<path>, milou-git:<stop>:<path>, title)`. A `TextDocumentContentProvider` runs `git cat-file blob`, which works in Restricted Mode. |
 | The whole turn | `vscode.changes(title, [[label, original, modified], …])`, the multi-file diff editor (1.85+, on by default since 1.86). The fallback is a per-file `vscode.diff`. |
@@ -154,7 +162,7 @@ Turn flags:
 ## MVP
 
 1. **Snapshotter and records.** Daemon-side `turn.start` / `turn.stop` for both agents, in git repos only, with the PreToolUse barrier, `mixed` detection and the CLI `milou turns list|show|diff|review`.
-2. **Extension.** The Turns tree, per-file and whole-turn diffs, mark reviewed, the status bar count, per-window watchers and the `code <repo>` fallback.
+2. **Extension.** The Turns tree, per-file and whole-turn diffs, mark reviewed, the status bar count, per-window watchers, and opening VS Code when no window has the repo.
 3. **Pace guard.** The notice and warn levels, plus the Changed / Why / Check instruction.
 
 **Later:**

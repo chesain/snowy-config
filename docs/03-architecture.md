@@ -76,7 +76,7 @@ milou/
     instructions/{global,claude,codex}.md   skills/<name>/   agents/<name>.md
     hooks/pipeline.yaml   mcp/servers.yaml   permissions/intent.yaml
   plugins/{claude-plugin,codex-plugin}/     .claude-plugin/marketplace.json   .agents/plugins/marketplace.json
-  adapters/  herdr-plugin/  claude-mods/  herdr-app-mod/ (later)  iterm2/ (later)
+  adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
   vscode/    tui/    evals/
   test/      fixtures/{claude-2.1.339,codex-0.174.0}/   golden/{claude,codex}/   e2e/
   local/     (gitignored) overlay/  machine.toml  inventory.*  evidence
@@ -113,18 +113,19 @@ milou/
 | CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22** | It's the user's stack (FrontMan, agent-board, read-aloud mod, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
 | Codex hook client | **C (~150 lines), built at install with the system `cc`** | Apple clang is present; Go, Rust and Zig aren't. A tiny binary starts in about 3 ms. A POSIX `sh` + `curl --unix-socket` fallback (~15 ms) covers machines without `cc`. |
 | Claude hook transport | **`http` hook → `http://127.0.0.1:<port>/v1/hook/claude/<event>`** | No spawn at all [CC-H]. Fails open on connection errors unless `onFailure: block`. `allowedHttpHookUrls: ["http://127.0.0.1:*"]` is set in Milou's user settings. |
-| Daemon start | **On demand.** A `SessionStart` command hook (once per session, ~10 ms) and every Codex client call run `milou-hook ensure`, which starts the daemon detached if its socket is missing. It exits after 2 h idle with no live sessions. | No OS service to install. A launchd agent is optional (D5). |
+| Daemon start | **On demand.** Every Codex event, and Claude's `SessionStart` and `UserPromptSubmit`, go through `milou-hook` as command hooks (~10 ms). The client starts the daemon (detached) if its socket is missing, then delivers the event. So the first session starts it, a crash is repaired by the next prompt without losing that turn's start snapshot, and it exits after 2 h idle with no live sessions. | No OS service to install or remove (D5). |
 
 **Latency budget: p95 < 50 ms per hook as the agent sees it.**
 
 | Path | Budget | How it's met |
 |---|---|---|
-| Claude, observe-only events | ≤ 5 ms | The daemon enqueues the work and replies `204` before doing it |
+| Claude, observe-only events (`http`) | ≤ 5 ms | The daemon enqueues the work and replies `204` before doing it |
+| Claude `SessionStart` and `UserPromptSubmit` | ≤ 15 ms | The C client, as for Codex; it also restarts the daemon if needed |
 | Codex, observe-only | ≤ 15 ms | `zsh -c` (5.4 ms measured) + exec of the C client (~3 ms) + a socket write. `async: true` where Codex allows it. The command string stays byte-stable, so Codex trust never needs re-approving. |
 | `PreToolUse` barrier | ≤ 5 ms normally, ≤ 2 s worst case | It waits only while that session's `turn.start` snapshot is still running |
-| Opt-in review gate (`UserPromptSubmit`) | ≤ 10 ms | Reads an in-memory flag |
+| Opt-in review gate (`UserPromptSubmit`) | ≤ 15 ms | The same command hook; the daemon reads an in-memory flag |
 
-Proof: the client stamps its own start time and the daemon logs receive and reply times. `milou doctor --bench` replays 200 fixture events. Slice 2's acceptance requires measured p95 < 50 ms.
+Proof: the client stamps its own start time and the daemon logs receive and reply times. `milou doctor --bench` replays 200 fixture events. Slice 3's acceptance requires measured p95 < 50 ms.
 
 **Hardening of the localhost port:**
 - It binds only to `127.0.0.1`.
@@ -171,12 +172,27 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 | Managed org policy | `remote-settings.json`, `policy-limits.json`, managed builtin plugin, Codex cloud requirements | telemetry export, denied features, model policy | Never touched |
 | Work overlay | `local/overlay/` | org marketplaces and plugins, org MCP and connectors, work `autoMode.environment` rules, work env vars, work memories, sidebar color rules that name projects | Never (gitignored) |
 | Personal | `content/` with `personal: true` | your skills (llm-artifact, read-aloud mod), your herdr palette and keys | Yes |
-| Core | `content/` | instructions, credential deny rules, the pipeline, turn review, session tree, small-steps contract | Yes |
+| Core | `content/` | instructions, credential-store deny rules, the pipeline, turn review, session tree, small-steps contract | Yes |
 
 Merge rules:
 - Later layers can add entries or turn entries off by id, but can't edit them in place.
 - `doctor` lists the effective set and which layer each entry came from.
 - An overlay never writes a key that managed policy controls.
+
+## Credentials: what agents can read
+
+Agents need project secrets to build and debug, so those stay readable. Only personal login stores, which no project needs an agent to read, are denied.
+
+| Kind | Examples | Claude Code | Codex |
+|---|---|---|---|
+| Personal login stores | `~/.ssh`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.npmrc`, `~/.docker/config.json`, `~/.codex*/auth.json`. Machine-specific paths, such as account backups and loose credential notes, are listed in `local/overlay` | **Denied** to the Read tool and to shell reads Claude can parse (`cat`, `head`, `sed`). Programs that use these files (git, ssh, gh, npm, docker) still work, because they read the files themselves | **Denied** in the `milou` permission profile only for files no command needs: the agents' auth files and the overlay's paths. A Codex deny is enforced by its sandbox, so denying `~/.ssh` or the `gh` token there would break git and gh inside Codex. For those, the instructions say not to print them |
+| Project secrets | `.env` and `.env.*` (keys and values), dbt profiles, Snowflake connection files, kube config, service-account files | **Readable** | **Readable** |
+| Everything else | code, configs, logs | Readable | Readable |
+
+- **Tradeoff.** Whatever an agent reads lands in its transcript, and managed org telemetry may export tool details. That's accepted for project secrets, because agents need them to work.
+- **Milou adds no copies.** The event log keeps no tool inputs or outputs, and turn snapshots skip gitignored files, which normally include `.env`.
+- **Stricter per repo, if ever wanted.** A repo can add its own deny rules (Claude project settings, a Codex profile entry). Off by default.
+- **A guardrail, not a vault.** The rules stop accidental reads. A script written to dump a file would still work.
 
 ## Migration: Milou takes over piece by piece
 
@@ -209,21 +225,23 @@ Each piece has a `legacy → shadow → on` switch, and each flip is a journaled
 | Rank | Addition | Evidence | Value | Effort | Where |
 |---|---|---|---|---|---|
 | 1 | **Hook diet**: retire ccdeck and cc-status hooks | They save ~1–3 s per tool call and ~1.2 s per turn; both consumers are dead | very high | trivial | Slice 1 |
-| 2 | **Credential deny rules** for both agents | Credential-like files often sit in home and project folders. Auto mode is the default, and managed telemetry can export tool details, so an accidental read can leave the machine | high | small | Slice 1 |
-| 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. Listing is ~12.6k tokens, over budget. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 3 |
-| 4 | **Per-turn Changed / Why / Check summaries** | Feeds review, handoffs and the VS Code tree | high | small | Slice 5 |
-| 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 4 |
+| 2 | **Credential-store deny rules** for both agents (§Credentials) | Login stores such as SSH keys and tokens sit in the home folder. Auto mode is the default, and managed telemetry can export tool details, so an accidental read can leave the machine. Project secrets stay readable | high | small | Slice 1 (Claude), Slice 10 (Codex) |
+| 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. Listing is ~12.6k tokens, over budget. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 2 |
+| 4 | **Per-turn Changed / Why / Check summaries** | Feeds review and the VS Code tree | high | small | Slice 4 |
+| 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 6 |
 | 6 | **`milou new <task>`**: worktree + session + pane in one step | 0 linked worktrees, yet up to 9 parallel sessions in one checkout make mixed turns | medium-high | small | Slice 8 |
-| 7 | **Hook health in `doctor`** | `contextctl` failed 73/73; 786 timeouts in a day went unnoticed | medium | small | Slice 1–2 |
-| 8 | **`milou stats`**: usage and cost across both agents | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 6 |
-| 9 | **Handoff notes** (either agent continues the other's session) | `/resume` used 59× in 90 days; FrontMan's continuity idea | medium | medium | Later |
-| 10 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Later |
-| 11 | **New-machine bootstrap** (`milou install` on a clean Mac) | Requirement 1 ("one standard setup everywhere") | medium | medium | Slice 10 |
-| 12 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Later |
-| 13 | Herdr app mod for the tree | Herdr app runs, but isn't the primary surface | medium | medium | Later |
-| 14 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Later |
-| 15 | Decision log (`docs/decisions/` + agent instruction) | No evidence of need yet | low | small | Later |
-| 16 | CodeTour export of a turn | Low-maintenance extension | low | small | Later |
-| 17 | Pi as a third agent | Optional cheap or local second opinions | low | small (plus API cost) | Deferred (D13) |
+| 7 | **Hook health in `doctor`** | `contextctl` failed 73/73; 786 timeouts in a day went unnoticed | medium | small | Slice 1 |
+| 8 | **`milou stats`**: usage and cost across both agents | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 11 |
+| 9 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Slice 11 |
+| 10 | **New-machine bootstrap** (`milou install` on a clean Mac) | Requirement 1 ("one standard setup everywhere") | medium | medium | Slice 11 |
+| 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 11 |
+| 12 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Slice 11 |
+| 13 | Decision log (`docs/decisions/` + agent instruction) | No evidence of need yet | low | small | Later |
+| 14 | CodeTour export of a turn | Low-maintenance extension | low | small | Later |
+| 15 | Pi as a third agent | Optional cheap or local second opinions | low | small (plus API cost) | Deferred (D13) |
+
+Dropped on 2026-12-08:
+- **Handoff notes** between sessions or agents. You continue work with `/resume` (59× in 90 days), which restores the whole conversation, and FrontMan's handoffs were never shown to help.
+- **A Herdr.app mod for the tree.** Milou is terminal-only (D4).
 
 [CC-H] https://code.claude.com/docs/en/hooks (checked 2026-12-08). Measurements and inventory figures come from this machine on 2026-12-08; details are in `local/` (not published).

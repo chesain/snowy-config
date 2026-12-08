@@ -22,7 +22,7 @@ Tools compete only within their own layer. Scores and facts were checked 2026-12
 | Layer | Candidates | Milou's pick |
 |---|---|---|
 | 1. Agent harness | Claude Code, Codex, Pi, Oh My Pi, OpenCode, Crush, Goose, Amp, Droid, Gemini CLI (now `agy`), Copilot CLI, Cursor CLI (now Grok Build), Hermes, Kimi Code | **Claude Code + Codex** as first-class agents. Pi optional ([SUMMARY D13](SUMMARY.md)). |
-| 2. Workspace / orchestration | herdr TUI, Herdr app + herdr-core, pando, Agent Deck, Paradev, cmux, Sidecar, ccmanager, Claude Squad, Crystl, tmux, zellij, Conductor, Vibe Kanban, Hive, Nimbalyst, Crystal | **herdr TUI** as an adapter. **tmux** as the fallback multiplexer. Herdr app as a future render target. |
+| 2. Workspace / orchestration | herdr TUI, Herdr app + herdr-core, pando, Agent Deck, Paradev, cmux, Sidecar, ccmanager, Claude Squad, Crystl, tmux, zellij, Conductor, Vibe Kanban, Hive, Nimbalyst, Crystal | **herdr TUI** as an adapter. **tmux** as the fallback multiplexer. Terminal only, so no Herdr app ([SUMMARY D4](SUMMARY.md)). |
 | 3. Front-end protocol / IDE | ACP (Zed, Toad, JetBrains, Neovim), VS Code Agents window and Sessions, the Claude Code extension and `/ide`, Claude Code **mods** | **VS Code extension** (Milou's own) for turn review. A Claude mod is an optional in-agent pane. ACP is not needed now. |
 | 4. VCS for agent work | GitButler, jj, Claude checkpoints and `/diff`, Codex `turn/diff/updated`, PromptVC, git-ai, Entire, agentdiff, Cline shadow git | **Milou snapshots** (private refs). Checkpoints and transcript `bashEditDiff` for attribution. |
 | 5. Config distribution and packs | rulesync, ruler, agentsync, Vercel `skills` CLI; chezmoi, stow; Superpowers, BMAD, Spec Kit, OpenSpec, oh-my-claudecode, ECC, wshobson/agents | **Thin Milou generator** ([01](01-portability.md)). Packs are idea sources only. Skip chezmoi and stow, because stow's symlinks break Claude's `/rewind`. |
@@ -80,7 +80,7 @@ Key facts behind the scores:
 | Finalist | Adopt | What exactly |
 |---|---|---|
 | herdr TUI | **the tool, as an adapter** | Use `events.subscribe`, `pane.report_agent` and `pane.report_metadata` (tokens), `notification.show`, and plugin panes [16]. Copy herdr-radar's token and sort-key trick to suggest grouping in the native sidebar [17]. |
-| Herdr app | **watch; a later render target** | Its JS mods can draw real trees. Its `agents` mod already nests `hc run` children and its `spaces` mod nests worktrees [18]. In-process subagents are invisible to it, so Milou has to supply them. |
+| Herdr app | **not used** (terminal only, D4) | Its JS mods can draw real trees. Its `agents` mod already nests `hc run` children and its `spaces` mod nests worktrees [18]. In-process subagents are invisible to it. |
 | Agent Deck | pattern | "Hook status read by every consumer"; first-class fork. It's the fallback harness if herdr stalls [19]. |
 | Paradev | pattern | Hooks that do nothing outside their own terminals (env-gated); one `snapshot --json` call [20]. |
 | pando | reference | It's the only workspace that already renders project → worktree → session → subagent. It reads Claude's `subagents/*.meta.json` [21]. |
@@ -99,7 +99,7 @@ Key facts behind the scores:
   - herdr TUI (now)
   - plain terminal and tmux (always)
   - VS Code extension (turn review and tree)
-  - Herdr app mod and Claude mod (later and optional)
+  - Claude mod (later and optional)
 
 | Risk | Mitigation |
 |---|---|

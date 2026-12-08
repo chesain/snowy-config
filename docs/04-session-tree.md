@@ -95,7 +95,6 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 | `milou tree` | A TUI for any terminal. It reads the daemon's `GET /v1/tree` plus the NDJSON stream, and falls back to state files if the daemon is down. Built by evolving the user's **agent-board.cjs** renderer (plain Node, grapheme-aware, filter tabs) instead of adding a framework | MVP |
 | herdr | Plugin `milou` with a `[[panes]]` split (~44 columns) running `milou tree --compact`, plus `[[actions]]` for new, fork and review. Native sidebar rows get `pane.report_metadata` tokens: a kind glyph, the unreviewed count and a sort key | MVP |
 | VS Code | A "Milou Sessions" TreeView in the Milou extension, filtered to the window's repos | Later |
-| Herdr app | A JS mod (GPUI rows with Collapsible) fed by the daemon over `fetch`. Its own `agents` mod nests only `hc run` terminals | Later |
 | Claude mod | An optional pane listing this session's subagents and forks | Later |
 
 ## Build vs adopt
@@ -103,7 +102,7 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 | Candidate | Gives | Gap | Decision |
 |---|---|---|---|
 | herdr TUI sidebar | live rows, state, focus | no nesting; rows = panes; no lineage fields | **Adapter only** (tokens and a plugin pane) |
-| Herdr app `agents` / `spaces` mods | real nesting (`hc run` children, worktrees under repo) | in-process subagents and forks invisible; secondary surface for this user | Later render target |
+| Herdr app `agents` / `spaces` mods | real nesting (`hc run` children, worktrees under repo) | in-process subagents and forks invisible; a desktop app, and Milou is terminal-only | Not used (D4) |
 | pando | project → worktree → session → subagent | it's a whole harness (would replace herdr); 1 author; no forks | Reference UX only |
 | agents-tree | versioned JSON tree from `claude agents --json` + `~/.codex`; ships a herdr plugin | no forks; 4 stars | **Pin or fork the schema** |
 | AgentHUD | `follow --json` NDJSON: `session_start`, `subagent_spawn`, `subagent_done` | transcript heuristics | **Adopt the event contract**; add `fork` |
@@ -122,7 +121,7 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 2. **`milou tree` TUI**, evolved from agent-board, with `Enter`, `r` and `!`.
 3. **herdr plugin**: a side pane, and sidebar tokens for glyph and unreviewed count.
 
-**Later:** `n`/`f` actions, background-agent merge, the VS Code tree, the Herdr app mod, and a Pi provider if Pi is adopted (D13).
+**Later:** `n`/`f` actions, background-agent merge, the VS Code tree, and a Pi provider if Pi is adopted (D13).
 
 ## Sources (all checked 2026-12-08)
 

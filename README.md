@@ -7,7 +7,7 @@ Milou is a personal, standard setup for AI-assisted development. **Claude Code**
 
 It works in a plain terminal. Harnesses such as herdr, tmux and iTerm2, and the VS Code extension, are optional adapters. Install, update, doctor and uninstall will each be one command, and every change is backed up first.
 
-> **Status: design phase.** This repo holds research and design only. Nothing has been installed, and no files outside this repo have been changed. The plan waits on the decisions listed in [docs/SUMMARY.md](docs/SUMMARY.md).
+> **Status: design phase.** This repo holds research and design only. Nothing has been installed, and no files outside this repo have been changed. The decisions and answers are in [docs/SUMMARY.md](docs/SUMMARY.md); building starts with Slice 1 of the [roadmap](docs/06-roadmap.md).
 
 ## Read in this order
 
