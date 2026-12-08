@@ -7,9 +7,9 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { readJson, roundTrips } from '../core/jsonfile.ts';
 import { activeRecords, readJournal } from '../core/journal.ts';
-import { CHAINS, classifyCommand, hookBasename, hookTable } from './hooks.ts';
+import { CHAINS, hookBasename, hookTable } from './hooks.ts';
 import type { Chain, EventRow } from './hooks.ts';
-import { currentDeny, loadDenyRules } from './deny.ts';
+import { currentRules, loadDenyRules } from './deny.ts';
 import { diskUsage, fixedLeftovers, human, npxCcdeckDirs } from './ccdeck.ts';
 import { envMaskStatus } from './envmask.ts';
 import type { EnvMaskStatus } from './envmask.ts';
@@ -78,10 +78,8 @@ export async function hookCost(projectsDir: string, days: number, now: Date): Pr
   type Acc = { d: number[]; count: number; errors: number; cancelled: number };
   const acc = new Map<string, Acc>();
   const bump = (event: string, cmd: unknown): Acc => {
-    const c = typeof cmd === 'string' ? cmd : '';
-    const chain = classifyCommand(c);
-    const hook = chain === 'other' ? hookBasename(c) : chain;
-    const key = `${event}\u0000${hook}`;
+    // hookBasename gives the chain name for known chains, else the script's basename
+    const key = `${event}\u0000${hookBasename(typeof cmd === 'string' ? cmd : '')}`;
     let a = acc.get(key);
     if (!a) acc.set(key, (a = { d: [], count: 0, errors: 0, cancelled: 0 }));
     a.count++;
@@ -174,7 +172,7 @@ export async function runDoctor(paths: Paths, opts: { days: number; now: Date; e
   const deny: DoctorReport['deny'] = { expected: 0, present: 0, missing: [], addedBySnowy: 0 };
   try {
     const { rules } = loadDenyRules(paths);
-    const have = new Set(currentDeny(data));
+    const have = new Set(currentRules(data, 'deny'));
     deny.expected = rules.length;
     deny.present = rules.filter((r) => have.has(r)).length;
     deny.missing = rules.filter((r) => !have.has(r));

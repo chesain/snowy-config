@@ -22,7 +22,7 @@ export type RemovedHook = {
   handler: any;
 };
 
-export function commandText(h: any): string {
+function commandText(h: any): string {
   if (!h || typeof h !== 'object') return '';
   const parts = [h.command, h.url, ...(Array.isArray(h.args) ? h.args : [])];
   return parts.filter((x) => typeof x === 'string').join(' ');
@@ -36,7 +36,7 @@ export function classifyCommand(cmd: string | undefined | null): Chain {
   return 'other';
 }
 
-export function classify(h: any): Chain {
+function classify(h: any): Chain {
   return classifyCommand(commandText(h));
 }
 

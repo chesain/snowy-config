@@ -60,13 +60,9 @@ export function readJson(file: string): JsonDoc {
   return parseJsonText(file, text, mode);
 }
 
-export function serialize(data: unknown, indent: string, trailingNewline: boolean): string {
-  return JSON.stringify(data, null, indent) + (trailingNewline ? '\n' : '');
-}
-
 /** Serialize data in the same style as the document it came from. */
 export function render(doc: JsonDoc, data: unknown = doc.data): string {
-  return serialize(data, doc.indent, doc.trailingNewline);
+  return JSON.stringify(data, null, doc.indent) + (doc.trailingNewline ? '\n' : '');
 }
 
 /** True when re-serializing the file unchanged would give the same bytes. */

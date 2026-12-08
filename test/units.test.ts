@@ -8,6 +8,8 @@ import { newId } from '../src/core/journal.ts';
 import { redactSettings, makeOutput } from '../src/core/redact.ts';
 import { classifyCommand, hookBasename, reinsertHooks, removeChains } from '../src/slice1/hooks.ts';
 import { addDeny, parseRuleLines, removeDeny } from '../src/slice1/deny.ts';
+import { finderTrashMover } from '../src/slice1/ccdeck.ts';
+import { resolvePaths } from '../src/core/paths.ts';
 import { FIX, tempDir } from './helpers.ts';
 
 test('indent detection and style-preserving render', () => {
@@ -119,9 +121,7 @@ test('redaction keeps shape and hides env values and secret-looking keys', () =>
   assert.equal(s, 'pw=<redacted> and <redacted>\n');
 });
 
-test('Finder mover: passes the path as an argument, returns the Trash path, explains a blocked Automation prompt', async () => {
-  const { finderTrashMover } = await import('../src/slice1/ccdeck.ts');
-  const { resolvePaths } = await import('../src/core/paths.ts');
+test('Finder mover: passes the path as an argument, returns the Trash path, explains a blocked Automation prompt', () => {
   const dir = tempDir('finder-');
   const item = path.join(dir, 'it"em; rm -rf');
   fs.mkdirSync(item);

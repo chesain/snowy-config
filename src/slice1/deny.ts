@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
 
-export type DenySource = { file: string; rules: string[] };
+type DenySource = { file: string; rules: string[] };
 
 export function parseRuleLines(text: string): string[] {
   const out: string[] = [];
@@ -17,13 +17,10 @@ export function parseRuleLines(text: string): string[] {
   return out;
 }
 
-export function denySources(paths: Paths): string[] {
-  return [path.join(paths.repoDir, 'content', 'permissions', 'deny-read.txt'), path.join(paths.overlayDir, 'permissions', 'deny-read.txt')];
-}
-
 /** Rules from content/ (required) plus the overlay (optional), de-duplicated, in order. */
 export function loadDenyRules(paths: Paths): { rules: string[]; sources: DenySource[] } {
-  const [core, overlay] = denySources(paths);
+  const core = path.join(paths.repoDir, 'content', 'permissions', 'deny-read.txt');
+  const overlay = path.join(paths.overlayDir, 'permissions', 'deny-read.txt');
   const sources: DenySource[] = [];
   if (!fs.existsSync(core)) throw new Error(`missing ${core}`);
   sources.push({ file: core, rules: parseRuleLines(fs.readFileSync(core, 'utf8')) });
@@ -33,16 +30,12 @@ export function loadDenyRules(paths: Paths): { rules: string[]; sources: DenySou
 }
 
 export type DenyChange = { added: string[]; createdPermissions: boolean; createdDeny: boolean };
-export type RuleList = 'deny' | 'ask' | 'allow';
+type RuleList = 'deny' | 'ask' | 'allow';
 export type RuleChange = { added: string[]; createdPermissions: boolean; createdList: boolean };
 
 export function currentRules(data: any, list: RuleList): string[] {
   const d = data?.permissions?.[list];
   return Array.isArray(d) ? d.filter((x: unknown) => typeof x === 'string') : [];
-}
-
-export function currentDeny(data: any): string[] {
-  return currentRules(data, 'deny');
 }
 
 /** Append the rules not already in permissions.<list>, creating permissions/<list> if missing. */

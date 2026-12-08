@@ -109,7 +109,7 @@ export function dirTrashMover(trashDir: string): TrashMover {
   };
 }
 
-export const runOsascript: OsascriptRunner = (args) => execFileSync('/usr/bin/osascript', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const runOsascript: OsascriptRunner = (args) => execFileSync('/usr/bin/osascript', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 const FINDER_DELETE = [
   'on run argv',

@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SECRET, envFor, makeHome, readSettings } from './helpers.ts';
+import { BIN, SECRET, envFor, makeHome, readSettings } from './helpers.ts';
 
-const BIN = path.join(ROOT, 'bin', 'snowy');
 const sh = (bin: string, args: string[], env: NodeJS.ProcessEnv) => spawnSync(bin, args, { env, encoding: 'utf8' });
 
 test('launcher: help, version, usage errors and exit codes', () => {
@@ -21,6 +20,10 @@ test('launcher: help, version, usage errors and exit codes', () => {
     assert.equal(r.status, 2, bad.join(' '));
     assert.match(r.stderr, /^snowy: /);
   }
+  // a refusal exits 1 (cleanup while ccdeck hooks are still configured)
+  const refused = sh(BIN, ['cleanup', 'ccdeck'], env);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /refusing/);
 });
 
 test('launcher follows a symlink and runs a full apply/uninstall in a temp home', () => {
@@ -47,11 +50,4 @@ test('launcher refuses an old node', () => {
   const r = sh(BIN, ['--help'], { ...envFor(dir), SNOWY_NODE: fake });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /22\.17\.1 is too old/);
-});
-
-test('cleanup refusal exits 1 through the launcher', () => {
-  const home = makeHome({ leftovers: true });
-  const r = sh(BIN, ['cleanup', 'ccdeck'], envFor(home));
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /refusing/);
 });

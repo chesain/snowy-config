@@ -1,4 +1,4 @@
-// Slice 1 commands: switch dead-hooks / cred-deny, cleanup ccdeck, apply slice1,
+// Slice 1 commands: switch dead-hooks / cred-deny / env-mask, cleanup ccdeck, apply slice1,
 // uninstall and backup. Every write is backed up and journaled first; --dry-run
 // writes nothing at all.
 import fs from 'node:fs';
@@ -35,10 +35,25 @@ export type Feature = 'dead-hooks' | 'cred-deny' | 'env-mask';
 
 const now = (ctx: Ctx): Date => (ctx.now ? ctx.now() : new Date());
 
-function loadSettings(ctx: Ctx): JsonDoc {
-  const doc = readJson(ctx.paths.claudeSettings);
+/** Read a settings file and register its env values for scrubbing before anything prints. */
+function loadSettings(ctx: Ctx, file: string = ctx.paths.claudeSettings): JsonDoc {
+  const doc = readJson(file);
   collectSecrets(doc.data, ctx.o.secrets);
   return doc;
+}
+
+/** Back up the file, check it still has the bytes snowy read, write the new text, journal the edit. */
+function writeEdit(ctx: Ctx, file: string, feature: Feature, read: string | null, after: string, mode: number, details: any): JournalRecord {
+  const { paths } = ctx;
+  const name = tilde(file, paths);
+  const id = newId(now(ctx));
+  const b = saveBackup(paths, id, file);
+  if (b.sha !== sha256(read)) throw new Error(`${name} changed while snowy was reading it; nothing written`);
+  atomicWrite(file, after, { mode, expectSha: b.sha });
+  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(after), details: { feature, action: 'on', mode: b.mode, ...details } };
+  appendRecord(paths, rec);
+  ctx.o.out(`${feature}: wrote ${name} (journal ${id})`);
+  return rec;
 }
 
 function showDiff(ctx: Ctx, doc: JsonDoc, before: any, after: any): void {
@@ -67,24 +82,7 @@ function editSettings(ctx: Ctx, feature: Feature, transform: Transform, dryRun: 
     showDiff(ctx, doc, doc.data, res.data);
     return null;
   }
-  const after = render(doc, res.data);
-  const id = newId(now(ctx));
-  const b = saveBackup(paths, id, paths.claudeSettings);
-  if (b.sha !== (doc.exists ? sha256(doc.text) : null)) throw new Error(`${name} changed while snowy was reading it; nothing written`);
-  atomicWrite(paths.claudeSettings, after, { mode: doc.mode ?? 0o600, expectSha: b.sha });
-  const rec: JournalRecord = {
-    id,
-    ts: now(ctx).toISOString(),
-    op: 'edit',
-    target: paths.claudeSettings,
-    backup: b.backup,
-    sha_before: b.sha,
-    sha_after: sha256(after),
-    details: { feature, action: 'on', mode: b.mode, ...res.details },
-  };
-  appendRecord(paths, rec);
-  o.out(`${feature}: wrote ${name} (journal ${id})`);
-  return rec;
+  return writeEdit(ctx, paths.claudeSettings, feature, doc.exists ? doc.text : null, render(doc, res.data), doc.mode ?? 0o600, res.details);
 }
 
 function deadHooksTransform(data: any): ReturnType<Transform> {
@@ -157,18 +155,11 @@ function editText(ctx: Ctx, file: string, feature: Feature, fn: (text: string | 
     if (d) o.out(d.trimEnd());
     return null;
   }
-  const id = newId(now(ctx));
-  const b = saveBackup(paths, id, file);
-  if (b.sha !== sha256(text)) throw new Error(`${name} changed while snowy was reading it; nothing written`);
-  atomicWrite(file, res.text, { mode: mode ?? 0o644, expectSha: b.sha });
-  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(res.text), details: { feature, action: 'on', mode: b.mode, ...res.details } };
-  appendRecord(paths, rec);
-  o.out(`${feature}: wrote ${name} (journal ${id})`);
-  return rec;
+  return writeEdit(ctx, file, feature, text, res.text, mode ?? 0o644, res.details);
 }
 
 /** env-mask on: settings rules, the CLAUDE.md block, the ~/.local/bin/snowy link. Exit 1 if the link spot is taken. */
-export function envMaskOn(ctx: Ctx, dryRun: boolean, opts: { skipSettings?: boolean } = {}): number {
+function envMaskOn(ctx: Ctx, dryRun: boolean, opts: { skipSettings?: boolean } = {}): number {
   const { paths, o } = ctx;
   if (!opts.skipSettings) editSettings(ctx, 'env-mask', envMaskSettingsTransform(ctx), dryRun);
   editText(
@@ -243,7 +234,7 @@ function writeRevert(ctx: Ctx, rec: JournalRecord, method: string, write: (() =>
 }
 
 /** Undo one journal record. Restores the backup byte for byte when the file is still exactly as snowy left it. */
-export function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
+function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
   const { paths, o } = ctx;
   const name = tilde(rec.target, paths);
   if (rec.op === 'trash') {
@@ -342,7 +333,7 @@ export function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): voi
     });
     return;
   }
-  const doc = loadSettingsAt(ctx, rec.target);
+  const doc = loadSettings(ctx, rec.target);
   const inv = inverse(rec, doc.data);
   const changed = JSON.stringify(inv.data) !== JSON.stringify(doc.data);
   o.err(`warning: ${name} changed since snowy's ${feature} edit (${rec.id}); undoing only snowy's part: ${inv.note}`);
@@ -359,12 +350,6 @@ export function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): voi
     atomicWrite(rec.target, after, { mode: doc.mode, expectSha: cur });
     return { after };
   });
-}
-
-function loadSettingsAt(ctx: Ctx, file: string): JsonDoc {
-  const doc = readJson(file);
-  collectSecrets(doc.data, ctx.o.secrets);
-  return doc;
 }
 
 export function cleanupCcdeck(ctx: Ctx, dryRun: boolean, plannedSettings?: any): number {

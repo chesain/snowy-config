@@ -73,7 +73,7 @@ export function parseDotenv(text: string): Parsed {
   return { entries, malformed };
 }
 
-export const SECRET_KEY = /(KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|COOKIE|SESSION|SALT|SIGN|CERT|DSN)/i;
+const SECRET_KEY = /(KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|COOKIE|SESSION|SALT|SIGN|CERT|DSN)/i;
 const SECRET_PREFIX = /^(sk-|sk_live_|sk_test_|rk_live_|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abpr]-|AKIA|ASIA|AIza|eyJ|npm_|pypi-|-----BEGIN)/;
 const SECRET_PARAM = /^(.*[_-])?(token|key|secret|password|passwd|pwd|sig|signature|auth|apikey|api_key|access_token)$/i;
 const URL_RE = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i;

@@ -32,7 +32,7 @@ export type Paths = {
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_DIR = path.resolve(here, '..', '..');
+const REPO_DIR = path.resolve(here, '..', '..');
 
 /** realpath of the deepest existing ancestor, plus the rest (so /var and /private/var compare equal). */
 function canon(p: string): string {

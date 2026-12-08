@@ -2,12 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, SECRET, envFor, tempDir, exists, journalLines, journalPath, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
+import { FIX, GOLDEN, ORIGINAL, SECRET, envFor, tempDir, exists, journalLines, journalPath, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { finderTrashMover, defaultTrashMover } from '../src/slice1/ccdeck.ts';
-
-const ORIGINAL = fs.readFileSync(path.join(FIX, 'settings.json'), 'utf8');
-const GOLDEN = fs.readFileSync(path.join(FIX, 'settings.slice1.golden.json'), 'utf8');
 const ENV_DENY = ['Read(//**/.env)', 'Read(//**/.env.local)', 'Read(//**/.env.*.local)', 'Read(//**/.env.development)', 'Read(//**/.env.production)', 'Read(//**/.env.staging)', 'Read(//**/.env.test)'];
 const ASK = ['Bash(snowy env --reveal *)', 'Bash(*/snowy env --reveal *)'];
 const SNOWY_RULES = [

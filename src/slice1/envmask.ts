@@ -6,8 +6,8 @@ import type { Paths } from '../core/paths.ts';
 import { addRules, currentRules, loadRuleFile, removeRules } from './deny.ts';
 import type { RuleChange } from './deny.ts';
 
-export const BLOCK_BEGIN = '<!-- snowy:env:begin -->';
-export const BLOCK_END = '<!-- snowy:env:end -->';
+const BLOCK_BEGIN = '<!-- snowy:env:begin -->';
+const BLOCK_END = '<!-- snowy:env:end -->';
 export const ENV_BLOCK = [
   BLOCK_BEGIN,
   '## .env files',
@@ -16,7 +16,7 @@ export const ENV_BLOCK = [
 ].join('\n');
 
 /** `ask` rules: the bare command (as briefed) and any path to it (a Bash rule matches the command text). */
-export const ASK_RULES = ['Bash(snowy env --reveal *)', 'Bash(*/snowy env --reveal *)'];
+const ASK_RULES = ['Bash(snowy env --reveal *)', 'Bash(*/snowy env --reveal *)'];
 
 export function envDenyRules(paths: Paths): { rules: string[]; file: string } {
   return loadRuleFile(paths, 'env-deny.txt');
@@ -69,12 +69,12 @@ export function removeBlock(text: string, change: BlockChange): { text: string |
   return { text: out, removed };
 }
 
-export function blockState(text: string | null): 'present' | 'absent' | 'differs' {
+function blockState(text: string | null): 'present' | 'absent' | 'differs' {
   if (text === null || !text.includes(BLOCK_BEGIN)) return 'absent';
   return text.includes(ENV_BLOCK) ? 'present' : 'differs';
 }
 
-export type LinkState = { state: 'absent' | 'ours' | 'other'; what?: string };
+type LinkState = { state: 'absent' | 'ours' | 'other'; what?: string };
 
 export function linkState(paths: Paths): LinkState {
   let st: fs.Stats;
@@ -108,7 +108,7 @@ export function createLink(paths: Paths): string[] {
   return created;
 }
 
-export function onPath(paths: Paths, envPath: string | undefined): boolean {
+function onPath(paths: Paths, envPath: string | undefined): boolean {
   return (envPath ?? '').split(':').some((p) => p && path.resolve(p) === path.dirname(paths.linkPath));
 }
 

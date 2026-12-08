@@ -10,6 +10,9 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const FIX = path.join(ROOT, 'test', 'fixtures');
 export const SECRET = 'dummy-secret-9f2c71ab';
 export const NOW = new Date('2026-12-08T12:00:00.000Z');
+export const BIN = path.join(ROOT, 'bin', 'snowy');
+export const ORIGINAL = fs.readFileSync(path.join(FIX, 'settings.json'), 'utf8');
+export const GOLDEN = fs.readFileSync(path.join(FIX, 'settings.slice1.golden.json'), 'utf8');
 
 // All throwaway homes live under one folder per test process, removed on exit.
 // SNOWY_TEST_TMP picks where (default: the OS temp folder); SNOWY_TEST_KEEP=1 keeps it.
@@ -29,7 +32,7 @@ export function makeHome(opts: { settings?: string | null; leftovers?: boolean }
   const home = tempDir('home-');
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   if (opts.settings !== null) {
-    const src = opts.settings ?? fs.readFileSync(path.join(FIX, 'settings.json'), 'utf8');
+    const src = opts.settings ?? ORIGINAL;
     fs.writeFileSync(path.join(home, '.claude', 'settings.json'), src, { mode: 0o640 });
     fs.chmodSync(path.join(home, '.claude', 'settings.json'), 0o640);
   }

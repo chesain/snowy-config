@@ -100,7 +100,7 @@ export function activeRecords(records: JournalRecord[]): JournalRecord[] {
 }
 
 /** owned.json: what snowy currently owns, derived from the active journal records. */
-export function writeOwned(paths: Paths, records: JournalRecord[]): void {
+function writeOwned(paths: Paths, records: JournalRecord[]): void {
   type Owned = { rules: string[]; blocks: string[]; hooksRemoved: number; records: string[] };
   const files: Record<string, Owned> = {};
   const trash: { from: string; to: string; id: string }[] = [];

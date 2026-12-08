@@ -2,14 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, ROOT, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
+import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
 import { ENV_BLOCK } from '../src/slice1/envmask.ts';
 
-const ORIGINAL = fs.readFileSync(path.join(FIX, 'settings.json'), 'utf8');
-const GOLDEN = fs.readFileSync(path.join(FIX, 'settings.slice1.golden.json'), 'utf8');
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
 const link = (home: string): string => path.join(home, '.local', 'bin', 'snowy');
-const BIN = path.join(ROOT, 'bin', 'snowy');
 
 /** Snapshot without snowy's own journal folder (and the .local folder that holds it). */
 function snap(home: string): Record<string, string> {

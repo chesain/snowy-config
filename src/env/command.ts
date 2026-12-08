@@ -8,7 +8,7 @@ import type { Entry, Kind } from './dotenv.ts';
 const ENV_NAME = /^\.env(\..+)?$/;
 const SKIP_SUFFIX = /\.(example|sample|template|dist)$/;
 
-export function repoRoot(cwd: string): string {
+function repoRoot(cwd: string): string {
   let d = path.resolve(cwd);
   for (;;) {
     if (fs.existsSync(path.join(d, '.git'))) return d;
@@ -19,7 +19,7 @@ export function repoRoot(cwd: string): string {
 }
 
 /** .env and .env.* in the repo root (or cwd), minus example/sample/template/dist; `.env` first. */
-export function defaultEnvFiles(cwd: string): { root: string; files: string[] } {
+function defaultEnvFiles(cwd: string): { root: string; files: string[] } {
   const root = repoRoot(cwd);
   let names: string[] = [];
   try {
@@ -41,7 +41,7 @@ export function defaultEnvFiles(cwd: string): { root: string; files: string[] } 
   return { root, files };
 }
 
-export type FileReport = {
+type FileReport = {
   file: string;
   keys: { key: string; line: number; kind: Kind; display: string }[];
   duplicates: { key: string; lines: number[] }[];
@@ -56,7 +56,7 @@ function exampleFor(file: string): string | null {
   return fs.existsSync(ex) ? ex : null;
 }
 
-export function reportFile(file: string, secrets?: Set<string>): FileReport {
+function reportFile(file: string, secrets?: Set<string>): FileReport {
   const { entries, malformed } = parseDotenv(fs.readFileSync(file, 'utf8'));
   const lines = new Map<string, number[]>();
   for (const e of entries) lines.set(e.key, [...(lines.get(e.key) ?? []), e.line]);
@@ -81,13 +81,8 @@ export function reportFile(file: string, secrets?: Set<string>): FileReport {
   };
 }
 
-function resolveFiles(cwd: string, given: string[]): { root: string; files: string[] } {
-  if (given.length) return { root: path.resolve(cwd), files: given.map((f) => path.resolve(cwd, f)) };
-  return defaultEnvFiles(cwd);
-}
-
 export function envCommand(o: Output, cwd: string, given: string[], json: boolean): number {
-  const { root, files } = resolveFiles(cwd, given);
+  const { root, files } = given.length ? { root: path.resolve(cwd), files: given.map((f) => path.resolve(cwd, f)) } : defaultEnvFiles(cwd);
   const missing = files.filter((f) => !fs.existsSync(f));
   if (missing.length) {
     o.err(`snowy: no such file: ${missing.map((f) => path.relative(cwd, f) || f).join(', ')}`);
@@ -122,8 +117,8 @@ export function envCommand(o: Output, cwd: string, given: string[], json: boolea
   return 0;
 }
 
-/** Print exactly one full value. Exit 1 when the key is absent or ambiguous. */
-export function revealCommand(o: Output, raw: (s: string) => void, cwd: string, key: string, file: string | undefined): number {
+/** Print exactly one full value, unscrubbed (o.raw). Exit 1 when the key is absent or ambiguous. */
+export function revealCommand(o: Output, cwd: string, key: string, file: string | undefined): number {
   const files = file ? [path.resolve(cwd, file)] : defaultEnvFiles(cwd).files;
   const found: { file: string; entry: Entry }[] = [];
   for (const f of files) {
@@ -142,6 +137,6 @@ export function revealCommand(o: Output, raw: (s: string) => void, cwd: string, 
     o.err(`snowy: ${key} has different values in ${found.map((x) => path.relative(cwd, x.file)).join(', ')}; pick one with --file`);
     return 1;
   }
-  raw(found[0].entry.value + '\n');
+  o.raw(found[0].entry.value + '\n');
   return 0;
 }

@@ -3,7 +3,7 @@
 // 2. Output scrubs every collected secret value from each line before it is written.
 
 const SECRET_KEY = /token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|auth/i;
-export const REDACTED = '<redacted>';
+const REDACTED = '<redacted>';
 
 /** A copy of a settings object that is safe to print (same shape, same line count). */
 export function redactSettings(data: any): any {

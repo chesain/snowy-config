@@ -3,13 +3,12 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolvePaths } from '../core/paths.ts';
-import { makeOutput } from '../core/redact.ts';
+import { collectSecrets, makeOutput } from '../core/redact.ts';
 import type { Output } from '../core/redact.ts';
 import { formatDoctor, runDoctor } from '../slice1/doctor.ts';
 import { applySlice1, backupList, backupRestore, cleanupCcdeck, switchOff, switchOn, uninstall } from '../slice1/ops.ts';
 import type { Ctx, Feature } from '../slice1/ops.ts';
 import type { OsascriptRunner, TrashMover } from '../slice1/ccdeck.ts';
-import { collectSecrets } from '../core/redact.ts';
 import { envCommand, revealCommand } from '../env/command.ts';
 import { readJson } from '../core/jsonfile.ts';
 
@@ -52,7 +51,6 @@ export type MainOpts = {
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
 
 const VALUE_FLAGS = new Set(['--reveal', '--file']);
-
 const KNOWN = new Set(['--dry-run', '--json']);
 
 function parse(argv: string[]): Parsed {
@@ -154,7 +152,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (p.flags.has('--reveal')) {
           if (!allow(o, p, ['--reveal', '--file'])) return 2;
           if (p.args.length > 1) return usage(o, 'usage: snowy env --reveal KEY [--file F]');
-          return revealCommand(o, o.raw, cwd, p.values.get('--reveal')!, p.values.get('--file'));
+          return revealCommand(o, cwd, p.values.get('--reveal')!, p.values.get('--file'));
         }
         if (!allow(o, p, ['--json'])) return 2;
         return envCommand(o, cwd, p.args.slice(1), p.flags.has('--json'));
