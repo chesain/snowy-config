@@ -142,8 +142,10 @@ and late-reply counts.
   `$XDG_STATE_HOME/snowy/fixtures/<agent>-<version>/<Event>.json`, for normalizer tests after an
   agent update.
 - `turns` (off; Slice 5): start and stop snapshots, the `PreToolUse` barrier, turn records. Route `GET /v1/turns`.
-- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens. Routes `/v1/tree`, `/v1/tree/stream`,
-  `/v1/tree/health`, `POST /v1/tree/seen`.
+- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens (`snowy_kind`, `snowy_unrev`, `snowy_sort`, and
+  `snowy_busy`: running subagents, counted as Slice 7 does, with a 2-hour cutoff; a Claude subagent that sends no
+  SubagentStop, such as a web-fetch stand-in, is settled from its meta file). Routes `/v1/tree`, `/v1/tree/stream`,
+  `/v1/tree/health`, `POST /v1/tree/seen`. The tokens show in herdr's sidebar after `snowy switch sidebar on` (Slice 8c).
 - `vscode` (off; Slice 6): opens VS Code for a turn no window shows. Route `GET /v1/vscode`.
 - `paceguard` (off; Slice 6): sync on `turn.start`; warns or blocks after a large unreviewed turn. Route `GET /v1/paceguard`.
 - `herdr` (off; Slice 7): `pane.report_agent` state per herdr pane, deferring to herdr's own identity. Route `GET /v1/herdr`.

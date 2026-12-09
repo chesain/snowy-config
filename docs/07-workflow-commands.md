@@ -53,10 +53,10 @@ Each plan gets a hidden folder, `.snowy/plans/<slug>/`, made by `snowy plans ini
 
 1. Splits the approved plan into tasks, each small enough for one reviewable turn: about 8 files or 400 changed lines at most, the pace-guard notice level ([05](05-turn-review.md)).
 2. Orders them into **waves** by dependency. Tasks in one wave don't depend on each other.
-3. Scores each task's **difficulty (1–5)** from ambiguity, coupling, risk (security, data, migrations, concurrency), size and test difficulty, and assigns a model and effort from §Routing.
+3. Scores each task's **difficulty (1–5)** from ambiguity, coupling, risk (security, data, migrations, concurrency), size and test difficulty, and assigns a model and effort from §Routing. `TASKS.md` records the tier name, the Claude alias or the Codex family, never a model id or slug.
 
 ```markdown
-### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude opus/high
+### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude opus/max
 Covers: AC2 "WHEN a token's exp is past THEN the API returns 401"
 RED:    test "rejects a token whose exp is in the past" → `npm test -- verify` fails: expected 401, got 200
 GREEN:  that test passes and the suite stays green
@@ -67,12 +67,12 @@ Status: todo
 ### `/snowy:execute [--wave N] [--task T3]`
 
 For each wave, for each task:
-1. **Implementer** subagent, started with the task's model and effort:
+1. **Implementer** subagent, started with the task's model and effort (in Codex, today's slug for the task's family, from one `snowy route codex` run at the start):
    - **RED:** writes the test first and shows it failing for the expected reason.
    - **GREEN:** makes the smallest change that passes, then runs the verify command.
    - Then refactors with the tests still green.
 2. **Reviewer** subagent, in a fresh context one level above the implementer. Two passes: first spec (are the criteria met, and does the test really test them, RED before GREEN?), then code quality and scope. Verdict: pass, or block with findings.
-3. **On a block, or two failed GREEN attempts,** the task escalates one step (§Routing) and retries. At the top it stops and asks you.
+3. **On a block, or two failed GREEN attempts,** the task escalates one step (§Routing) and retries. On the top model you can use, at `max`, it stops and asks you.
 4. The task is marked done. Its turns appear in the session graph and turn review ([04](04-session-tree.md), [05](05-turn-review.md)).
 
 Waves repeat until every task is done. In Claude, tasks in one wave that touch different files run in parallel with `isolation: worktree` [CC-SUB]. Codex subagents can't get their own worktree, so there they run one at a time. A TDD hook that refuses edits to non-test files before a failing test has been recorded is a later option; it needs the event pipeline.
@@ -139,18 +139,25 @@ Codebase exploration uses each agent's built-in explorer.
 
 ## Routing: model and effort by difficulty
 
-| Difficulty | Task shape | Claude (alias · effort) | Codex (model · effort) |
-|---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` · `xhigh` | `gpt-6.2-astra` · `xhigh` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` · `high` | `gpt-6.2-astra` · `medium` |
-| 3 standard | Clear scope, 1–3 files, obvious tests | `opus` · `medium` | `gpt-6.2-sol` · `medium` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` · `low` | `gpt-6-luna` · `high` |
-| 1 lookup | Search, summarize, inventory | `haiku` · `low` | `gpt-6-luna` · `medium` |
+Decided 2026-12-09: plan with the strongest model, execute each task on the model its difficulty calls for, never below Sonnet.
 
-- **Escalate:** after a reviewer block or two failed GREEN attempts, raise effort one step, then the model. `max` is used only as the last step before asking you, never by default [CC-MODEL][CX-MODELS].
+| Difficulty | Task shape | Claude (alias · effort) | Codex (family · effort) |
+|---|---|---|---|
+| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` · `max` (`opus` when Fable can't be used) | `astra` · `max` |
+| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` · `max` | `astra` · `max` |
+| 3 standard | Clear scope, 1–3 files, obvious tests | `opus` · `xhigh` | `astra` · `xhigh` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` · `xhigh` | `sol` · `xhigh` |
+| 1 lookup | Search, summarize, inventory | `sonnet` · `xhigh` | `sol` · `xhigh` |
+
+- **Always the newest model of a family.** Claude's column holds aliases, which Claude Code resolves when the agent starts: on the Anthropic API, `opus` → Opus 5.5, `sonnet` → Sonnet 5.5, `fable` → Fable 5.2 [CC-MODEL]. Codex has no aliases, so its column holds families. `snowy route codex` resolves each one at the time of use to the newest `gpt-<version>-<family>` that `codex debug models` lists, comparing versions numerically (6.10 beats 6.2). When Codex can't answer, it uses the last-known slug from `content/routing.json` and prints a note.
+- **Matched across vendors.** Codex calls `gpt-6.2-astra` its "most capable model for complex coding and professional work" and `gpt-6.2-sol` its "fast, go-to model for coding and everyday work". So astra pairs with opus and fable, and sol with sonnet. Codex has nothing above astra, so difficulties 5 and 4 both run astra at `max`, as Claude does when Fable can't be used.
+- **Left out:** Haiku, the luna family, and Codex's `ultra` effort ("maximum reasoning with automatic task delegation"), because an implementer must not delegate.
+- **Escalate:** after a reviewer block or two failed GREEN attempts, raise the effort one step at a time up to `max`. At `max`, move to the next model up (`sonnet → opus → fable`, `sol → astra`), also at `max`. On the top model you can use, at `max`, stop and ask you. There is no separate last resort [CC-MODEL][CX-MODELS].
+- **A model you can't use:** in Claude, if the Agent call fails or Claude Code reports that it ran the agent on another model, the next model down the ladder takes its place (`fable → opus`) [CC-SUB]. In Codex, `snowy route` returns only models Codex lists.
 - **Calibrate:** if a level passes first time three times in a row, `:tasks` suggests one level lower for similar tasks, and `snowy stats` reports assigned versus needed difficulty.
 - **Keep the cache:** model and effort are set per subagent call, never in a skill's frontmatter, because switching the session's model makes the next request re-read the whole history uncached [CC-CACHE].
-- Model names as of 2026-12-08 (Claude: the bundled `claude-api` skill; Codex: `codex debug models`). They live in one config table, so a new model is a one-line change.
+- **Codex agent files fix only the effort.** A model in a role file would override the slug each spawn passes [CX-ROLE], so `~/.codex/agents/snowy-*.toml` sets none.
+- `snowy route [claude|codex] [1-5] [--model] [--json]` prints today's model and effort per difficulty. Skills put `-m "$(snowy route codex 5 --model)"` in shell commands. Names checked 2026-12-09 (Claude: [CC-MODEL]; Codex: `codex debug models`, 0.174.0). A new model within a family needs no change. A new family or effort is a one-line change in `content/routing.json`, then `snowy gen`.
 
 ## Delivery and build
 
@@ -158,7 +165,7 @@ Codebase exploration uses each agent's built-in explorer.
 |---|---|---|
 | Commands | Plugin skills → `/snowy:plan` … | The same skill files → `$snowy:plan` … |
 | Agents | Plugin `agents/*.md` | Generated `~/.codex/agents/snowy-*.toml` |
-| Per-task model and effort | Agent tool `model` (alias) + `effort` | `spawn_agent` `model` + `reasoning_effort` |
+| Per-task model and effort | Agent tool `model` (alias) + `effort` | `spawn_agent` `model` (today's slug from `snowy route codex`) + `reasoning_effort` |
 | Interviews and UAT | `AskUserQuestion` | Numbered questions in chat |
 | Who drove? | `CLAUDECODE=1` is set | No documented marker, so the Codex copy of the skill has the driver written in |
 | `:ask` | Plugin skill (the name) + mod (the answer) | `/side` |
@@ -183,7 +190,7 @@ Built in **Slice 3** ([roadmap](06-roadmap.md), done 2026-12-08): the skills, th
 ## Sources (all checked 2026-12-08)
 
 - [CC-SK] https://code.claude.com/docs/en/skills · [CC-PERM] https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder · [CC-SUB] https://code.claude.com/docs/en/sub-agents · [CC-TOOLS] https://code.claude.com/docs/en/tools-reference · [CC-IM] https://code.claude.com/docs/en/interactive-mode · [CC-SESS] https://code.claude.com/docs/en/sessions · [CC-CACHE] https://code.claude.com/docs/en/prompt-caching · [CC-HL] https://code.claude.com/docs/en/headless · [CC-MODEL] https://code.claude.com/docs/en/model-config · [CC-SHIP] https://code.claude.com/docs/en/ship-command · [CC-MOD] https://code.claude.com/docs/en/plugins/mods/api · [CC-MODEV] https://code.claude.com/docs/en/plugins/mods/events · [CC-MODTYPES] https://raw.githubusercontent.com/anthropics/claude-code/main/mods/types/claude-code.d.ts
-- [CX-SK] https://learn.chatgpt.com/docs/build-skills · [CX-MAN] https://learn.chatgpt.com/docs/codex-manual.md · [CX-CMD] https://learn.chatgpt.com/docs/developer-commands?surface=cli · [CX-SUB] https://learn.chatgpt.com/docs/agent-configuration/subagents · [CX-MODELS] https://learn.chatgpt.com/docs/models · [CX-HELP] local `codex exec review --help` (0.174.0) · [CX-SPAWN] https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs · [CX-RUI] …/core/src/tools/handlers/request_user_input.rs · [CX-PLAN] …/collaboration-mode-templates/templates/plan.md
+- [CX-SK] https://learn.chatgpt.com/docs/build-skills · [CX-MAN] https://learn.chatgpt.com/docs/codex-manual.md · [CX-CMD] https://learn.chatgpt.com/docs/developer-commands?surface=cli · [CX-SUB] https://learn.chatgpt.com/docs/agent-configuration/subagents · [CX-MODELS] https://learn.chatgpt.com/docs/models · [CX-HELP] local `codex exec review --help` (0.174.0) · [CX-SPAWN] https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs · [CX-ROLE] https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/src/agent/role.rs and …/core/src/agent/child_config.rs · [CX-RUI] …/core/src/tools/handlers/request_user_input.rs · [CX-PLAN] …/collaboration-mode-templates/templates/plan.md
 - [AGY] https://antigravity.google/docs/cli/headless/
 - [OWASP] https://top10.owasp.org/2025/ · [KEV] https://www.cisa.gov/known-exploited-vulnerabilities-catalog · [OSV] https://google.github.io/osv.dev/post-v1-querybatch/ · [GL] https://github.com/gitleaks/gitleaks · [OG] https://github.com/opengrep/opengrep · [SG] https://semgrep.dev/legal/rules-license · [CQ] https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md · [CSR] https://github.com/anthropics/claude-code-security-review
 - [GSD] https://github.com/open-gsd/gsd-core · [SP] https://github.com/obra/superpowers · [OS] https://github.com/Fission-AI/OpenSpec · [SK] https://github.com/github/spec-kit · [BM] https://github.com/bmad-code-org/BMAD-METHOD · [CPC] https://github.com/openai/codex-plugin-cc

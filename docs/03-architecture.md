@@ -95,7 +95,7 @@ snowy-config/
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
 | `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate` | yes, journaled |
 | `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
-| `snowy gen`, `plans`, `scan`, `review` | Workflow-command support ([07](07-workflow-commands.md)) | in repos only |
+| `snowy gen`, `plans`, `scan`, `review`, `route` | Workflow-command support ([07](07-workflow-commands.md)); `route` is read-only and runs `codex debug models` | in repos only |
 | `snowy turns list\|show\|diff\|review\|ack`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)) | records, `refs/snowy/*` |
 | `snowy backup list\|restore <id>` | Inspect and restore any single change | yes |
 | `snowy tree`, `env`; later `status`, `stats` | Read-only UIs | no |
