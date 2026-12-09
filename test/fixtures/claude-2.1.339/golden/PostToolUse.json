@@ -1,0 +1,63 @@
+[
+  {
+    "v": 1,
+    "id": "<ulid>",
+    "ts": "2026-12-08T12:00:00.000Z",
+    "seq": 1,
+    "agent": "claude",
+    "agent_version": "2.1.339",
+    "event": "tool.post",
+    "native": "PostToolUse",
+    "session": {
+      "id": "5f1c2d3e-0000-4a6b-9c8d-111111111111",
+      "source": null,
+      "transcript": "/Users/dev/.claude/projects/-Users-dev-proj/5f1c2d3e-0000-4a6b-9c8d-111111111111.jsonl"
+    },
+    "turn": {
+      "n": 0,
+      "id": null
+    },
+    "subagent": null,
+    "cwd": "/Users/dev/proj",
+    "repo": {
+      "root": "/Users/dev/proj",
+      "worktree": "/Users/dev/proj",
+      "branch": "main",
+      "key": "97a2bce72c51"
+    },
+    "tool": {
+      "name": "Edit",
+      "class": "edit",
+      "files": [
+        "/Users/dev/proj/src/parser.ts"
+      ],
+      "use_id": "toolu_01FIXTUREPOST",
+      "mcp_server": null
+    },
+    "term": {
+      "herdr_pane": "w1:p2",
+      "iterm_session": null,
+      "tmux_pane": null,
+      "tty": null
+    },
+    "timing": {
+      "client_start": "2026-12-08T11:59:59.995Z",
+      "recv": "2026-12-08T12:00:00.000Z"
+    },
+    "detail": {
+      "permission_mode": "default",
+      "duration_ms": 12
+    },
+    "text": {
+      "tool_input": {
+        "sha": "9aa16192ad4dc377",
+        "len": 103
+      },
+      "tool_response": {
+        "sha": "786fede7afb5a9c6",
+        "len": 97
+      }
+    },
+    "unknown": []
+  }
+]

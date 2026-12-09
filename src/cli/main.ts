@@ -14,6 +14,12 @@ import { herdrFor } from '../slice2/herdr.ts';
 import type { HerdrRunner } from '../slice2/herdr.ts';
 import { envCommand, revealCommand } from '../env/command.ts';
 import { readJson } from '../core/jsonfile.ts';
+import { applySlice4, pipelineSwitch } from '../slice4/install.ts';
+import type { CcRunner } from '../slice4/build.ts';
+import { formatPipeline, pipelineStatus } from '../slice4/doctor.ts';
+import { formatBench, runBench } from '../slice4/bench.ts';
+import { daemonStart, daemonStatus, daemonStop } from '../daemon/control.ts';
+import { runDaemon } from '../daemon/run.ts';
 
 export const VERSION = '0.1.0';
 
@@ -42,7 +48,14 @@ Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
   postman-leftovers  move ~/AGENTS.md and ~/postman into the backup folder
   herdr-plugin       \`herdr plugin unlink testy-cool.herdr-sidebar\` (registry backed up first)
   snowy apply slice2 [--dry-run]              every piece above, in that order
-  snowy install [--dry-run]                   apply every implemented slice (slice1, then slice2)
+  snowy install [--dry-run]                   apply every implemented slice, in order
+
+Slice 4, event pipeline (shadow: snowy observes beside the existing hooks):
+  snowy switch pipeline on|off [--dry-run]    build and install ~/.local/bin/snowy-hook, add snowy's
+                                              hooks to ~/.claude/settings.json and ~/.codex/hooks.json
+  snowy apply slice4 [--dry-run]              the same as \`snowy switch pipeline on\`
+  snowy daemon start|stop|restart|status [--json]   the event daemon (hooks start it on demand)
+  snowy doctor --bench [--json]               replay 200 fixture events; p95 must be < 50 ms
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
@@ -66,12 +79,14 @@ export type MainOpts = {
   herdr?: HerdrRunner | null;
   now?: () => Date;
   cwd?: string;
+  /** how cc runs for the hook client; null = never (use the sh fallback) */
+  cc?: CcRunner | null;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
 
 const VALUE_FLAGS = new Set(['--reveal', '--file']);
-const KNOWN = new Set(['--dry-run', '--json']);
+const KNOWN = new Set(['--dry-run', '--json', '--bench', '--quiet']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -134,7 +149,13 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
     switch (cmd) {
       case 'doctor': {
         if (p.args.length > 1) return usage(o, 'doctor takes no arguments');
-        if (!allow(o, p, ['--json'])) return 2;
+        if (!allow(o, p, ['--json', '--bench'])) return 2;
+        if (p.flags.has('--bench')) {
+          const r = await runBench(paths, { cc: opts.cc });
+          if (p.flags.has('--json')) o.out(JSON.stringify(r, null, 2));
+          else for (const line of formatBench(r)) o.out(line);
+          return r.ok ? 0 : 1;
+        }
         // collect env values first so nothing below can print them
         try {
           collectSecrets(readJson(paths.claudeSettings).data, o.secrets);
@@ -142,11 +163,16 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           /* doctor reports the problem */
         }
         const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr });
-        if (p.flags.has('--json')) o.out(JSON.stringify(report, null, 2));
-        else for (const line of formatDoctor(report, paths)) o.out(line);
+        const pipeline = await pipelineStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
+        if (a1 === 'pipeline' && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await pipelineSwitch({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, a2 === 'on', dry);
+        }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
           return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].join('|')} on|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
@@ -159,6 +185,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return cleanupCcdeck(ctx, dry);
       }
       case 'apply': {
+        if (a1 === 'slice4' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry);
+        }
         if (!['slice1', 'slice2'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -167,7 +197,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         // install = apply every implemented slice, in order; each piece is a no-op where its target is absent
         if (p.args.length > 1) return usage(o, 'install takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return applySlice1(ctx, dry) || applySlice2(ctx, dry);
+        return applySlice1(ctx, dry) || applySlice2(ctx, dry) || applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry);
       }
       case 'env': {
         const cwd = opts.cwd ?? process.cwd();
@@ -182,7 +212,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
       case 'uninstall': {
         if (p.args.length > 1) return usage(o, 'uninstall takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return uninstall(ctx, dry);
+        const undone = uninstall(ctx, dry);
+        if (!dry) await daemonStop(paths, o, { quiet: true });
+        return undone;
       }
       case 'backup': {
         if (a1 === 'list' && a2 === undefined) {
@@ -194,6 +226,20 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           return backupRestore(ctx, a2, dry);
         }
         return usage(o, 'usage: snowy backup list | snowy backup restore <id>');
+      }
+      case 'daemon': {
+        const env = opts.env ?? process.env;
+        if (a1 === 'run' && a2 === undefined) {
+          if (!allow(o, p, [])) return 2;
+          return await runDaemon(paths, env);
+        }
+        if (!['start', 'stop', 'status', 'restart'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy daemon start|stop|restart|status [--json]');
+        if (!allow(o, p, ['--json', '--quiet'])) return 2;
+        const q = { quiet: p.flags.has('--quiet'), json: p.flags.has('--json') };
+        if (a1 === 'status') return daemonStatus(paths, o, q.json);
+        if (a1 === 'stop') return daemonStop(paths, o, q);
+        if (a1 === 'restart') return (await daemonStop(paths, o, q)) || daemonStart(paths, env, o, q);
+        return daemonStart(paths, env, o, q);
       }
       default:
         return usage(o, `unknown command ${cmd}`);

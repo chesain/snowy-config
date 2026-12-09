@@ -1,0 +1,22 @@
+{
+  "session_id": "5f1c2d3e-0000-4a6b-9c8d-111111111111",
+  "prompt_id": "9a8b7c6d-0000-4e5f-8a9b-222222222222",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-proj/5f1c2d3e-0000-4a6b-9c8d-111111111111.jsonl",
+  "cwd": "/Users/dev/proj",
+  "scratchpad_dir": "/Users/dev/.claude/scratch/5f1c2d3e-0000-4a6b-9c8d-111111111111",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/Users/dev/proj/src/parser.ts",
+    "old_string": "SECRET-TOOL-INPUT-fixture",
+    "new_string": "x"
+  },
+  "tool_response": {
+    "filePath": "/Users/dev/proj/src/parser.ts",
+    "success": true,
+    "stdout": "SECRET-TOOL-OUTPUT-fixture"
+  },
+  "tool_use_id": "toolu_01FIXTUREPOST",
+  "duration_ms": 12
+}

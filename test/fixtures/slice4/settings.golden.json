@@ -1,0 +1,548 @@
+{
+  "env": {
+    "EXAMPLE_API_TOKEN": "dummy-secret-9f2c71ab",
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(npm test:*)",
+      "WebFetch(domain:docs.example.com)"
+    ],
+    "deny": [
+      "Read(~/.netrc)",
+      "Bash(rm -rf /:*)"
+    ],
+    "defaultMode": "default"
+  },
+  "model": "opus",
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/Notification",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PermissionRequest",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/bin/format-on-save.sh --fast",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PostToolUse",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PreToolUse",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/SessionEnd",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/dev/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/HOME/.local/bin/snowy-hook",
+            "args": [
+              "claude",
+              "SessionStart"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/Stop",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/StopFailure",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/SubagentStop",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dev/.config/iterm2/cc-status"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/HOME/.local/bin/snowy-hook",
+            "args": [
+              "claude",
+              "UserPromptSubmit"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PostToolUseFailure",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/SubagentStart",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'n=$1; shift; [ -x \"$n\" ] || n=$(command -v node) || exit 0; exec \"$n\" \"$@\"' ccdeck-hook '/Users/dev/.nvm/versions/node/v26.10.0/bin/node' '/Users/dev/.claude/agent-dag/hook.js' --provider claude",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PreCompact",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:47615/v1/hook/claude/PostCompact",
+            "headers": {
+              "X-Snowy": "1",
+              "X-Snowy-Herdr-Pane": "$HERDR_PANE_ID",
+              "X-Snowy-Tmux-Pane": "$TMUX_PANE",
+              "X-Snowy-Iterm": "$ITERM_SESSION_ID"
+            },
+            "allowedEnvVars": [
+              "HERDR_PANE_ID",
+              "TMUX_PANE",
+              "ITERM_SESSION_ID"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "example-plugin@example-marketplace": true,
+    "other-plugin@example-marketplace": false
+  },
+  "effortLevel": "high",
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/dev/bin/statusline.sh"
+  },
+  "theme": "dark",
+  "verbose": false,
+  "allowedHttpHookUrls": [
+    "http://127.0.0.1:*"
+  ]
+}
