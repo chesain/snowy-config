@@ -1,6 +1,6 @@
 # snowy-config: summary
 
-Research and design are done, and **Slices 1 and 2 are applied** (2026-12-08); everything else is still design. Full inventory: `local/inventory.md` (private, gitignored).
+Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08); Slices 9–12 are still design. Full inventory: `local/inventory.md` (private, gitignored).
 
 ## What you have (2026-12-08)
 
@@ -37,7 +37,7 @@ Research and design are done, and **Slices 1 and 2 are applied** (2026-12-08); e
 
 ## Decisions (your answers, 2026-12-08)
 
-Answers are in **bold**. Every slice after Slice 1 still waits for your go ([06](06-roadmap.md)).
+Answers are in **bold**. Slices 9–12 still wait for your go ([06](06-roadmap.md)).
 
 1. Slice 1 ([roadmap](06-roadmap.md)): remove the dead ccdeck and cc-status hooks, add the credential-store deny rules for Claude, and move the ccdeck leftovers to the Trash. → **Done 2026-12-08** with `snowy install`, including the `.env` masking (D11); `snowy uninstall` undoes it.
 2. ccdeck leftovers, including a 43 MB log of raw prompts. → **Delete them.** They go to the macOS Trash, so Finder's "Put Back" can undo it until you empty the Trash.
@@ -60,8 +60,12 @@ Answers are in **bold**. Every slice after Slice 1 still waits for your go ([06]
 **Round 2 (your answers, 2026-12-08):**
 
 18. Name. → **snowy-config**; the GitHub repo is renamed and old links redirect. The tool, daemon and plugin are `snowy`.
-19. Workflow commands. → **`/snowy:plan · tasks · execute · review · validate · push · ask`**, all typed as `/snowy:<command>` in Claude (including `ask`) and `$snowy:<command>` in Codex. Designed in [07](07-workflow-commands.md), built in Slice 3.
+19. Workflow commands. → **`/snowy:plan · tasks · execute · review · validate · push · ask`**, all typed as `/snowy:<command>` in Claude (including `ask`) and `$snowy:<command>` in Codex. Designed in [07](07-workflow-commands.md), **built and applied in Slice 3 (2026-12-08)**.
 20. Plans. → **Hidden:** `.snowy/plans/`, excluded from git locally.
 21. `:push`. → **Commits, pushes, and opens or updates the PR. It never merges or closes one.**
 22. GitHub plugin. → **Disabled (Slice 2, 2026-12-08);** `gh` covers GitHub.
 23. Session view. → **The graph view** in [04](04-session-tree.md), modelled on VS Code's Source Control Graph.
+
+**Round 3 (your answer, 2026-12-08):**
+
+24. Slices 3–8. → **Build them now.** Built and applied 2026-12-08 ([06](06-roadmap.md)). One limit: herdr 0.9.5 ignores snowy's state on panes whose identity herdr's own hook reported (every live pane), so "needs you" notifications carry Slice 7.

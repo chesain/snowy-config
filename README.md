@@ -10,9 +10,11 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 
 | | Status |
 |---|---|
-| Dead-hook cleanup, credential deny rules, masked `.env`, skill and plugin pruning, backups and one-command undo | ✅ works today |
-| `/snowy:*` workflow commands | ⏭️ next ([Slice 3](docs/06-roadmap.md)) |
-| Per-turn review in VS Code, session graph, one event pipeline | 📐 designed |
+| Dead-hook cleanup, credential deny rules, masked `.env`, skill and plugin pruning, backups and one-command undo (Slices 1–2) | ✅ works today |
+| `/snowy:*` workflow commands, dependency and secret scans, review gate (Slice 3) | ✅ works today |
+| One event pipeline, per-turn snapshots, review in VS Code, pace guard (Slices 4–6) | ✅ works today |
+| "Needs you" notifications, session graph in herdr (Slices 7–8; herdr 0.9.5 limits state reporting) | ✅ works today |
+| One source of truth, work overlay, Codex parity, bootstrap ([Slice 9 onwards](docs/06-roadmap.md)) | ⏭️ next |
 
 ## Workflow commands
 
@@ -32,15 +34,22 @@ In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side 
 
 ## Setup
 
-Needs macOS, git, Node ≥ 22.18, and Claude Code, Codex, or both.
+Needs macOS, git, Node ≥ 22.18, and Claude Code, Codex, or both. The VS Code extension also needs npm and `code`.
 
 ```sh
 git clone https://github.com/chesain/snowy-config.git && cd snowy-config
+npm --prefix vscode ci && npm --prefix vscode run package   # build the VS Code extension (.vsix)
 bin/snowy doctor               # read-only health check
 bin/snowy install --dry-run    # preview every change
 bin/snowy install              # apply; each file is backed up first
 bin/snowy uninstall            # undo everything
 ```
+
+Then, once:
+- In Codex, open `/hooks` and trust snowy's hooks.
+- In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears.
+
+Without the `.vsix`, `install` skips the extension; build it later and run `bin/snowy switch vscode on`. `bin/snowy --help` lists every command.
 
 ## Docs
 

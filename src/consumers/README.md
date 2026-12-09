@@ -17,7 +17,8 @@ import type { Consumer } from '../daemon/bus.ts';
 | `handle(d)` | `(d: Delivered) => void \| Promise<void>` | **Async work.** Runs after the agent already has its reply, one event at a time, in arrival order. Throwing is counted as an error and logged; it never reaches the agent |
 | `sync` | `{ events, deadlineMs?, reply(d) }` | **Sync replies.** Called *before* the daemon answers the hook, for these events only. Return a `Reply` (or nothing) within `deadlineMs` (default 1000, capped at 2000) |
 | `routes` | `Route[]` | Extra HTTP routes on the daemon, e.g. `GET /v1/tree` |
-| `start(ctx)` / `stop()` | | Called when the daemon starts and stops. `ctx = { paths, now, log }` |
+| `start(ctx)` / `stop()` | | Called when the daemon starts and stops. `start()` also runs when a reload (`SIGHUP`) switches the consumer on. `ctx = { paths, now, log }` |
+| `off()` | `() => void \| Promise<void>` | Optional. Called when a reload switches a running consumer off (`stop()` is not called then); `start()` runs again if it comes back on |
 
 `Delivered = { event: EventV1, raw }`. `event` is the redacted envelope (safe to log or stream).
 `raw` is the agent's native payload, prompt and tool input included: **keep it in memory only**;
@@ -140,6 +141,13 @@ and late-reply counts.
 - `fixtures` (off): one redacted native payload per agent, version and event in
   `$XDG_STATE_HOME/snowy/fixtures/<agent>-<version>/<Event>.json`, for normalizer tests after an
   agent update.
+- `turns` (off; Slice 5): start and stop snapshots, the `PreToolUse` barrier, turn records. Route `GET /v1/turns`.
+- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens. Routes `/v1/tree`, `/v1/tree/stream`,
+  `/v1/tree/health`, `POST /v1/tree/seen`.
+- `vscode` (off; Slice 6): opens VS Code for a turn no window shows. Route `GET /v1/vscode`.
+- `paceguard` (off; Slice 6): sync on `turn.start`; warns or blocks after a large unreviewed turn. Route `GET /v1/paceguard`.
+- `herdr` (off; Slice 7): `pane.report_agent` state per herdr pane, deferring to herdr's own identity. Route `GET /v1/herdr`.
+- `notify` (off; Slice 7): one "needs you" notification per change, through herdr or macOS. Route `GET /v1/notify`.
 
 ## Testing a consumer
 

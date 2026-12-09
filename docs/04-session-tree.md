@@ -18,7 +18,7 @@
 
 ```
 Repo        { key, name, root, common_git_dir }
- └ Branch   { name, worktree_path?, is_main, ahead, behind, dirty, head }              # git worktree list --porcelain
+ └ Branch   { name, worktree_path?, is_main, ahead, behind, dirty, head }              # git rev-parse, status, rev-list
     └ Session { agent: claude|codex|pi, id, title, status, model, cwd, started, turns, unreviewed,
                 terminal: { herdr_pane?, tmux_pane?, tty? }, background: bool }
        ├ Fork     { session…, forked_from: { session, turn|message } }                   # peer conversation, talkable
@@ -26,8 +26,8 @@ Repo        { key, name, root, common_git_dir }
 ```
 
 `status` is one of:
-- `working`: between `turn.start` and `turn.end`, or tools still running
-- `needs_input`: a permission or idle-prompt notification, or Codex PermissionRequest
+- `working`: between `turn.start` and `turn.end`, tools still running, or a subagent still running
+- `needs_input`: a `PermissionRequest`, or a Claude notification of type `permission_prompt`, an elicitation type or `agent_needs_input`. Claude's `idle_prompt` fires about 60 s after any finished turn, so it only ends a stale `working` (→ `done`)
 - `done`: the turn ended and nobody has seen it yet
 - `idle`
 - `error`
@@ -39,12 +39,14 @@ Subagents are `running` or `done`. A parent shows its most urgent child's status
 
 | Level | Primary (live, stable) | Backfill and enrichment |
 |---|---|---|
-| Repo, branch, worktree | `cwd` from every event, then `git rev-parse --show-toplevel --git-common-dir` | `git worktree list --porcelain`; ahead/behind and dirty count with `GIT_OPTIONAL_LOCKS=0`, cached and refreshed on `turn.end` or every 30 s at most; herdr `worktree.list` |
-| Session | `session.start`/`end` and `turn.*` hook events (both agents) | `claude agents --json` (keys `id, cwd, kind, startedAt, sessionId, name, state`); Codex `session_index.jsonl` (`thread_name`) and rollout `session_meta` |
-| Terminal binding | snowy's SessionStart **command** hook (it also starts the daemon) sends `HERDR_PANE_ID`, `TMUX_PANE` and the tty | herdr `agent list` → `agent_session.value` = Claude session id → pane |
-| Fork | Codex: `session_meta.forked_from_id`. Claude: a fork snowy launched (`snowy fork`, or `f` in the TUI) is recorded at spawn | Claude `SessionStart source=fork` plus transcript `forkedFrom{sessionId, messageUuid}` (undocumented, version-gated, best effort) |
+| Repo, branch, worktree | `cwd` from every event, then `git rev-parse --show-toplevel --git-common-dir` | Ahead/behind (against the upstream, else `main` or `master`) and dirty count with `GIT_OPTIONAL_LOCKS=0`, cached and refreshed on `turn.end` or every 30 s at most |
+| Session | `session.start`/`end` and `turn.*` hook events (both agents) | `claude agents --json` (interactive: `pid, cwd, kind, startedAt, sessionId, name, status, waitingFor`; background: `id` and `state` instead of `pid` and `status`). Its `cwd` is the launch folder, so a session started outside a repo stays in "(no repo)" until a hook event reports a cwd inside one. Codex `session_index.jsonl` (`thread_name`) and rollout `session_meta` |
+| Terminal binding | snowy's hooks send `HERDR_PANE_ID`, `TMUX_PANE` and the tty (as headers on Claude's `http` hooks) | — |
+| Fork | Codex: `session_meta.forked_from_id`, except on subagent threads (`source.subagent`), which are subagents, not forks. Claude: a fork snowy launched is recorded at spawn (`$XDG_STATE_HOME/snowy/sessions/forks/`) | Claude `SessionStart source=fork` plus transcript `forkedFrom{sessionId, messageUuid}` (undocumented, read only on Claude 2.1.x, best effort) |
 | Subagent | Claude `SubagentStart`/`SubagentStop` (`agent_id`, `agent_type`, `agent_transcript_path`); Codex Subagent* (`session_id` = parent) | Claude `<session>/subagents/agent-*.meta.json` (`agentType`, `spawnDepth`, `isFork`); Codex `source.subagent.thread_spawn{parent_thread_id, depth, agent_role}` |
 | Unreviewed turns | snowy turn records ([05](05-turn-review.md)) | — |
+
+A session with no event for 72 h leaves the tree, unless `claude agents --json` still lists it; ended sessions go after 24 h (7 days with unreviewed turns).
 
 ## Graph view (default)
 
@@ -70,9 +72,9 @@ snowy · ~/code/FrontMan · 4 sessions · 1 needs you     [g]raph [t]ree [!]
 ├╴↳       Explore                       ✓ done
 ├╴↳       test-runner                   ● running
 ●                                                    t6  +12 −3
-│   ◆     ⑂ fork  try sqlite            ○ idle       t2   +5 −0
+│   ◆     ⑂ fork  try sqlite            ○ idle       t2   +5 −0  ✓
 │   ○                                                t1   —
-●┄┄┄╯     forked here                                t5   +3 −1  ✓
+●┄┄┄╯     forked here                                t5   +3 −1
 │     ◇   codex  second-opinion review  ▲ needs you  t1   —
 ○                                                    t1–t4 folded ✓
 
@@ -81,7 +83,8 @@ snowy · ~/code/FrontMan · 4 sessions · 1 needs you     [g]raph [t]ree [!]
 ```
 
 - Turn nodes come from Feature B's turn records ([05](05-turn-review.md)), so the graph also works as a review queue: **`Enter` on a turn opens its diff in VS Code**, and `Enter` on a head row focuses that session's pane.
-- Several sessions in one checkout appear as parallel lanes in the same band. A turn flagged `mixed` gets a `⇄` mark, linking it to the lane it overlapped.
+- `●` is a changed, unreviewed turn and `○` a reviewed one or one without changes; `✓` marks reviewed changed turns.
+- Several sessions in one checkout appear as parallel lanes in the same band, at most 4. Only sessions with something to show get a lane (working, needs you, unseen done, error, unreviewed turns); the rest fold into one row, `▸ N idle sessions`, which `→` unfolds and `!` hides. A turn flagged `mixed` gets a `⇄` mark, linking it to the lane it overlapped.
 - Older turns fold into one row per lane. `→` unfolds them.
 
 ## Tree view (compact, 44 columns, as in a narrow herdr side pane)
@@ -116,10 +119,10 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 | Key | Action | How |
 |---|---|---|
 | `↑↓` / `jk`, `←→` | move, fold and unfold | — |
-| `Enter` | on a head row: focus the session's pane, or attach. On a turn node: open that turn's diff in VS Code | herdr `agent focus` / `pane focus`; tmux `select-pane`; plain terminal: print or run `claude --resume <id>` / `codex resume <id>` in a new window |
-| `r` | review the latest turn in VS Code | daemon → reveal request for the extension; `code <repo>` if no window has it ([05](05-turn-review.md)) |
-| `n` | new worktree + session | `snowy new <task>`: `git worktree add` (or herdr `worktree.create`), then start the agent in a new pane |
-| `f` | fork the selected session | `claude --resume <id> --fork-session` / `codex fork <id>` in a new pane; **snowy records the lineage** |
+| `Enter` | on a head row: focus the session's pane. On a turn node: open that turn's diff in VS Code | herdr `agent focus`; tmux `select-window` and `select-pane`; otherwise it prints `cd <cwd> && claude --resume <id>` / `codex resume <id>` |
+| `r` | review the latest turn in VS Code | a reveal request for the extension in `$XDG_STATE_HOME/snowy/vscode/requests/`; `code <worktree>` if no window has it ([05](05-turn-review.md)) |
+| `n` (later) | new worktree + session | `snowy new <task>`: `git worktree add` (or herdr `worktree.create`), then start the agent in a new pane |
+| `f` (later) | fork the selected session | `claude --resume <id> --fork-session` / `codex fork <id>` in a new pane; **snowy records the lineage** |
 | `!` | filter to "needs me" | statuses `needs_input`, `done` (unseen) and `error` |
 | `g` / `t` | graph view / tree view | — |
 | `/`, `s`, `q` | search, show or hide subagents, quit | — |
@@ -128,8 +131,8 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 
 | Surface | What | Status |
 |---|---|---|
-| `snowy tree` | A TUI for any terminal. It reads the daemon's `GET /v1/tree` plus the NDJSON stream, and falls back to state files if the daemon is down. Built by evolving the user's **agent-board.cjs** renderer (plain Node, grapheme-aware, filter tabs) instead of adding a framework | MVP |
-| herdr | Plugin `snowy` with a `[[panes]]` split (~44 columns) running `snowy tree` (graph view; `--compact` for the tree view), plus `[[actions]]` for new, fork and review. Native sidebar rows get `pane.report_metadata` tokens: a kind glyph, the unreviewed count and a sort key | MVP |
+| `snowy tree` | A TUI for any terminal. It reads the daemon's `GET /v1/tree` and `GET /v1/tree/stream` (NDJSON), and falls back to state files if the daemon is down. Built by evolving the user's **agent-board.cjs** renderer (plain Node, grapheme-aware, filter tabs) instead of adding a framework. `--once`, `--json` and `--summary` (one line for herdr's tab bar) are for scripts | Built (Slice 8) |
+| herdr | Plugin `snowy`: a `tree` split pane (~44 columns, `--compact`), a `graph` popup, and the actions `open-tree` and `review`. Native sidebar rows get `pane.report_metadata` tokens `snowy_kind`, `snowy_unrev` and `snowy_sort`; they show only where herdr's `[ui.sidebar.agents] rows` name them. herdr-radar rewrites its tab-bar block on start, which can drop the `--summary` entry; `doctor` reports it | Built (Slice 8) |
 | VS Code | A "Snowy Sessions" TreeView in the snowy extension, filtered to the window's repos | Later |
 | Claude mod | An optional pane listing this session's subagents and forks | Later |
 
@@ -156,6 +159,8 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
    - Shows the unreviewed-turn count.
 2. **`snowy tree` TUI**, evolved from agent-board: the graph view (turn nodes once Feature B's turn records exist) and the tree view, with `Enter`, `r`, `g`/`t` and `!`.
 3. **herdr plugin**: a side pane, and sidebar tokens for glyph and unreviewed count.
+
+`snowy switch tree on` turns the consumer on in `pipeline.json`; a running daemon loads it after `snowy daemon restart`.
 
 **Later:** `n`/`f` actions, background-agent merge, the VS Code tree, and a Pi provider if Pi is adopted (D13).
 
