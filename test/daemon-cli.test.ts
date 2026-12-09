@@ -21,7 +21,9 @@ test('daemon start detaches; status, restart and stop; a second start is a no-op
     assert.deepEqual(JSON.parse(again.stdout).pid, pid);
     const st = JSON.parse(cli(['daemon', 'status', '--json'], h.env).stdout);
     assert.equal(st.state, 'running');
-    assert.equal(st.health.consumers.map((c: any) => c.name).join(','), 'log,fixtures');
+    assert.equal(st.health.consumers.map((c: any) => c.name).join(','), 'log,fixtures,turns');
+    // turns (Slice 5) is registered but off until `snowy switch turns on`
+    assert.equal(st.health.consumers.find((c: any) => c.name === 'turns').enabled, false);
     const re = cli(['daemon', 'restart', '--quiet'], h.env);
     assert.equal(re.status, 0, re.stderr);
     const pid2 = Number(fs.readFileSync(path.join(h.rt, 'daemon.pid'), 'utf8'));

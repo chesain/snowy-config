@@ -23,6 +23,9 @@ import { formatPipeline, pipelineStatus } from '../slice4/doctor.ts';
 import { formatBench, runBench } from '../slice4/bench.ts';
 import { daemonStart, daemonStatus, daemonStop } from '../daemon/control.ts';
 import { runDaemon } from '../daemon/run.ts';
+import { applySlice5, turnsSwitch } from '../slice5/install.ts';
+import { formatTurns, turnsStatus } from '../slice5/doctor.ts';
+import { gcCommand, turnsCommand } from '../turns/cli.ts';
 
 export const VERSION = '0.1.0';
 
@@ -74,6 +77,19 @@ Slice 4, event pipeline (shadow: snowy observes beside the existing hooks):
   snowy apply slice4 [--dry-run]              the same as \`snowy switch pipeline on\`
   snowy daemon start|stop|restart|status [--json]   the event daemon (hooks start it on demand)
   snowy doctor --bench [--json]               replay 200 fixture events; p95 must be < 50 ms
+
+Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of the repo):
+  snowy switch turns on|off [--dry-run]       the turns consumer in pipeline.json, and the turn-size and
+                                              Changed/Why/Check block in ~/.claude/CLAUDE.md and
+                                              ~/.codex/AGENTS.md (off leaves the snapshots; see gc --all)
+  snowy apply slice5 [--dry-run]              the same as \`snowy switch turns on\`
+  snowy turns list [--repo P] [--unreviewed] [--json]   turn records, newest first
+  snowy turns show <id> [--json]              one turn: files, who changed them, flags, summary
+  snowy turns diff <id> [-- <path>…]          git diff of the turn's start and stop snapshots
+  snowy turns review <id>|--all [--repo P]    mark turns reviewed
+  snowy turns ack [<id>]                      let the next prompt through the pace gate
+  snowy gc [--all] [--dry-run] [--json]       drop snapshots 30 days after the turn or 7 after review;
+                                              --all: every refs/snowy/* ref and every turn record
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
@@ -101,16 +117,19 @@ export type MainOpts = {
   cc?: CcRunner | null;
 };
 
-type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
+type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--repo']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--unreviewed', '--all']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '-h' || a === '--help') p.help = true;
+    if (a === '--') {
+      p.dashdash = argv.slice(i + 1);
+      break;
+    } else if (a === '-h' || a === '--help') p.help = true;
     else if (a === '-V' || a === '--version') p.version = true;
     else if (a === '--days' || a.startsWith('--days=')) {
       const v = a.includes('=') ? a.slice(7) : argv[++i];
@@ -182,14 +201,19 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         }
         const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr });
         const pipeline = await pipelineStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths)]) o.out(line);
+        const turns = await turnsStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
         if (a1 === 'pipeline' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await pipelineSwitch({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, a2 === 'on', dry);
+        }
+        if (a1 === 'turns' && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await turnsSwitch(ctx, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
           return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].join('|')} on|off [--dry-run]`);
@@ -208,7 +232,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry);
         }
-        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4 [--dry-run]');
+        if (a1 === 'slice5' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await applySlice5(ctx, dry);
+        }
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -221,7 +249,8 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           applySlice1(ctx, dry) ||
           applySlice2(ctx, dry) ||
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
-          applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry)
+          applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry) ||
+          (await applySlice5(ctx, dry))
         );
       }
       case 'plans': {
@@ -254,6 +283,22 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         }
         if (!allow(o, p, ['--json'])) return 2;
         return envCommand(o, cwd, p.args.slice(1), p.flags.has('--json'));
+      }
+      case 'turns': {
+        if (!allow(o, p, ['--json', '--repo', '--unreviewed', '--all'])) return 2;
+        if (p.dashdash && a1 !== 'diff') return usage(o, '`--` is only valid for `snowy turns diff`');
+        return await turnsCommand(
+          o,
+          paths,
+          { sub: a1, rest: p.args.slice(2), paths: p.dashdash ?? [], json: p.flags.has('--json'), unreviewed: p.flags.has('--unreviewed'), all: p.flags.has('--all'), repo: p.values.get('--repo') },
+          opts.cwd ?? process.cwd(),
+          ctx.now ? ctx.now() : new Date(),
+        );
+      }
+      case 'gc': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy gc [--all] [--dry-run] [--json]');
+        if (!allow(o, p, ['--all', '--dry-run', '--json'])) return 2;
+        return await gcCommand(o, paths, { all: p.flags.has('--all'), dryRun: dry, json: p.flags.has('--json') }, ctx.now ? ctx.now() : new Date());
       }
       case 'uninstall': {
         if (p.args.length > 1) return usage(o, 'uninstall takes no arguments');
