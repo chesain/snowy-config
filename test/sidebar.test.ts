@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { FIX, journalLines, run, snapshot, tempDir } from './helpers.ts';
 import { LAYOUT_FILE, OVERLAY, RADAR_PID, RADAR_SIDEBAR, SIDEBAR_CONFIG, fakeCaller, sideHome, sideOpts } from './sidebar-helpers.ts';
 import { RADAR_BLOCK, SNOWY_BLOCK, buildBlock, callerFor, checkTables, parseLayout, parseOverlay, planOn, realConfigCheck, revertSidebar, sidebarOwner } from '../src/slice8/sidebar.ts';
+import { VIEW } from '../src/slice8/sideview.ts';
 import { isTable, parseToml, toTable } from '../src/slice8/sidetoml.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
@@ -36,17 +37,20 @@ test('the generated block matches the golden file', () => {
   assert.deepEqual(checkTables(b.tables), []);
 });
 
-test('the block: same tables and cells, snowy cells before the title, dark styles, overlay rules only', () => {
+test('the block: same tables and cells, snowy cells on the title row, the tree rows after it, snowy\'s gap, dark styles, overlay rules only', () => {
   const t = tables(buildBlock(RADAR_SIDEBAR, layout, overlay).block);
   const r = tables(RADAR_SIDEBAR);
   const a = t.ui.sidebar.agents;
   assert.deepEqual(Object.keys(a.rows_by_agent), ['claude', 'gemini'], 'no new rows_by_agent keys');
   for (const rows of [a.rows, a.rows_by_agent.claude, a.rows_by_agent.gemini]) {
-    assert.equal(rows.length, 4);
-    assert.deepEqual(tokens(rows[2]), ['$split_mark', '$logo', '$logo_working', '$logo_stale', '$snowy_kind', '$snowy_busy', '$snowy_unrev', '$title_working', '$title_done', '$title_blocked', '$title_idle']);
-    // the same cells as herdr-radar's, minus snowy's
-    assert.deepEqual(rows.map((row: any[]) => tokens(row).filter((x) => !x.startsWith('$snowy_'))), r.ui.sidebar.agents.rows.map(tokens));
+    assert.equal(rows.length, 9);
+    assert.deepEqual(tokens(rows[2]), ['$snowy_tree', '$split_mark', '$logo', '$logo_working', '$logo_stale', '$snowy_kind', '$title_working', '$title_done', '$title_blocked', '$title_idle']);
+    // Slice 8d: the session tree right after the title row; snowy's gap in place of herdr-radar's
+    assert.deepEqual(rows.slice(3).map(tokens), [['$snowy_sub1'], ['$snowy_sub2'], ['$snowy_sub3'], ['$snowy_sub_more'], ['$snowy_turn', '$snowy_turn_state', '$snowy_unrev'], ['$snowy_gap']]);
+    // the same cells as herdr-radar's, minus snowy's, and its gap swapped
+    assert.deepEqual(rows.map((row: any[]) => tokens(row).filter((x) => !x.startsWith('$snowy_'))).filter((x: string[]) => x.length), r.ui.sidebar.agents.rows.map(tokens).filter((x: string[]) => x[0] !== '$gap'));
   }
+  assert.ok(!JSON.stringify(t).includes('"$gap"'), 'herdr-radar\'s gap cell is gone from every agent layout');
   const cell = (rows: any[], tok: string): any => rows.flat().find((c: any) => c.token === tok);
   // [style]: today's dark look replaces herdr-radar's colours; [style.by_agent.claude] on top
   assert.equal(cell(a.rows, '$title_working').fg, '#FFCA80');
@@ -86,8 +90,8 @@ test('checks: unknown agent key, more than 16 cells, rules, colours, fields', ()
   assert.match(t('[ui.sidebar.agents]\nrows = [[{ token = "state_icon", rules = [{ equals = "x", hide = true }] }]]\n').join(), /state_icon: takes no rules/);
   assert.match(t('[ui.sidebar.agents]\nrows = [["nosuchbuiltin"]]\n').join(), /unknown token/);
   assert.deepEqual(t('[ui.sidebar.agents]\nrows = [[{ token = "$a", fg = "#abc", rules = [{ gt = 3, fg = "#ffffff" }] }]]\n'), []);
-  // a herdr-radar title row of 14 cells has no room for snowy's three
-  const full = RADAR_SIDEBAR.replace('{ token = "$title_idle", fg = "#191919", bold = false, dim = false }', Array.from({ length: 7 }, (_, i) => `{ token = "$title_x${i}" }`).join(', '));
+  // a herdr-radar title row of 15 cells has no room for snowy's two
+  const full = RADAR_SIDEBAR.replace('{ token = "$title_idle", fg = "#191919", bold = false, dim = false }', Array.from({ length: 8 }, (_, i) => `{ token = "$title_x${i}" }`).join(', '));
   const p = planOn(SIDEBAR_CONFIG.replace(RADAR_SIDEBAR, full), layout, overlay);
   assert.equal(p.ok, false);
   assert.match((p as any).why.join(), /17 cells/);
@@ -145,10 +149,14 @@ test('switch sidebar on, then off: an unchanged file gets its exact bytes back; 
   assert.equal(on.code, 0, on.err);
   assert.match(on.out, /herdr-radar's sidebar block → snowy's block/);
   assert.match(on.out, /herdr reloaded its config: applied/);
+  assert.match(on.out, /herdr-radar's order grouped \(its default; no flag file\) → off/);
+  assert.match(on.out, /Agents list now in snowy's order/);
   const after = fs.readFileSync(h.conf, 'utf8');
   assert.equal(sidebarOwner(after), 'snowy');
   assert.deepEqual(checked, [after], 'herdr config check saw exactly the text that was written');
-  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config']);
+  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config', 'agent.view.set']);
+  assert.deepEqual(caller.calls[1][1], VIEW);
+  assert.equal(fs.readFileSync(h.flag, 'utf8'), 'off', 'herdr-radar\'s order off, written as herdr-radar writes it');
   assert.equal(JSON.parse(fs.readFileSync(path.join(h.home, '.local', 'state', 'snowy', 'herdr', 'sidebar.json'), 'utf8')).status, 'applied');
   const again = await run(h.home, ['switch', 'sidebar', 'on'], { env: h.env, ...sideOpts(caller) });
   assert.match(again.out, /already on/);
@@ -156,7 +164,28 @@ test('switch sidebar on, then off: an unchanged file gets its exact bytes back; 
   assert.equal(off.code, 0, off.err);
   assert.match(off.out, /restoring .*config\.toml from backup/);
   assert.equal(fs.readFileSync(h.conf, 'utf8'), SIDEBAR_CONFIG);
-  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config', 'server.reload_config']);
+  assert.equal(fs.existsSync(h.flag), false, 'herdr-radar\'s flag file gone again: its default order');
+  assert.match(off.out, /snowy's order released \(herdr-radar puts its order back within 15 s\)/);
+  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config', 'agent.view.set', 'server.reload_config', 'agent.view.clear']);
+  assert.deepEqual(caller.calls[3][1], { source: 'snowy' });
+});
+
+test('herdr-radar\'s order: a chosen order comes back byte for byte; one the user changed since is left alone; off already: no edit', async () => {
+  for (const [before, since, end] of [['recent', null, 'recent'], ['grouped\n', 'grouped', 'grouped'], ['off', null, 'off']] as const) {
+    const h = sideHome();
+    fs.writeFileSync(h.flag, before);
+    const caller = fakeCaller();
+    const on = await run(h.home, ['switch', 'sidebar', 'on'], { env: h.env, ...sideOpts(caller) });
+    assert.equal(on.code, 0, on.err);
+    assert.equal(fs.readFileSync(h.flag, 'utf8'), 'off', before);
+    if (before === 'off') assert.match(on.out, /nothing to change in .*agent-view\.on/);
+    if (since !== null) fs.writeFileSync(h.flag, since); // the user picks herdr-radar's order again (its settings popup writes it bare)
+    const off = await run(h.home, ['switch', 'sidebar', 'off'], { env: h.env, ...sideOpts(caller) });
+    assert.equal(off.code, 0, off.err);
+    assert.equal(fs.readFileSync(h.flag, 'utf8'), since === null ? before : end, before);
+    if (since !== null) assert.match(off.err, /herdr-radar's order was changed since \(now "grouped"\); left as is/);
+    assert.equal(fs.readFileSync(h.conf, 'utf8'), SIDEBAR_CONFIG);
+  }
 });
 
 test('off after a user edit elsewhere: only snowy\'s block goes back; the edit stays', async () => {
@@ -234,7 +263,8 @@ test('uninstall undoes the sidebar and reloads herdr', async () => {
   const u = await run(h.home, ['uninstall'], { env: h.env, ...sideOpts(caller) });
   assert.equal(u.code, 0, u.err);
   assert.equal(fs.readFileSync(h.conf, 'utf8'), SIDEBAR_CONFIG);
-  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config', 'server.reload_config']);
+  assert.equal(fs.existsSync(h.flag), false);
+  assert.deepEqual(caller.calls.map((c) => c[0]), ['server.reload_config', 'agent.view.set', 'server.reload_config', 'agent.view.clear']);
 });
 
 test('doctor: owner, herdr-radar, last reload, snowy tokens on live panes, a warning when herdr-radar tokens are missing', async () => {
@@ -246,7 +276,8 @@ test('doctor: owner, herdr-radar, last reload, snowy tokens on live panes, a war
     { pane_id: 'w1:p3', agent: null, tokens: {} },
   ];
   const d = await run(h.home, ['doctor'], { env: h.env, ...sideOpts(fakeCaller([], panes)) });
-  assert.match(d.out, /Sidebar \(Slice 8c\)/);
+  assert.match(d.out, /Sidebar \(Slices 8c, 8d\)/);
+  assert.match(d.out, /agent order: snowy's session tree .*; herdr-radar's order: off/);
   assert.match(d.out, /sidebar tables: snowy's block/);
   assert.match(d.out, new RegExp(`herdr-radar: installed, daemon running \\(pid ${RADAR_PID}\\)`));
   assert.match(d.out, /last reload: applied \(on, /);

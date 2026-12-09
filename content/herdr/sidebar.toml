@@ -1,26 +1,49 @@
-# snowy's layout for herdr's sidebar (Slice 8c), read by `snowy switch sidebar on`. Dark only.
+# snowy's layout for herdr's sidebar (Slices 8c, 8d), read by `snowy switch sidebar on`. Dark only.
 # Generic names only: workspace colour rules live in the private overlay
 # (local/overlay/herdr/sidebar-rules.toml: token = [rules]), never in this file.
 #
 # snowy's block in ~/.config/herdr/config.toml is herdr-radar's sidebar block, table for table and
-# cell for cell (herdr-radar's daemon keeps publishing the tokens), changed in three ways:
-#   1. the [snowy] cells go on every agent layout's title row, before its first `$title_` cell;
-#   2. [style] sets fg, bold and dim of each cell it names (today's hand-tuned dark look);
+# cell for cell (herdr-radar's daemon keeps publishing the tokens), changed in these ways, in every
+# agent layout (rows and each rows_by_agent entry):
+#   1. on the title row (the row with a `$title_` cell): `lead` goes first, `cells` before the
+#      first `$title_` cell;
+#   2. `child_rows` go right after the title row: the tree under each session (Slice 8d);
+#   3. [snowy.rename] swaps herdr-radar's cells for snowy's (snowy orders the list, so it places the gap);
+#   4. [style] sets fg, bold and dim of each cell it names (today's hand-tuned dark look);
 #      [style.by_agent.<agent>] does the same for one rows_by_agent entry, on top of [style].
 #      Cells it does not name keep herdr-radar's style; rules stay herdr-radar's (logo colours);
-#   3. the cells named in workspace_tokens take their rules from the overlay only (none without it).
+#   5. the cells named in workspace_tokens take their rules from the overlay only (none without it).
+# A line whose cells are all empty disappears, so a quiet session shows no child lines.
 
 [snowy]
 before = "$title_"
 workspace_tokens = ["$group_parent", "$group", "$group_stale", "$space_label"]
 cells = [
-  # ⑂ on a fork; ◆ ◇ ◈ (which agent) hide, because herdr-radar's logo already names the agent
+  # ⑂ on a fork not drawn under its parent; ◆ ◇ ◈ (which agent) hide, because herdr-radar's logo names it
   { token = "$snowy_kind", fg = "#B1BCD3", bold = false, dim = false, rules = [{ equals = "◆", hide = true }, { equals = "◇", hide = true }, { equals = "◈", hide = true }] },
-  # ⋯N subagents still running (the working colour)
-  { token = "$snowy_busy", fg = "#FFCA80", bold = false, dim = false },
-  # ●N turns not reviewed yet (the done colour)
-  { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = false },
 ]
+lead = [
+  # a fork under its parent: its corner and ⑂, in front of herdr-radar's logo (the split-mark grey)
+  { token = "$snowy_tree", fg = "#B1BCD3", bold = false, dim = false },
+]
+child_rows = [
+  # running subagents, newest first: "├─ ⋯ web-fetch · 12s" (dim, the working colour)
+  [{ token = "$snowy_sub1", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub2", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub3", fg = "#FFCA80", bold = false, dim = true }],
+  # "├─ +2 more"
+  [{ token = "$snowy_sub_more", bold = false, dim = true }],
+  # the turn line: "└─ t47 · working · ●12 unreviewed" (working: the working colour; needs you: the blocked colour; ●: the done colour)
+  [
+    { token = "$snowy_turn", bold = false, dim = true },
+    { token = "$snowy_turn_state", bold = false, dim = true, rules = [{ equals = "working", fg = "#FFCA80" }, { equals = "needs you", fg = "#FFA5A9" }] },
+    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = true },
+  ],
+]
+
+[snowy.rename]
+# herdr-radar's gap sits on a workspace's last pane in herdr's own order; snowy's sits on the one it shows last
+"$gap" = "$snowy_gap"
 
 [style]
 "$group_parent" = { fg = "#DDD1E3", bold = true, dim = false }

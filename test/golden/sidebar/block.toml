@@ -1,6 +1,6 @@
 # >>> snowy sidebar
-# Written by `snowy switch sidebar on` (Slice 8c): herdr-radar's sidebar layout, cell for cell, with
-# snowy's cells and dark styles (content/herdr/sidebar.toml). `snowy switch sidebar off` puts herdr-radar's block back.
+# Written by `snowy switch sidebar on` (Slices 8c, 8d): herdr-radar's sidebar layout, cell for cell, with
+# snowy's cells, the session tree's rows and dark styles (content/herdr/sidebar.toml). `snowy switch sidebar off` puts herdr-radar's block back.
 [ui.sidebar.agents]
 rows = [
   [{ token = "$group_parent", fg = "#DDD1E3", bold = true, dim = false, rules = [{ contains = "alpha project", ignore_case = true, fg = "#20A020" }] }],
@@ -9,19 +9,27 @@ rows = [
     { token = "$group_stale", fg = "#C6C2D8", bold = true, dim = false },
   ],
   [
+    { token = "$snowy_tree", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$split_mark", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$logo", fg = "#e9e9f0", bold = false, dim = false, rules = [{ contains = "\uE1A0", fg = "#D0A070" }] },
     { token = "$logo_working", fg = "#e9e9f0", bold = false, dim = false },
     { token = "$logo_stale", fg = "#C6C2D8", bold = false, dim = false },
     { token = "$snowy_kind", fg = "#B1BCD3", bold = false, dim = false, rules = [{ equals = "◆", hide = true }, { equals = "◇", hide = true }, { equals = "◈", hide = true }] },
-    { token = "$snowy_busy", fg = "#FFCA80", bold = false, dim = false },
-    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_working", fg = "#FFCA80", bold = true, dim = false },
     { token = "$title_done", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_blocked", fg = "#FFA5A9", bold = true, dim = false },
     { token = "$title_idle", fg = "#E1DDEE", bold = false, dim = false },
   ],
-  ["$gap"],
+  [{ token = "$snowy_sub1", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub2", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub3", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub_more", bold = false, dim = true }],
+  [
+    { token = "$snowy_turn", bold = false, dim = true },
+    { token = "$snowy_turn_state", bold = false, dim = true, rules = [{ equals = "working", fg = "#FFCA80" }, { equals = "needs you", fg = "#FFA5A9" }] },
+    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = true },
+  ],
+  ["$snowy_gap"],
 ]
 
 [ui.sidebar.agents.rows_by_agent]
@@ -32,19 +40,27 @@ claude = [
     { token = "$group_stale", fg = "#C6C2D8", bold = true, dim = false },
   ],
   [
+    { token = "$snowy_tree", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$split_mark", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$logo", fg = "#e9e9f0", bold = false, dim = false, rules = [{ contains = "\uE1A0", fg = "#D0A070" }] },
     { token = "$logo_working", fg = "#e9e9f0", bold = false, dim = false },
     { token = "$logo_stale", fg = "#C6C2D8", bold = false, dim = false },
     { token = "$snowy_kind", fg = "#B1BCD3", bold = false, dim = false, rules = [{ equals = "◆", hide = true }, { equals = "◇", hide = true }, { equals = "◈", hide = true }] },
-    { token = "$snowy_busy", fg = "#FFCA80", bold = false, dim = false },
-    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_working", fg = "#FFB68B", bold = true, dim = false },
     { token = "$title_done", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_blocked", fg = "#FFA5A9", bold = true, dim = false },
     { token = "$title_idle", fg = "#E1DDEE", bold = false, dim = false },
   ],
-  ["$gap"],
+  [{ token = "$snowy_sub1", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub2", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub3", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub_more", bold = false, dim = true }],
+  [
+    { token = "$snowy_turn", bold = false, dim = true },
+    { token = "$snowy_turn_state", bold = false, dim = true, rules = [{ equals = "working", fg = "#FFCA80" }, { equals = "needs you", fg = "#FFA5A9" }] },
+    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = true },
+  ],
+  ["$snowy_gap"],
 ]
 gemini = [
   [{ token = "$group_parent", fg = "#DDD1E3", bold = true, dim = false, rules = [{ contains = "alpha project", ignore_case = true, fg = "#20A020" }] }],
@@ -53,19 +69,27 @@ gemini = [
     { token = "$group_stale", fg = "#C6C2D8", bold = true, dim = false },
   ],
   [
+    { token = "$snowy_tree", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$split_mark", fg = "#B1BCD3", bold = false, dim = false },
     { token = "$logo", fg = "#e9e9f0", bold = false, dim = false, rules = [{ contains = "\uE1A0", fg = "#D0A070" }] },
     { token = "$logo_working", fg = "#e9e9f0", bold = false, dim = false },
     { token = "$logo_stale", fg = "#C6C2D8", bold = false, dim = false },
     { token = "$snowy_kind", fg = "#B1BCD3", bold = false, dim = false, rules = [{ equals = "◆", hide = true }, { equals = "◇", hide = true }, { equals = "◈", hide = true }] },
-    { token = "$snowy_busy", fg = "#FFCA80", bold = false, dim = false },
-    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_working", fg = "#A3C5FF", bold = true, dim = false },
     { token = "$title_done", fg = "#88EACE", bold = false, dim = false },
     { token = "$title_blocked", fg = "#FFA5A9", bold = true, dim = false },
     { token = "$title_idle", fg = "#E1DDEE", bold = false, dim = false },
   ],
-  ["$gap"],
+  [{ token = "$snowy_sub1", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub2", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub3", fg = "#FFCA80", bold = false, dim = true }],
+  [{ token = "$snowy_sub_more", bold = false, dim = true }],
+  [
+    { token = "$snowy_turn", bold = false, dim = true },
+    { token = "$snowy_turn_state", bold = false, dim = true, rules = [{ equals = "working", fg = "#FFCA80" }, { equals = "needs you", fg = "#FFA5A9" }] },
+    { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = true },
+  ],
+  ["$snowy_gap"],
 ]
 
 [ui.sidebar.spaces]

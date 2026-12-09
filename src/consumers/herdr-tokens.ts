@@ -3,7 +3,12 @@
 //   snowy_kind   the kind glyph: ◆ Claude, ◇ Codex, ◈ other, ⑂ a fork
 //   snowy_unrev  unreviewed turns, e.g. "●3" (cleared when 0)
 //   snowy_busy   subagents still running, e.g. "⋯2" (cleared when 0; Slice 8c)
-//   snowy_sort   the session's place in snowy's tree order, for `agent.view.set` sorting
+//   snowy_sort   the pane's place in its workspace, for snowy's `agent.view.set` order (Slice 8d)
+// Slice 8d, the tree under each session row (src/slice8/sidetree.ts): snowy_tree (a fork's └─ ⑂),
+// snowy_sub1..3 and snowy_sub_more (running subagents), snowy_turn, snowy_turn_state (the turn
+// line; snowy_unrev then reads "●N unreviewed"), snowy_gap (the blank row under a workspace).
+// herdr takes at most 16 tokens in one report (src/app/api_helpers.rs MAX_METADATA_TOKEN_KEYS_PER_REQUEST
+// at v0.9.5) and keeps at most 32 per pane: TOKEN_NAMES stays at 16 or fewer.
 // Transport (herdr 0.9.5, protocol 22): newline-delimited JSON over the unix socket
 // ~/.config/herdr/herdr.sock; request {"id","method","params"}, reply {"id","result"} or
 // {"id","error":{code,message}}. `source` + `seq`: for one source herdr ignores a report whose seq
@@ -17,7 +22,7 @@ import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
 
 export const TOKEN_SOURCE = 'snowy';
-export const TOKEN_NAMES = ['snowy_kind', 'snowy_unrev', 'snowy_sort', 'snowy_busy'] as const;
+export const TOKEN_NAMES = ['snowy_kind', 'snowy_unrev', 'snowy_sort', 'snowy_busy', 'snowy_tree', 'snowy_gap', 'snowy_sub1', 'snowy_sub2', 'snowy_sub3', 'snowy_sub_more', 'snowy_turn', 'snowy_turn_state'] as const;
 export type Tokens = Record<(typeof TOKEN_NAMES)[number], string | null>;
 
 /** Sends one report; resolves true when herdr accepted it. Injectable (tests use a fake socket). */

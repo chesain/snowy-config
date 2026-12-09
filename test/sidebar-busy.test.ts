@@ -9,6 +9,7 @@ import path from 'node:path';
 import { envFor, run, tempDir } from './helpers.ts';
 import { CL, CX, CX_SUB, Feed, HOME, mockupSnapshot, writeRollout } from './tree-helpers.ts';
 import type { TokenSink, Tokens } from '../src/consumers/herdr-tokens.ts';
+import { TOKEN_NAMES } from '../src/consumers/herdr-tokens.ts';
 import { sessionsConsumer } from '../src/consumers/sessions.ts';
 import { SUB_STALE_MS, herdrState, runningSubagents } from '../src/slice7/state.ts';
 import { LOGOS, radarSettingsFile, treeMarks } from '../src/tree/marks.ts';
@@ -106,7 +107,7 @@ test('the consumer: ⋯N per herdr pane for Claude and Codex subagents, the 2-ho
     assert.equal(k.last('w9:p1')!.snowy_kind, '◆');
     assert.equal(k.last('w9:p2')!.snowy_kind, '◇');
     await feed(['claude', 'SessionEnd', { session_id: CL, reason: 'exit' }]);
-    assert.deepEqual(k.last('w9:p1'), { snowy_kind: null, snowy_unrev: null, snowy_sort: null, snowy_busy: null }, 'session end clears every token');
+    assert.deepEqual(k.last('w9:p1'), Object.fromEntries(TOKEN_NAMES.map((n) => [n, null])), 'session end clears every token');
   } finally {
     await c.stop!();
   }

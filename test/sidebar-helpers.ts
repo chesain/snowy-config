@@ -49,7 +49,7 @@ export const OVERLAY = `# invented workspace colour rules
 export const LAYOUT_FILE = path.join(ROOT, 'content', 'herdr', 'sidebar.toml');
 export const RADAR_PID = 4242;
 
-export type SideHome = { home: string; env: NodeJS.ProcessEnv; conf: string; overlay: string };
+export type SideHome = { home: string; env: NodeJS.ProcessEnv; conf: string; overlay: string; flag: string };
 
 /** A throwaway home: herdr's config.toml, herdr-radar registered with a pid file, a repo with content/herdr, an overlay. */
 export function sideHome(opts: { conf?: string; overlay?: string | null; radar?: boolean } = {}): SideHome {
@@ -70,12 +70,12 @@ export function sideHome(opts: { conf?: string; overlay?: string | null; radar?:
   const st = path.join(home, '.local', 'state', 'herdr', 'plugins', 'hhdebb.herdr-radar');
   fs.mkdirSync(st, { recursive: true });
   fs.writeFileSync(path.join(st, 'animator.pid'), String(RADAR_PID));
-  return { home, env: envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: ov }), conf, overlay: path.join(ov, 'herdr', 'sidebar-rules.toml') };
+  return { home, env: envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: ov }), conf, overlay: path.join(ov, 'herdr', 'sidebar-rules.toml'), flag: path.join(st, 'agent-view.on') };
 }
 
 export type FakeCaller = HerdrCaller & { calls: [string, any][] };
 
-/** herdr's socket: server.reload_config answers each status in turn (then applied); pane.list answers `panes`. */
+/** herdr's socket: server.reload_config answers each status in turn (then applied); pane.list answers `panes`; agent.view.set and .clear answer ok. */
 export function fakeCaller(reloads: ('applied' | 'partial' | 'failed' | 'no answer')[] = [], panes: any[] = []): FakeCaller {
   const calls: [string, any][] = [];
   return {
@@ -88,6 +88,8 @@ export function fakeCaller(reloads: ('applied' | 'partial' | 'failed' | 'no answ
         return { ok: true, result: { type: 'config_reload', status: st, diagnostics: st === 'applied' ? [] : ['ui.sidebar.agents: invalid cell'] } };
       }
       if (method === 'pane.list') return { ok: true, result: { type: 'pane_list', panes } };
+      if (method === 'agent.view.set') return { ok: true, result: { type: 'agent_view', active: true, source: params.source, label: params.label ?? null } };
+      if (method === 'agent.view.clear') return { ok: true, result: { type: 'agent_view', active: false, source: null, label: null } };
       return { ok: false, error: `fake herdr: unexpected ${method}` };
     },
   };

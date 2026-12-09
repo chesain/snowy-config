@@ -7,7 +7,10 @@
 // State persists to $XDG_STATE_HOME/snowy/sessions/ so a daemon restart keeps the graph. On
 // start it backfills from `claude agents --json` and Codex's session index (structure only).
 // Branch ahead/behind and dirty counts come from git with GIT_OPTIONAL_LOCKS=0, cached, refreshed
-// on turn.end and at most every 30 s. herdr panes get sidebar tokens (herdr-tokens.ts).
+// on turn.end and at most every 30 s. herdr panes get sidebar tokens (herdr-tokens.ts): since
+// Slice 8d the tree under each session row and the list's order (src/slice8/sidetree.ts), from
+// herdr's `agent.list`; with snowy's tree layout in herdr's config, snowy's agent view is set on
+// start and after a herdr restart, and released (with the tokens) when the consumer stops.
 // Off by default: `snowy switch tree on` turns it on in pipeline.json.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,15 +21,18 @@ import { sendJson } from '../daemon/bus.ts';
 import type { GitRunner } from '../pipeline/repo.ts';
 import { realGit, repoLookup } from '../pipeline/repo.ts';
 import type { SessionNode, TreeSnapshot } from '../tree/model.ts';
-import { agentGlyph, sessionKey } from '../tree/model.ts';
+import { sessionKey } from '../tree/model.ts';
 import { TurnReader } from '../tree/turns.ts';
-import { enrich, loadState, reposFile, sessionFile, treeOrder } from '../tree/state.ts';
-import { STALE_MS, SessionGraph, isFork } from './sessions-graph.ts';
+import { enrich, loadState, reposFile, sessionFile } from '../tree/state.ts';
+import { STALE_MS, SessionGraph } from './sessions-graph.ts';
 import type { BranchMeta } from './sessions-graph.ts';
 import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, readSpawned, parseClaudeAgents, realClaudeAgents } from './sessions-backfill.ts';
 import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
 import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts';
-import type { TokenSink, Tokens } from './herdr-tokens.ts';
+import type { HerdrCaller, TokenSink, Tokens } from './herdr-tokens.ts';
+import { parseAgentList, sidebarTokens } from '../slice8/sidetree.ts';
+import type { AgentEntry } from '../slice8/sidetree.ts';
+import { clearView, setView, treeLayoutOn } from '../slice8/sideview.ts';
 import { runningSubagents } from '../slice7/state.ts';
 
 const GIT_REFRESH_MS = 30_000;
@@ -92,7 +98,10 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
   let lastServedRev = -1;
   /** session key → subagent id → its last event (ms): a subagent with no event for 2 hours stops counting as running */
   const subSeen = new Map<string, Map<string, number>>();
-  const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, repos: 0, no_repo: 0, error: null as string | null }, roster: { checks: 0, seen: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0 };
+  const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, repos: 0, no_repo: 0, error: null as string | null }, roster: { checks: 0, seen: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0, agentList: null as string | null, view: { set: 0, at: null as string | null, error: null as string | null } };
+  /** snowy's agent view: to be set (start, herdr restart), and whether it was (so stop releases it) */
+  let viewWanted = true;
+  let viewSet = false;
   let rosterChecked = 0;
   /** cwd → repo for backfilled sessions: the lookup hook events use (git rev-parse, GIT_OPTIONAL_LOCKS=0), cached */
   const findRepo = repoLookup(git);
@@ -201,25 +210,39 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     return n;
   };
 
-  const desiredTokens = (): Map<string, Tokens> => {
-    const t = tree();
-    const order = treeOrder(t);
-    const out = new Map<string, Tokens>();
-    for (const s of Object.values(t.sessions)) {
-      const pane = s.terminal.herdr_pane;
-      if (!pane || s.status === 'ended') continue;
-      const i = order.indexOf(s.key);
-      const busy = runningSubagents(s, now().getTime(), (id) => subSeen.get(s.key)?.get(id));
-      out.set(pane, { snowy_kind: isFork(s) ? '⑂' : agentGlyph(s.agent), snowy_unrev: s.unreviewed > 0 ? `●${s.unreviewed}` : null, snowy_sort: String(i < 0 ? 9999 : i).padStart(4, '0'), snowy_busy: busy > 0 ? `⋯${busy}` : null });
+  const desiredTokens = (agents: AgentEntry[] | null): Map<string, Tokens> => sidebarTokens({ tree: tree(), agents, nowMs: now().getTime(), lastSeen: (k, id) => subSeen.get(k)?.get(id) });
+
+  /** herdr's socket for agent.list and the view (the real client, or a test's fake with `call`) */
+  const caller = (): HerdrCaller | null => (sink && typeof (sink as Partial<HerdrCaller>).call === 'function' ? (sink as unknown as HerdrCaller) : null);
+
+  /** snowy's order on herdr's list, only while snowy's tree layout is in herdr's config; retried on the next sync until herdr takes it */
+  const setOrder = async (h: HerdrCaller): Promise<void> => {
+    if (!ctx || !treeLayoutOn(ctx.paths)) {
+      viewWanted = false;
+      return;
     }
-    return out;
+    const r = await setView(h);
+    st.view.error = r.ok ? null : (r.error ?? 'no answer');
+    if (!r.ok) return;
+    viewWanted = false;
+    viewSet = true;
+    st.view.set++;
+    st.view.at = now().toISOString();
   };
 
   const syncTokens = async (): Promise<number> => {
     tokenTimer = null;
     if (!tokens) return 0;
-    const n = await tokens.sync(desiredTokens());
+    const h = caller();
+    let agents: AgentEntry[] | null = null;
+    if (h) {
+      const r = await h.call('agent.list', {});
+      agents = r.ok ? parseAgentList(r.result) : null;
+      st.agentList = r.ok ? (agents ? null : 'not an agent list') : (r.error ?? 'no answer');
+    }
+    const n = await tokens.sync(desiredTokens(agents));
     st.tokens += n;
+    if (h && viewWanted) await setOrder(h);
     return n;
   };
 
@@ -410,6 +433,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       if (!rosterRunner()) prune();
       sink = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
       tokens = sink ? new TokenSync(sink) : null;
+      // a restarted herdr holds no view: set it again
+      sink?.onReset?.(() => (viewWanted = true));
       if (opts.timers !== false) {
         // backfill after the daemon is up; the hook that started it is answered first
         const t0 = setTimeout(() => void backfill().catch((e) => c.log(`sessions: backfill: ${e?.message ?? e}`)), 50);
@@ -423,8 +448,12 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
         }, GIT_REFRESH_MS);
         // turn records arrive from Slice 5 on their own schedule: rescan for count changes
         let lastUnrev = '';
+        let ticks = 0;
         const t2 = setInterval(() => {
           if (!subscribers.size && !tokens) return;
+          // the sidebar: subagent ages tick; herdr-radar's activity order, its gap and new panes move with no snowy event
+          const ages = (): boolean => [...graph.sessions.values()].some((s) => s.status !== 'ended' && runningSubagents(s, now().getTime(), (id) => subSeen.get(s.key)?.get(id)) > 0);
+          if (tokens && (++ticks % 3 === 0 || ages())) void syncTokens().catch((e) => c.log(`sessions: tokens: ${e?.message ?? e}`));
           const sig = JSON.stringify(Object.values(tree().sessions).map((s) => [s.key, s.unreviewed, s.turns]));
           if (sig !== lastUnrev) {
             lastUnrev = sig;
@@ -444,6 +473,16 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       subscribers.clear();
       await Promise.all([...gitBusy.values()]);
       flush();
+      // release herdr's list: snowy's tokens and its order (bounded: a stuck herdr must not hold the daemon)
+      const h = caller();
+      const release = async (): Promise<void> => {
+        if (tokens) await tokens.sync(new Map());
+        if (h && viewSet) {
+          await clearView(h);
+          viewSet = false;
+        }
+      };
+      await Promise.race([release().catch(() => undefined), new Promise((r) => setTimeout(r, 3000).unref?.())]);
       sink?.close?.();
     },
     handle(d) {
