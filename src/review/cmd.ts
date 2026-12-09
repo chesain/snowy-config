@@ -20,8 +20,19 @@ import type { ScanResult } from '../scan/deps.ts';
 import { scanSecrets } from '../scan/secrets.ts';
 import { scanHygiene } from '../scan/hygiene.ts';
 import type { ScanTools } from '../scan/tools.ts';
+import type { CodexRunner } from '../slice3/route.ts';
+import { findTurn, turnTarget } from './turn.ts';
 
-export type ReviewCtx = { paths: Paths; env: NodeJS.ProcessEnv; cwd: string; now: Date; tools: ScanTools; /** --days when given */ days?: number };
+export type ReviewCtx = {
+  paths: Paths;
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  now: Date;
+  tools: ScanTools;
+  /** --days when given */ days?: number;
+  /** runs `codex debug models` to resolve the reviewer's model; null = never (the last-known slug stands in) */
+  codex?: CodexRunner | null;
+};
 
 function onlyFlags(o: Output, flags: Set<string>, ok: string[], what: string): boolean {
   for (const f of flags) {
@@ -94,25 +105,38 @@ export async function reviewMain(o: Output, args: string[], flags: Set<string>, 
   const json = flags.has('--json');
   switch (sub) {
     case 'cross': {
-      if (rest.length) return usage(o, 'usage: snowy review cross [--json] [--base <ref>] [--driver claude|codex] [--max-lines N] [--findings <file>] [--yes]');
-      if (!onlyFlags(o, flags, ['--json', '--base', '--driver', '--max-lines', '--findings', '--yes'], 'review cross')) return 2;
+      if (rest.length) return usage(o, 'usage: snowy review cross [--json] [--base <ref> | --turn <session>:<n>] [--driver claude|codex] [--max-lines N] [--findings <file>] [--yes]');
+      if (!onlyFlags(o, flags, ['--json', '--base', '--turn', '--driver', '--max-lines', '--findings', '--yes'], 'review cross')) return 2;
+      if (flags.has('--turn') && flags.has('--base')) return usage(o, '--turn and --base do not go together: a turn is reviewed against its own start snapshot');
       const d = values.get('--driver');
       if (d !== undefined && d !== 'claude' && d !== 'codex') return usage(o, '--driver must be claude or codex');
       const ml = values.get('--max-lines');
       const maxLines = ml === undefined ? DEFAULT_MAX_LINES : Number(ml);
       if (!Number.isInteger(maxLines) || maxLines < 1) return usage(o, '--max-lines needs a whole number of lines (1 or more)');
-      const root = repoRoot(c.cwd);
-      const base = resolveBase(root, values.get('--base'));
       const ctxNotes: string[] = [];
+      let turn: ReturnType<typeof turnTarget> | null = null;
+      if (values.has('--turn')) {
+        try {
+          turn = turnTarget(findTurn(c.paths, values.get('--turn')!));
+        } catch (e: any) {
+          if (e?.usage) return usage(o, e.message);
+          throw e;
+        }
+      }
+      const root = turn ? turn.dir : repoRoot(c.cwd);
+      const base = turn ? turn.base : resolveBase(root, values.get('--base'));
       let context: Finding[];
       if (values.has('--findings')) context = readFindings(values.get('--findings')!, c.cwd);
-      else {
+      else if (turn) {
+        context = [];
+        ctxNotes.push("context: no scanner results (the scanners read the working tree, not a turn's snapshots; pass --findings to add some)");
+      } else {
         const det = await deterministic(c, o, root, base, true);
         context = det.findings;
         ctxNotes.push(`context: stages 1, 2 and 4 run here (dependencies from the cache only): ${det.findings.length} findings`);
       }
       try {
-        const r = await reviewCross({ root, base, tools: c.tools, driver: detectDriver(d, c.env), maxLines, yes: flags.has('--yes'), context });
+        const r = await reviewCross({ root, base, tools: c.tools, driver: detectDriver(d, c.env), maxLines, yes: flags.has('--yes'), context, codex: c.codex ?? null, ...(turn ? { turn: turn.target } : {}) });
         print(o, r.findings, json);
         notes(o, base, [...ctxNotes, ...r.notes]);
         return 0;

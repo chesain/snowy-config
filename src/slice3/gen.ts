@@ -1,5 +1,5 @@
 // Slice 3 generator: one source in content/ (skills, agents, routing) becomes
-//   plugins/claude-plugin/   the Claude plugin (skills, agents, manifest; its mod in hooks/ is hand-written)
+//   plugins/claude-plugin/   the Claude plugin (skills, agents, manifest, evals; its mod in hooks/ is hand-written)
 //   plugins/codex-plugin/    the Codex plugin (skills with agents/openai.yaml, manifest)
 //   .claude-plugin/marketplace.json, .agents/plugins/marketplace.json
 //   ~/.codex/agents/snowy-<name>.toml (written by `snowy switch snowy-agents-codex on`)
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { frontmatter } from '../slice2/doctor.ts';
+import { EVAL_OUTPUT, evalSources } from '../review/eval-files.ts';
 
 export type Agent = 'claude' | 'codex';
 export type GenFile = { rel: string; text: string };
@@ -296,6 +297,8 @@ export function genClaudePlugin(repoDir: string): GenFile[] {
   ];
   for (const s of skillSources(repoDir)) files.push({ rel: `skills/${s.name}/SKILL.md`, text: claudeSkill(s, r, repoDir) });
   for (const s of agentSources(repoDir)) files.push({ rel: `agents/${s.name}.md`, text: claudeAgent(s, r) });
+  // skill trigger evals, where `claude plugin eval` looks by default (copied as they are)
+  for (const f of evalSources(repoDir)) files.push({ rel: `evals/${f.rel}`, text: f.text });
   return files;
 }
 
@@ -352,7 +355,9 @@ export function genRepoFiles(repoDir: string): GenFile[] {
 }
 
 /** Folders whose every file the generator owns (the Claude plugin's hooks/ and types/ are hand-written). */
-const OWNED_DIRS = [`${CLAUDE_PLUGIN_DIR}/skills`, `${CLAUDE_PLUGIN_DIR}/agents`, CODEX_PLUGIN_DIR];
+const OWNED_DIRS = [`${CLAUDE_PLUGIN_DIR}/skills`, `${CLAUDE_PLUGIN_DIR}/agents`, `${CLAUDE_PLUGIN_DIR}/evals`, CODEX_PLUGIN_DIR];
+/** Run output of `claude plugin eval` inside the evals folder: neither generated nor removed. */
+const evalOutput = (rel: string): boolean => rel.startsWith(`${CLAUDE_PLUGIN_DIR}/evals/`) && EVAL_OUTPUT.test(rel.slice(CLAUDE_PLUGIN_DIR.length + 7));
 
 function listFiles(dir: string, base: string): string[] {
   const out: string[] = [];
@@ -389,7 +394,7 @@ export function checkRepo(repoDir: string): Drift {
     else if (cur !== f.text) d.changed.push(f.rel);
   }
   const names = new Set(want.map((f) => f.rel));
-  for (const dir of OWNED_DIRS) for (const rel of listFiles(path.join(repoDir, dir), repoDir)) if (!names.has(rel)) d.extra.push(rel);
+  for (const dir of OWNED_DIRS) for (const rel of listFiles(path.join(repoDir, dir), repoDir)) if (!names.has(rel) && !evalOutput(rel)) d.extra.push(rel);
   return d;
 }
 

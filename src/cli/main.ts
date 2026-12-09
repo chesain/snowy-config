@@ -17,6 +17,7 @@ import { readJson } from '../core/jsonfile.ts';
 import { applySlice3, hasSlice3Content, isSlice3Piece, slice3Switch, SLICE3_PIECES } from '../slice3/pieces.ts';
 import { checkRepo, driftCount, writeRepo } from '../slice3/gen.ts';
 import { codexRunner, routeCommand } from '../slice3/route.ts';
+import type { CodexRunner } from '../slice3/route.ts';
 import { plansCommand } from '../plans/plans.ts';
 import { applySlice4, pipelineSwitch } from '../slice4/install.ts';
 import type { CcRunner } from '../slice4/build.ts';
@@ -52,6 +53,9 @@ import { gitExec } from '../git/exec.ts';
 import type { GitExec } from '../git/exec.ts';
 import { applySlice11, hasSlice11Content, isSlice11Piece, slice11Switch, SLICE11_PIECES } from '../slice11/pieces.ts';
 import { formatSlice11, slice11Doctor } from '../slice11/doctor.ts';
+import { statsCommand } from '../stats/cmd.ts';
+import { evalsCommand, realEvalRunner } from '../review/evals.ts';
+import type { EvalRunner } from '../review/evals.ts';
 
 export const VERSION = '0.1.0';
 
@@ -193,12 +197,28 @@ Slice 3, review tools (run inside a git repository; findings as JSON with --json
   snowy scan hygiene [--json] [--base <ref>]   large files, merge markers, debug leftovers, .only
   snowy review cross [--json] [--base <ref>] [--driver claude|codex] [--max-lines N]
                      [--findings <file>] [--yes]
-                     the other agent reviews the diff, read-only; refuses over N changed
-                     lines (default 1000) unless --yes, because it costs money
+                     the other agent reviews the diff, read-only, at the difficulty-5 model and
+                     effort of \`snowy route\`; refuses over N changed lines (default 1000)
+                     unless --yes, because it costs money
+  snowy review cross --turn <session>:<n> [--json] [--driver …] [--max-lines N] [--yes]
+                     the same for one agent turn: the diff between its snapshots
   snowy review gate [--json] [--findings <file>] [--base <ref>]
                      exit 0 pass, 1 blocked; says why each blocker blocks
   snowy review waive <finding-id> --reason "<text>" [--days 30]
   snowy review waivers [--json]               waivers in .snowy/waivers.json, active and expired
+
+Slice 12, usage and calibration:
+  snowy stats [--json] [--days N]             sessions, turns, tool calls, skills, slash commands,
+                                              subagents, models and tokens for both agents (default
+                                              30 days), turn sizes, hook latency, routing calibration;
+                                              aggregate counts only, no transcript text
+  snowy stats --recalibrate [--days N] [--apply [--dry-run]] [--json]
+                                              propose pace thresholds from the last 90 days of turns;
+                                              --apply writes them to pipeline.json (journaled)
+  snowy evals [--json]                        list the snowy plugin's skill trigger evals (content/evals)
+                                              and check their structure; no model runs
+  snowy evals --run                           run them: claude plugin eval plugins/claude-plugin
+                                              --no-publish (costs tokens; results in ~/.local/state/snowy/evals)
 
 Every change is backed up and journaled in $XDG_DATA_HOME/snowy (default
 ~/.local/share/snowy). --dry-run writes nothing. SNOWY_HOME replaces the home
@@ -234,12 +254,16 @@ export type MainOpts = {
   git?: GitExec | null;
   /** `snowy update` runs `snowy sync --rebuild` from the pulled code through this; default: a child process */
   relaunch?: (args: string[]) => Promise<number>;
+  /** `snowy review cross`: how `codex debug models` runs to pick the reviewer's model; null = never. Default: real only in the real home */
+  codexModels?: CodexRunner | null;
+  /** `snowy evals --run`: how `claude plugin eval` runs; null = never. Default: real only in the real home */
+  evalRunner?: EvalRunner | null;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace', '--turn']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild', '--recalibrate', '--apply', '--run']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -556,9 +580,24 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           now: ctx.now ? ctx.now() : new Date(),
           tools: toolsFor(paths, env.PATH, opts.scanTools),
           days: argv.some((a) => a === '--days' || a.startsWith('--days=')) ? p.days : undefined,
+          codex: opts.codexModels !== undefined ? opts.codexModels : paths.isRealHome ? codexRunner(env) : null,
         };
         // await, so a rejection lands in the catch below (exit 1)
         return await (cmd === 'scan' ? scanMain(o, p.args.slice(1), p.flags, p.values, rc) : reviewMain(o, p.args.slice(1), p.flags, p.values, rc));
+      }
+      case 'stats': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy stats [--json] [--days N] [--recalibrate [--apply [--dry-run]]]');
+        if (!allow(o, p, ['--json', '--recalibrate', '--apply', '--dry-run'])) return 2;
+        if ((p.flags.has('--apply') || dry) && !p.flags.has('--recalibrate')) return usage(o, '--apply and --dry-run go with --recalibrate');
+        if (dry && !p.flags.has('--apply')) return usage(o, '--dry-run goes with --apply (without --apply nothing is written anyway)');
+        const days = argv.some((a) => a === '--days' || a.startsWith('--days=')) ? p.days : undefined;
+        return await statsCommand(ctx, { json: p.flags.has('--json'), days, recalibrate: p.flags.has('--recalibrate'), apply: p.flags.has('--apply'), dryRun: dry, cwd: opts.cwd ?? process.cwd(), now: ctx.now ? ctx.now() : new Date() });
+      }
+      case 'evals': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy evals [--json] [--run]');
+        if (!allow(o, p, ['--json', '--run'])) return 2;
+        const runner = opts.evalRunner !== undefined ? opts.evalRunner : paths.isRealHome ? realEvalRunner : null;
+        return await evalsCommand(o, paths, { run: p.flags.has('--run'), json: p.flags.has('--json'), now: ctx.now ? ctx.now() : new Date() }, runner);
       }
       default:
         return usage(o, `unknown command ${cmd}`);

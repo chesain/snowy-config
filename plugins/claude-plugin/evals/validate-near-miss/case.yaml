@@ -1,0 +1,28 @@
+# Near miss: a request that sounds like /snowy:validate but doesn't type it. The skill must not
+# run: Claude can't invoke it on its own, and its text must not load. Other skills
+# (verify-and-stop style skills) may answer.
+schema_version: "1.1"
+name: validate-near-miss
+description: "A validate-like request without /snowy:validate does not run snowy's validate skill"
+tags: [snowy-validate, near-miss]
+runs: 2
+expected_outcome: "snowy's validate skill neither runs nor loads"
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Skill]
+  disallowed_tools: [Bash, Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch]
+  prompt: "Check whether the acceptance criteria for this feature are actually met."
+graders:
+  - name: not-invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:snowy:)?validate"'
+    min: 0
+    max: 0
+    arm: both
+  - name: not-loaded
+    type: regex
+    target: trace
+    pattern: '# /snowy:validate: user acceptance'
+    match: not_contains

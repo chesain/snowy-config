@@ -1,0 +1,28 @@
+# Near miss: a request that sounds like /snowy:plan but doesn't type it. The skill must not
+# run: Claude can't invoke it on its own, and its text must not load. Other skills
+# (plan mode and other planning skills) may answer.
+schema_version: "1.1"
+name: plan-near-miss
+description: "A plan-like request without /snowy:plan does not run snowy's plan skill"
+tags: [snowy-plan, near-miss]
+runs: 2
+expected_outcome: "snowy's plan skill neither runs nor loads"
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Skill]
+  disallowed_tools: [Bash, Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch]
+  prompt: "Let's plan how to add rate limiting to the login endpoint before writing any code. What should the plan cover?"
+graders:
+  - name: not-invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:snowy:)?plan"'
+    min: 0
+    max: 0
+    arm: both
+  - name: not-loaded
+    type: regex
+    target: trace
+    pattern: '# /snowy:plan: plan a piece of work'
+    match: not_contains

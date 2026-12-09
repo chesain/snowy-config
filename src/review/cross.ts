@@ -11,7 +11,8 @@
 // (exec/src/lib.rs), and the last message is the rendered review text
 // (protocol/src/review_format.rs). So snowy names the merge base in its prompt and parses
 // the rendered findings. The runner is injectable: tests use a fake; a trial home never
-// runs a real model.
+// runs a real model. Every reviewer runs at the difficulty-5 tier of content/routing.json
+// (reviewerModel). With a TurnTarget the diff is one agent turn's (review/turn.ts).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,8 +22,12 @@ import { SEVERITIES, findingId, normalizeCwe, normalizeOwasp, sortFindings } fro
 import type { Base } from './git.ts';
 import { MAX_TEXT, changedLineCount, git, isBinary, untrackedFiles } from './git.ts';
 import type { ScanTools } from '../scan/tools.ts';
+import { level, loadRouting } from '../slice3/gen.ts';
+import { resolveCodex } from '../slice3/route.ts';
+import type { CodexRunner } from '../slice3/route.ts';
 
 const CONTENT = (f: string): string => fileURLToPath(new URL(`../../content/review/${f}`, import.meta.url));
+const CODE_REPO = fileURLToPath(new URL('../..', import.meta.url));
 export const PROMPT_FILE = CONTENT('security-review-prompt.md');
 const SCHEMA_FILE = CONTENT('model-findings.schema.json');
 export const DEFAULT_MAX_LINES = 1000;
@@ -68,9 +73,13 @@ export function pickReviewer(driver: Driver, which: (cmd: string) => string | nu
 }
 
 /** The prompt template without its attribution comment, and the output section for the reviewer. */
-export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase: string; diff: string; context: Finding[]; template?: string }): string {
+const BRANCH_SCOPE = 'The changes are the working tree compared with {{BASE_REF}} (merge base {{MERGE_BASE}}).';
+const TURN_SCOPE = 'The changes are what one agent turn changed ({{BASE_REF}}): its stop snapshot compared with its start snapshot {{MERGE_BASE}}. Files on disk may have changed since that turn; the diff below is the change under review.';
+
+export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase: string; diff: string; context: Finding[]; template?: string; turn?: boolean }): string {
   const raw = o.template ?? fs.readFileSync(PROMPT_FILE, 'utf8');
-  const body = raw.replace(/^<!--[\s\S]*?-->\s*/, '');
+  const stripped = raw.replace(/^<!--[\s\S]*?-->\s*/, '');
+  const body = o.turn ? stripped.replace(BRANCH_SCOPE, TURN_SCOPE) : stripped;
   const [main, rest = ''] = body.split('<!-- output:json -->');
   const [jsonOut, codexOut = ''] = rest.split('<!-- output:codex -->');
   const results = o.context.length
@@ -90,13 +99,35 @@ export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase:
 }
 
 export type Command = { cmd: string; args: string[]; input: string };
+export type Tier = { model: string; effort: string };
+
+/**
+ * The model and effort the reviewer runs at: the difficulty-5 tier of content/routing.json (docs/07
+ * §Routing). Claude's is an alias, passed as it is. Codex's is a family, resolved to today's slug
+ * with `codex debug models` (the runner; null = never run it, as in a trial home, so the family's
+ * last-known slug stands in). Antigravity takes no model here.
+ */
+export function reviewerModel(reviewer: Reviewer, codex: CodexRunner | null, repoDir: string = CODE_REPO): (Tier & { note: string | null }) | null {
+  if (reviewer === 'agy') return null;
+  const r = loadRouting(repoDir);
+  const tier = level(r, 5)[reviewer];
+  if (reviewer === 'claude') return { model: tier.model, effort: tier.effort, note: null };
+  if (!codex) return { model: r.lastKnown[tier.model], effort: tier.effort, note: `the last-known ${r.lastKnown[tier.model]} stands in for the newest ${tier.model} model (codex debug models is never run outside the real home)` };
+  const res = resolveCodex(r, [tier.model], codex);
+  return { model: res.slugs[tier.model], effort: tier.effort, note: res.note };
+}
 
 /** The exact command line for each reviewer. Flags verified with --help (Codex 0.174.0, Claude 2.1.340) and the agy CLI reference. */
-export function commandFor(reviewer: Reviewer, prompt: string, o: { schemaJson: string; outFile: string }): Command {
+export function commandFor(reviewer: Reviewer, prompt: string, o: { schemaJson: string; outFile: string; model?: Tier | null }): Command {
   switch (reviewer) {
     case 'codex':
-      // PROMPT "-" = read the custom review instructions from stdin
-      return { cmd: 'codex', args: ['exec', 'review', '-c', 'sandbox_mode="read-only"', '--ephemeral', '-o', o.outFile, '-'], input: prompt };
+      // PROMPT "-" = read the custom review instructions from stdin. `codex exec review` has -m but no
+      // effort flag; its help names `-c model_reasoning_effort` for that (codex 0.175.0)
+      return {
+        cmd: 'codex',
+        args: ['exec', 'review', ...(o.model ? ['-m', o.model.model, '-c', `model_reasoning_effort="${o.model.effort}"`] : []), '-c', 'sandbox_mode="read-only"', '--ephemeral', '-o', o.outFile, '-'],
+        input: prompt,
+      };
     case 'claude':
       // The branch under review is untrusted input: `claude -p` would otherwise run hooks
       // and .mcp.json servers from the repository's own settings without a trust dialog
@@ -106,6 +137,7 @@ export function commandFor(reviewer: Reviewer, prompt: string, o: { schemaJson: 
         cmd: 'claude',
         args: [
           '-p', '--permission-mode', 'dontAsk', '--output-format', 'json', '--json-schema', o.schemaJson, '--no-session-persistence',
+          ...(o.model ? ['--model', o.model.model, '--effort', o.model.effort] : []),
           '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}', '--strict-mcp-config', '--tools', 'Read,Grep,Glob',
         ],
         input: prompt,
@@ -268,27 +300,32 @@ function reviewDiff(root: string, base: Base): string {
   return diff;
 }
 
-export type CrossOpts = { root: string; base: Base; tools: ScanTools; driver: Driver; maxLines: number; yes: boolean; context: Finding[] };
+/** One agent turn instead of the branch: its diff (start → stop snapshot) and its changed lines. */
+export type TurnTarget = { diff: string; lines: number };
+
+export type CrossOpts = { root: string; base: Base; tools: ScanTools; driver: Driver; maxLines: number; yes: boolean; context: Finding[]; codex?: CodexRunner | null; turn?: TurnTarget };
 
 export async function reviewCross(o: CrossOpts): Promise<{ findings: Finding[]; notes: string[] }> {
   const notes: string[] = [];
-  const count = changedLineCount(o.root, o.base);
+  const count = o.turn ? o.turn.lines : changedLineCount(o.root, o.base);
   if (count === 0) {
     notes.push(`no changes against ${o.base.ref}; nothing to review`);
     return { findings: [], notes };
   }
   if (count > o.maxLines && !o.yes) {
-    throw Object.assign(new Error(`${count} changed lines is over --max-lines ${o.maxLines}. The cross-model review costs money; rerun with --yes to run it anyway, or narrow the diff with --base.`), { refusal: true });
+    throw Object.assign(new Error(`${count} changed lines is over --max-lines ${o.maxLines}. The cross-model review costs money; rerun with --yes to run it anyway${o.turn ? '' : ', or narrow the diff with --base'}.`), { refusal: true });
   }
   const pick = pickReviewer(o.driver, o.tools.which);
   if (!pick) throw new Error(`no reviewer available: none of ${reviewerOrder(o.driver).join(', ')} is on PATH${o.tools.limited ? ` (${o.tools.limited})` : ''}`);
   notes.push(`reviewer: ${pick.reviewer} (${pick.why}); ${count} changed lines against ${o.base.ref} (${o.base.commit.slice(0, 7)})`);
-  const prompt = buildPrompt({ reviewer: pick.reviewer, baseRef: o.base.ref, mergeBase: o.base.commit, diff: reviewDiff(o.root, o.base), context: o.context });
+  const model = reviewerModel(pick.reviewer, o.codex ?? null);
+  if (model) notes.push(`model: ${model.model} at effort ${model.effort} (the difficulty-5 tier)${model.note ? `; ${model.note}` : ''}`);
+  const prompt = buildPrompt({ reviewer: pick.reviewer, baseRef: o.base.ref, mergeBase: o.base.commit, diff: o.turn ? o.turn.diff : reviewDiff(o.root, o.base), context: o.context, turn: !!o.turn });
   const schemaJson = JSON.stringify(JSON.parse(fs.readFileSync(SCHEMA_FILE, 'utf8')));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snowy-review-'));
   const outFile = path.join(dir, 'last-message.txt');
   try {
-    const c = commandFor(pick.reviewer, prompt, { schemaJson, outFile });
+    const c = commandFor(pick.reviewer, prompt, { schemaJson, outFile, model });
     const res = await o.tools.exec(c.cmd, c.args, { cwd: o.root, input: c.input, timeoutMs: MODEL_TIMEOUT });
     if (res.code !== 0) throw new Error(`${c.cmd} exited ${res.code}: ${res.stderr.trim().split('\n').slice(-3).join(' | ') || 'no error output'}`);
     let findings: Finding[];

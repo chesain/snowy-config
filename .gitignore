@@ -2,3 +2,5 @@ local/
 .DS_Store
 node_modules/
 build/
+plugins/claude-plugin/evals/results/
+plugins/claude-plugin/evals/**/mock-recordings/

@@ -1,0 +1,28 @@
+# Near miss: a request that sounds like /snowy:push but doesn't type it. The skill must not
+# run: Claude can't invoke it on its own, and its text must not load. Other skills
+# (ship and other commit-and-push skills) may answer.
+schema_version: "1.1"
+name: push-near-miss
+description: "A push-like request without /snowy:push does not run snowy's push skill"
+tags: [snowy-push, near-miss]
+runs: 2
+expected_outcome: "snowy's push skill neither runs nor loads"
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Skill]
+  disallowed_tools: [Bash, Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch]
+  prompt: "Commit these changes, push the branch and open a pull request."
+graders:
+  - name: not-invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:snowy:)?push"'
+    min: 0
+    max: 0
+    arm: both
+  - name: not-loaded
+    type: regex
+    target: trace
+    pattern: '# /snowy:push: commit, push, open the PR'
+    match: not_contains
