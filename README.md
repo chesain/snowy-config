@@ -18,7 +18,7 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 
 ## Workflow commands
 
-`plan → tasks → execute → review → validate → push`. Each command also works on its own, and `ask` works at any time.
+`plan → tasks → execute → review → validate → push`. Each command also works on its own, and `ask` works between turns (mid-turn it waits for the turn to end; use `/btw` then).
 
 | Command | Does |
 |---|---|
@@ -28,7 +28,7 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 | `/snowy:review` | Checks dependencies against CISA's exploited-vulnerability list, scans for secrets, then has the *other* agent review; blocks on high or critical findings |
 | `/snowy:validate` | Walks through each done criterion with you and records pass or fail |
 | `/snowy:push` | Commits, pushes and opens the PR |
-| `/snowy:ask` | Answers a side question without adding it to the session |
+| `/snowy:ask` | Answers a side question in a pane; the answer stays out of the session |
 
 In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side questions.
 

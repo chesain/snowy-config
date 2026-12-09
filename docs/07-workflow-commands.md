@@ -119,7 +119,10 @@ Claude's bundled `/ship` also commits, pushes and opens PRs [CC-SHIP]. `:push` s
 | Built in | `/btw`: sees the whole conversation, adds nothing to it, but **has no tools** [CC-IM] | `/side`: inherits the conversation, **has tools**, keeps its own transcript [CX-CMD] |
 | snowy adds | `/snowy:ask [--tools] <question>`. The plugin skill `ask` gives the name and the `/` menu entry. The plugin's mod catches the command before the skill runs: a `command.run` hook answers without calling `next`, as display-only text [CC-MODEV][CC-MODTYPES]. It answers from a fork of the conversation through the prompt cache (`$.model.fork`) and shows the answer in a pane beside the chat. `--tools` starts an in-process fork that has the conversation and tools (`$.agent.spawn`, `subagentType: "fork"`). The mod consumes its report (`agent.report`), so the report never reaches the main conversation, and a `tool.check` hook keeps it read-only. Answers are kept in `~/.local/state/snowy/asks/<date>.md`. If mods are off, the skill only says to use `/btw` [CC-MOD] | The same skill (`$snowy:ask`) says to use `/side` |
 
-The skill exists only for the name: mod commands can't be namespaced (they run as `/<name>`) [CC-MOD], and a plain skill would put the question and answer into the conversation. To check in one short trial when building: whether the typed `/snowy:ask` line itself reaches the model (the answer doesn't), whether one typed mid-turn waits for the turn to end, and whether starting the `--tools` fork leaves a notice in the main conversation.
+The skill exists only for the name: mod commands can't be namespaced (they run as `/<name>`) [CC-MOD], and a plain skill would put the question and answer into the conversation. Live checks (2026-12-08, Claude Code 2.1.340):
+- **The answer stays out; the question doesn't.** The answer never reaches the conversation. But Claude Code records every slash command it runs, so the typed `/snowy:ask` line, question included, reaches the model at its next turn. `isTextDisplayOnly` covers only the output. Keeping the question out too would need a non-slash trigger that a `prompt.submit` hook drops.
+- **Mid-turn, it waits.** Typed during a turn, `/snowy:ask` is queued until the turn ends, then answers on the side. ctrl+enter ("send now") runs it at once but interrupts the turn. For an answer mid-turn, use `/btw`.
+- **`--tools`:** no fork notice reaches the main conversation, then or at the next turn. The guard held: a forced Write was denied with "/snowy:ask runs read-only: …".
 
 ## Worker agents
 
@@ -173,7 +176,7 @@ Built in **Slice 3** ([roadmap](06-roadmap.md), done 2026-12-08): the skills, th
 
 ## Open questions
 
-1. The three `/snowy:ask` checks above (typed line, mid-turn timing, fork notice) still need a live session. `/snowy:ask` itself works in Claude either way.
+1. Settled: the three `/snowy:ask` live checks were run (results above).
 2. Settled: in `codex exec review` a custom prompt replaces the review target instructions; the review rubric stays as the system prompt (codex-rs `rust-v0.174.0`: `exec/src/cli.rs`, `exec/src/lib.rs`, `core/src/tasks/review.rs`).
 3. The Antigravity CLI isn't installed. It's only a fallback reviewer and needs a Google sign-in, so it stays optional.
 
