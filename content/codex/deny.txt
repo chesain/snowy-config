@@ -1,0 +1,15 @@
+# Paths the `snowy` Codex permission profile makes unreadable, in every Codex home
+# (docs/03 §Credentials, D11). Generated as `"<path>" = "deny"` entries in
+# [permissions.snowy.filesystem] of config.toml.
+#
+# Only files no command needs: Codex 0.175 keeps deny-read rules even for commands you
+# approve to run outside the sandbox (codex-rs/core/src/tools/sandboxing.rs,
+# sandbox_override_for_first_attempt), so denying ~/.ssh, ~/.config/gh/hosts.yml,
+# ~/.netrc, ~/.npmrc or ~/.docker/config.json would break git, gh, npm and docker
+# inside Codex. Those stay readable there; the instructions say not to print them.
+#
+# Globs are matched by the sandbox itself (Seatbelt regex on macOS), so they also cover
+# files created after Codex starts. Machine-specific paths go in the overlay
+# (local/overlay/codex/deny.txt, work home only).
+~/.codex*/auth.json
+~/.claude/.credentials*.json

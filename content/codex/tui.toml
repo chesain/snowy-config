@@ -1,0 +1,7 @@
+# Keys snowy owns in the [tui] table of every Codex home (Codex 0.174/0.175 names, from
+# codex-rs/tui/src/bottom_pane/status_line_setup.rs and chatwidget/notifications.rs).
+# Status line: the model and effort, context used, branch and permission profile, close
+# to what Claude Code's footer shows. Notifications: only the moments Codex waits for you;
+# snowy's `notify` consumer already reports finished turns.
+status_line = ["model-with-reasoning", "context-used", "git-branch", "permissions"]
+notifications = ["approval-requested", "plan-mode-prompt", "async-question"]

@@ -58,6 +58,9 @@ export type Paths = {
   buildDir: string;
   /** $XDG_CONFIG_HOME/snowy/pipeline.json (port, consumer switches) */
   pipelineConfig: string;
+  /** Slice 11: the personal Codex home (~/.codex-personal) and its launcher ~/.local/bin/codexp */
+  codexPersonalDir: string;
+  codexpPath: string;
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -156,6 +159,8 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     hookBinPath: path.join(home, '.local', 'bin', 'snowy-hook'),
     buildDir: path.join(REPO_DIR, 'build'),
     pipelineConfig: path.join(configHome, 'snowy', 'pipeline.json'),
+    codexPersonalDir: path.join(home, '.codex-personal'),
+    codexpPath: path.join(home, '.local', 'bin', 'codexp'),
   };
 }
 
