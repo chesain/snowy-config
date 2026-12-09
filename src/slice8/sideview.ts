@@ -13,7 +13,6 @@
 // setMode()). Its daemon reads the file on every frame and on its 15 s timer and watches its folder,
 // so a change needs no restart; with `off` it never sets or clears a view (reassert(), the startup
 // hook `agent-view.js --reapply`). herdr-radar 1.5.2 at commit 8619655, checked 2026-12-09.
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
@@ -59,6 +58,3 @@ export function treeLayoutOn(paths: Paths): boolean {
 
 export const setView = (caller: HerdrCaller): Promise<HerdrReply> => caller.call('agent.view.set', VIEW);
 export const clearView = (caller: HerdrCaller): Promise<HerdrReply> => caller.call('agent.view.clear', { source: VIEW.source });
-
-/** True when herdr-radar's flag file is there (its state folder exists: it ran here). */
-export const radarStateExists = (paths: Paths): boolean => fs.existsSync(radarStateDir(paths));

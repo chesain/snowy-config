@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, tempDir } from './helpers.ts';
+import { ROOT, run, snapshot, tempDir } from './helpers.ts';
+import { RADAR_PID, SIDEBAR_CONFIG, sideHome } from './sidebar-helpers.ts';
 import { Feed, CL, CL_FORK, CX } from './tree-helpers.ts';
 import { FakeHerdrList, T0, drawList, listFixture } from './sidetree-helpers.ts';
 import { MAX_SUBS, fmtAge, parseAgentList, sidebarTokens } from '../src/slice8/sidetree.ts';
@@ -39,7 +40,7 @@ function fixtureList(): { order: string[]; merged: (pane: string) => Record<stri
 
 test('the token values and the drawn Agents list match the golden file', () => {
   const { order, merged, snowy } = fixtureList();
-  const lines = order.map((p) => `${p}\t${JSON.stringify(Object.fromEntries(Object.entries(snowy.get(p)!).filter(([, v]) => v !== null)))}`);
+  const lines = order.map((p) => `${p}\t${JSON.stringify(Object.fromEntries(Object.entries(snowy.get(p)!).filter(([, v]) => v !== null))).replace(/\u200b/g, '\\u200b')}`);
   const text = `# snowy's tokens, in the order herdr shows the panes\n${lines.join('\n')}\n\n# the Agents list as herdr draws it (snowy's tree layout around herdr-radar's cells)\n${drawList(order, merged)}`;
   if (process.env.SNOWY_UPDATE_GOLDEN === '1') fs.writeFileSync(GOLD, text);
   assert.equal(text, fs.readFileSync(GOLD, 'utf8'), 'golden sidebar/tree.txt (SNOWY_UPDATE_GOLDEN=1 rewrites it)');
@@ -183,6 +184,50 @@ test('the consumer sets no view without snowy\'s tree layout, and its release le
     assert.deepEqual(f.calls('agent.view.clear'), [], 'nothing to release');
   } finally {
     await c.stop!();
+    await f.close();
+  }
+});
+
+test('herdr-radar stopped or restarting (its group, gap and logo tokens gone): the same order, no gap, lines follow its titles', () => {
+  const f = listFixture();
+  const strip = (t: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(t).filter(([k]) => !['group', 'group_stale', 'gap', 'logo'].includes(k)));
+  const agents = parseAgentList({ agents: f.agents.map((a) => ({ pane_id: a.pane, workspace_id: a.workspace, agent_status: 'idle', agent_session: a.session ? { value: a.session } : null, tokens: strip(f.radar[a.pane] ?? {}) })) })!;
+  const m = sidebarTokens({ tree: f.tree, agents, nowMs: T0 });
+  const { snowy } = fixtureList();
+  for (const [p, t] of snowy) assert.equal(m.get(p)!.snowy_sort, t.snowy_sort, `${p}: the same place`);
+  assert.ok([...m.values()].every((t) => t.snowy_gap === null), 'no gap where herdr-radar draws none');
+  assert.equal(m.get('w3:p2')!.snowy_sub1, '\u200b├─ ⋯ a-subagent-type-with-a-… · 5s', 'no logo: radar\'s titles sit at the margin, and the lines two columns in from them');
+  const bare = sidebarTokens({ tree: f.tree, agents: agents.map((a) => ({ ...a, tokens: {} })), nowMs: T0 });
+  assert.equal(bare.get('w3:p2')!.snowy_sub1, '\u200b  ├─ ⋯ a-subagent-type-with-a-… · 5s', 'no radar tokens at all: the default column');
+});
+
+test('switch sidebar on, then off, through the real client against the fake herdr socket: the view set, then released; another source\'s view left alone', async () => {
+  const f = await FakeHerdrList.start(AGENTS);
+  try {
+    const h = sideHome();
+    const opts = (): any => ({ env: h.env, herdrCaller: new HerdrTokenClient(f.sock, { timeoutMs: 2000 }), sidebar: { check: () => ({ ok: true, out: 'config: ok' }), alive: (pid: number) => pid === RADAR_PID } });
+    f.view = { source: 'plugin:hhdebb.herdr-radar', label: 'active', sort: [] };
+    const on = await run(h.home, ['switch', 'sidebar', 'on'], opts());
+    assert.equal(on.code, 0, on.err);
+    assert.deepEqual(f.view, { source: 'snowy', label: 'tree', sort: VIEW.sort }, 'snowy\'s view replaces herdr-radar\'s (the last set wins)');
+    assert.deepEqual(f.got.map((m) => m.method), ['server.reload_config', 'agent.view.set']);
+    const before = snapshot(h.home);
+    const dry = await run(h.home, ['switch', 'sidebar', 'off', '--dry-run'], opts());
+    assert.equal(dry.code, 0, dry.err);
+    assert.match(dry.out, /would release snowy's order/);
+    assert.deepEqual(snapshot(h.home), before, 'off --dry-run writes nothing');
+    assert.equal(f.got.length, 2, 'and asks herdr nothing');
+    const off = await run(h.home, ['switch', 'sidebar', 'off'], opts());
+    assert.equal(off.code, 0, off.err);
+    assert.equal(f.view, null, 'released on off');
+    assert.equal(fs.readFileSync(h.conf, 'utf8'), SIDEBAR_CONFIG);
+    assert.equal(fs.existsSync(h.flag), false);
+    // herdr-radar set its order again in the meantime: a second release leaves it
+    f.view = { source: 'plugin:hhdebb.herdr-radar', label: 'active', sort: [] };
+    const u = await run(h.home, ['uninstall'], opts());
+    assert.equal(u.code, 0, u.err);
+    assert.equal(f.view?.source, 'plugin:hhdebb.herdr-radar');
+  } finally {
     await f.close();
   }
 });
