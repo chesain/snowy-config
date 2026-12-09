@@ -5,3 +5,5 @@ postman@anthropic-plugin-directory
 postman@claude-plugins-official
 # Its MCP server fails at every start; `gh` covers GitHub.
 github@anthropic-plugin-directory
+# The read-aloud mod (directory marketplace local-plugins): unused (dropped 2026-12-09).
+read-aloud@local-plugins
