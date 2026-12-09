@@ -52,6 +52,8 @@ import { gitExec } from '../git/exec.ts';
 import type { GitExec } from '../git/exec.ts';
 import { applySlice11, hasSlice11Content, isSlice11Piece, slice11Switch, SLICE11_PIECES } from '../slice11/pieces.ts';
 import { formatSlice11, slice11Doctor } from '../slice11/doctor.ts';
+import { NEW_AGENTS, newTask } from '../new/new.ts';
+import type { NewAgent } from '../new/new.ts';
 
 export const VERSION = '0.1.0';
 
@@ -181,6 +183,12 @@ Slice 11, Codex parity and the personal home (each piece covers both Codex homes
   codex-ui           [tui] status_line and notifications from content/codex/tui.toml
   codexp             ~/.local/bin/codexp: codex with CODEX_HOME=~/.codex-personal
   snowy apply slice11 [--dry-run]             every piece above, in that order
+Slice 12, additions:
+  snowy new <task> [--agent claude|codex] [--base <ref>] [--no-agent] [--dry-run]
+                                              a branch and worktree named after the task, in herdr's
+                                              worktrees folder (~/.herdr/worktrees/<repo>/<task>); inside
+                                              herdr also a pane there with the agent started; outside,
+                                              the cd and agent command to run (the tree's n key does the same)
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -238,8 +246,8 @@ export type MainOpts = {
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace', '--agent']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild', '--no-agent']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -371,6 +379,19 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
         return a2 === 'on' ? switchOn(ctx, a1 as Feature, dry) : switchOff(ctx, a1 as Feature, dry);
+      }
+      case 'new': {
+        if (!allow(o, p, ['--agent', '--base', '--no-agent', '--dry-run'])) return 2;
+        const task = p.args.slice(1).join(' ').trim();
+        const agent = p.values.get('--agent') ?? 'claude';
+        if (!task || !NEW_AGENTS.includes(agent as NewAgent)) return usage(o, 'usage: snowy new <task> [--agent claude|codex] [--base <ref>] [--no-agent] [--dry-run]');
+        const env = opts.env ?? process.env;
+        const git = opts.git !== undefined ? opts.git : gitExec(env);
+        if (!git) return usage(o, 'snowy new needs git');
+        const r = await newTask({ task, agent: agent as NewAgent, base: p.values.get('--base'), noAgent: p.flags.has('--no-agent'), dryRun: dry, cwd: opts.cwd ?? process.cwd(), env, paths, git, herdr: ctx.herdr });
+        // what was done goes to stdout; a refusal or failure (the last line) to stderr
+        r.lines.forEach((line, i) => (r.code !== 0 && i === r.lines.length - 1 ? o.err : o.out)(line));
+        return r.code;
       }
       case 'cleanup': {
         if (a1 !== 'ccdeck' || a2 !== undefined) return usage(o, 'usage: snowy cleanup ccdeck [--dry-run]');

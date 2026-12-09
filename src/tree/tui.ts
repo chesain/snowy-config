@@ -26,11 +26,15 @@ export type AppOpts = {
   seen?: (key: string) => void;
   /** the agent mark (marks.ts); default ◆ ◇ ◈ */
   glyph?: (agent: string) => string;
+  /** `n`: `snowy new <task>` in a checkout (the selected session's, else cwd); resolves the line to show */
+  newTask?: (task: string, dir: string) => Promise<string>;
+  /** where `n` makes the worktree when no session is selected */
+  cwd?: string;
 };
 
 const HINTS: Record<'graph' | 'tree', string[]> = {
-  graph: ['↑↓ move', '←→ fold', '⏎ focus/diff', 'r review', 't tree', '! needs', '/ find', 's subagents'],
-  tree: ['↑↓ move', '←→ fold', '⏎ focus', 'r review', 'g graph', '! needs', '/ find', 's subagents'],
+  graph: ['↑↓ move', '←→ fold', '⏎ focus/diff', 'r review', 't tree', '! needs', '/ find', 's subagents', 'n new'],
+  tree: ['↑↓ move', '←→ fold', '⏎ focus', 'r review', 'g graph', '! needs', '/ find', 's subagents', 'n new'],
 };
 
 /** As many key hints as fit, always ending with `q quit`. */
@@ -53,6 +57,10 @@ export class TreeApp {
   sel: string | null = null;
   message = '';
   opts: AppOpts;
+  /** `n`: the task name being typed; null when not asking */
+  asking: string | null = null;
+  /** redraws after work that ends later (`n`); runTui sets it */
+  onChange: (() => void) | null = null;
   private last: Row[] = [];
 
   constructor(view: 'graph' | 'tree', opts: AppOpts) {
@@ -175,9 +183,46 @@ export class TreeApp {
     this.message = revealTurn(this.opts.paths, s, pick.n, pick.record, this.opts.runners, (this.opts.now ?? (() => new Date()))()).message;
   }
 
+  /** The checkout `n` works in: the selected session's worktree or folder, else cwd. */
+  newDir(): string | null {
+    const s = this.session(this.selectedItem()?.key);
+    return s?.repo?.worktree ?? s?.cwd ?? this.opts.cwd ?? null;
+  }
+
+  /** `n`, then Enter: `snowy new <task>` there; the footer shows what it did when it ends. */
+  private startNew(task: string): void {
+    const dir = this.newDir();
+    if (!this.opts.newTask || !dir) {
+      this.message = 'snowy new is not available here';
+      return;
+    }
+    this.message = `snowy new: making a worktree for "${task}"…`;
+    this.opts.newTask(task, dir).then(
+      (msg) => {
+        this.message = msg;
+        this.onChange?.();
+      },
+      (e: unknown) => {
+        this.message = `snowy new failed: ${String((e as Error)?.message ?? e).split('\n')[0]}`;
+        this.onChange?.();
+      },
+    );
+  }
+
+  private askKey(name: string | undefined, str: string | undefined, mods: { ctrl?: boolean; meta?: boolean }): void {
+    const typed = this.asking ?? '';
+    if (name === 'escape') this.asking = null;
+    else if (name === 'return') {
+      this.asking = null;
+      if (typed.trim()) this.startNew(typed.trim());
+    } else if (name === 'backspace') this.asking = glyphs(typed).slice(0, -1).join('');
+    else if (!mods.ctrl && !mods.meta && str && !/\p{Cc}/u.test(str)) this.asking = (typed + str).slice(0, 100);
+  }
+
   /** One key. Returns 'quit' to leave. */
   key(name: string | undefined, str: string | undefined, mods: { ctrl?: boolean; meta?: boolean; shift?: boolean } = {}): 'quit' | void {
     if (mods.ctrl && name === 'c') return 'quit';
+    if (this.asking !== null) return this.askKey(name, str, mods);
     const v = this.v;
     if (v.searching) {
       if (name === 'escape') {
@@ -227,6 +272,9 @@ export class TreeApp {
         v.subagents = !v.subagents;
         this.message = v.subagents ? 'subagents shown' : 'subagents hidden';
         return;
+      case 'n':
+        this.asking = '';
+        return;
       default:
         if (str === '!') v.needs = !v.needs;
         else if (str === '/') v.searching = true;
@@ -250,7 +298,10 @@ export class TreeApp {
       out.push(r ? paintRow(r, mode, { selected: top + i === selC, width }) : '');
     }
     const note = this.from === 'state-files' ? ` · ${this.note ?? 'saved state'}` : '';
-    const foot: Row = this.message
+    const where = this.asking !== null ? this.newDir() : null;
+    const foot: Row = this.asking !== null
+      ? { spans: [{ text: clip(` new task${where ? ` in ${where.split('/').pop()}` : ''}: ${this.asking}▏  ⏎ make  esc cancel`, width), role: 'keyOn' }] }
+      : this.message
       ? { spans: [{ text: clip(' ' + this.message, width), role: 'message' }] }
       : { spans: [{ text: hints(this.v.view, width, note), role: 'dim' }] };
     out.push(paintRow(foot, mode));
@@ -320,6 +371,7 @@ export async function runTui(app: TreeApp, io: { stdin: NodeJS.ReadStream; stdou
     if (app.message) stdout.write(app.message + '\n');
     resolveDone(0);
   };
+  app.onChange = draw;
   emitKeypressEvents(stdin);
   stdin.setRawMode?.(true);
   stdin.resume();

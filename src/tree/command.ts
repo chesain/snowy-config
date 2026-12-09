@@ -15,6 +15,8 @@ import type { Runners } from './actions.ts';
 import { revealTurn, turnToReview } from './actions.ts';
 import { TreeApp, runTui, seenVia } from './tui.ts';
 import { treeMarks } from './marks.ts';
+import { newTask } from '../new/new.ts';
+import { gitExec } from '../git/exec.ts';
 
 export type TreeFlags = { once: boolean; json: boolean; compact: boolean; summary: boolean; color: boolean; noColor: boolean; width: string | undefined; pane: string | undefined };
 
@@ -104,6 +106,12 @@ export async function treeCommand(paths: Paths, o: Output, args: string[], f: Tr
     // the herdr side pane (entrypoint `tree`) stays open; the popup closes after a focus
     exitOnFocus: deps.env.HERDR_PLUGIN_ENTRYPOINT_ID !== 'tree',
     seen: seenVia(paths),
+    cwd: process.cwd(),
+    // the `n` key: the same code as `snowy new <task>`; the footer shows its last line
+    newTask: async (task, dir) => {
+      const r = await newTask({ task, agent: 'claude', noAgent: false, dryRun: false, cwd: dir, env: deps.env, paths, git: gitExec(deps.env), herdr: deps.runners.herdr });
+      return r.lines[r.lines.length - 1] ?? '';
+    },
   });
   return runTui(app, { stdin: deps.stdin!, stdout: out!, mode });
 }
