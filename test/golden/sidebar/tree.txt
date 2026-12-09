@@ -1,0 +1,43 @@
+# snowy's tokens, in the order herdr shows the panes
+w1:p1	{"snowy_kind":"◆","snowy_sort":"0000"}
+w1:p9	{"snowy_kind":"◆","snowy_unrev":"●12 unreviewed","snowy_sort":"0001","snowy_busy":"⋯2","snowy_sub1":"​  ├─ ⋯ web-fetch · 12s","snowy_sub2":"​  ├─ ⋯ general-purpose · 2m","snowy_turn":"​  ├─ t47","snowy_turn_state":"working"}
+w1:p3	{"snowy_kind":"◆","snowy_sort":"0002","snowy_tree":"​    └─ ⑂"}
+w1:p6	{"snowy_kind":"◆","snowy_sort":"0003","snowy_tree":"​       └─ ⑂","snowy_turn":"​        └─ t2","snowy_turn_state":"working"}
+w1:p4	{"snowy_kind":"◇","snowy_sort":"0004","snowy_busy":"⋯5","snowy_sub1":"​  ├─ ⋯ worker · 1m","snowy_sub2":"​  ├─ ⋯ explorer · 2m","snowy_sub3":"​  ├─ ⋯ subagent · 3m","snowy_sub_more":"​  ├─ +2 more","snowy_turn":"​  └─ t3","snowy_turn_state":"needs you"}
+w1:p5	{"snowy_sort":"0005","snowy_gap":"​"}
+w2:p1	{"snowy_kind":"◆","snowy_unrev":"●2 unreviewed","snowy_sort":"0000","snowy_turn":"​  └─ t9"}
+w2:p2	{"snowy_kind":"⑂","snowy_sort":"0001"}
+w2:p3	{"snowy_kind":"⑂","snowy_sort":"0002","snowy_gap":"​"}
+w3:p1	{"snowy_kind":"⑂","snowy_sort":"0000"}
+w3:p2	{"snowy_kind":"◆","snowy_sort":"0001","snowy_busy":"⋯1","snowy_gap":"​","snowy_sub1":"​    ├─ ⋯ a-subagent-type-with-a-… · 5s","snowy_turn":"​    └─ t5","snowy_turn_state":"working"}
+
+# the Agents list as herdr draws it (snowy's tree layout around herdr-radar's cells)
+ alpha
+   ✳ · quiet one
+   ✳ · busy session
+     ├─ ⋯ web-fetch · 12s
+     ├─ ⋯ general-purpose · 2m
+     ├─ t47 · working · ●12 unreviewed
+     └─ ⑂ ·   ✳ · try other approach
+        └─ ⑂ ·   ✳ · again
+           └─ t2 · working
+   ✳ · asks a question
+     ├─ ⋯ worker · 1m
+     ├─ ⋯ explorer · 2m
+     ├─ ⋯ subagent · 3m
+     ├─ +2 more
+     └─ t3 · needs you
+   ✳ · some other agent
+ 
+ beta
+   ✳ · review me
+     └─ t9 · ●2 unreviewed
+   ✳ · ⑂ · forked elsewhere
+   ✳ · ⑂ · orphan fork
+ 
+ └─ gamma
+     ✳ · ⑂ · head fork
+     ✳ · root below
+       ├─ ⋯ a-subagent-type-with-a-… · 5s
+       └─ t5 · working
+ 
