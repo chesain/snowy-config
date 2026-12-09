@@ -142,7 +142,7 @@ and late-reply counts.
   `$XDG_STATE_HOME/snowy/fixtures/<agent>-<version>/<Event>.json`, for normalizer tests after an
   agent update.
 - `turns` (off; Slice 5): start and stop snapshots, the `PreToolUse` barrier, turn records. Route `GET /v1/turns`.
-- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens (`snowy_kind`, `snowy_unrev`, `snowy_sort`, and
+- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens. Since Slice 8d each sync reads herdr's `agent.list` and sends the tree under each session (`snowy_sub1`–`3`, `snowy_sub_more`, `snowy_turn`, `snowy_turn_state`, `snowy_unrev`), a fork's corner (`snowy_tree`), `snowy_kind`, `snowy_gap` and `snowy_sort` (src/slice8/sidetree.ts); `snowy_busy` (running subagents, Slice 7's count with its 2-hour cutoff) stays as data. With snowy's tree layout in herdr's config it sets snowy's agent view on start and after a herdr restart, and releases it with its tokens on stop. Routes `/v1/tree`, `/v1/tree/stream`, `/v1/tree/health` (now with `agentList` and `view`), `POST /v1/tree/seen`.
   `snowy_busy`: running subagents, counted as Slice 7 does, with a 2-hour cutoff; a Claude subagent that sends no
   SubagentStop, such as a web-fetch stand-in, is settled from its meta file). Routes `/v1/tree`, `/v1/tree/stream`,
   `/v1/tree/health`, `POST /v1/tree/seen`. The tokens show in herdr's sidebar after `snowy switch sidebar on` (Slice 8c).

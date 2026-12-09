@@ -13,7 +13,7 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 | Dead-hook cleanup, credential deny rules, masked `.env`, skill and plugin pruning, backups and one-command undo (Slices 1–2) | ✅ works today |
 | `/snowy:*` workflow commands, dependency and secret scans, review gate (Slice 3) | ✅ works today |
 | One event pipeline, per-turn snapshots, review in VS Code, pace guard (Slices 4–6) | ✅ works today |
-| "Needs you" notifications, session graph in herdr, sidebar markers ⑂ ⋯ ● (Slices 7–8c; herdr 0.9.5 limits state reporting) | ✅ works today |
+| "Needs you" notifications, session graph in herdr, the session tree in herdr's Agents list (Slices 7–8d; herdr 0.9.5 limits state reporting) | ✅ works today |
 | One source of truth: `snowy sync` generates both agents' instructions and skill links from `content/`, third-party skills pinned in `snowy.lock` (Slice 9) | ✅ works today |
 | Work overlay: employer-specific settings in a private `local/overlay/`, owned by `snowy sync` with an empty diff, secrets kept in place (Slice 10) | ✅ works today |
 | Codex parity: the `snowy` permission profile, masked `.env`, named-repo trust and `codexp` for a personal Codex home (Slice 11) | ✅ works today |
