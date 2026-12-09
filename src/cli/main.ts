@@ -44,6 +44,12 @@ import { reviewOpen } from '../slice6/review.ts';
 import { applySlice7, isSlice7Piece, slice7Switch } from '../slice7/install.ts';
 import { formatSlice7, slice7Status } from '../slice7/doctor.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
+import { applySlice9, isSlice9Piece, slice9On, sync, update } from '../slice9/sync.ts';
+import { hasSlice9Content } from '../slice9/content.ts';
+import { formatSlice9, slice9Status } from '../slice9/doctor.ts';
+import { vendorHerdr } from '../slice9/vendor.ts';
+import { gitExec } from '../git/exec.ts';
+import type { GitExec } from '../git/exec.ts';
 
 export const VERSION = '0.1.0';
 
@@ -148,6 +154,20 @@ Slice 8, session tree:
                                               subagents, ●N unreviewed turns, ⑂ fork): herdr-radar's
                                               sidebar block becomes snowy's, checked, then reloaded
                                               (rolled back unless herdr says applied); needs herdr-radar
+
+Slice 9, one source of truth (content/ generates each agent's native files):
+  snowy sync [--dry-run] [--rebuild] [--replace a,b]
+                                              instructions blocks in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md,
+                                              skill links into ~/.agents/skills and ~/.claude/skills (snowy.lock),
+                                              and the Slice 3 pieces that are on; --rebuild runs \`snowy gen\` and
+                                              rebuilds the hook client first; --replace lets the named skills'
+                                              differing copies go into the backup folder
+  snowy update                                git pull --ff-only in this repo, then \`snowy sync --rebuild\`
+  snowy switch instructions|skill-links on|off [--dry-run]   one piece of sync
+  snowy apply slice9 [--dry-run]              the same as \`snowy sync\`
+  snowy vendor herdr [--dry-run]              refresh content/skills/herdr from \`herdr --skill\` and pin
+                                              herdr's version in snowy.lock (writes the repo only)
+
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -197,12 +217,16 @@ export type MainOpts = {
   herdrCaller?: HerdrCaller | null;
   /** \`snowy switch sidebar\`: \`herdr config check\` (null = skip) and herdr-radar's daemon liveness; default: real only in the real home */
   sidebar?: { check?: ConfigCheck | null; alive?: (pid: number) => boolean };
+  /** git for `snowy update`; null = never. Default: the real git only in the real home */
+  git?: GitExec | null;
+  /** `snowy update` runs `snowy sync --rebuild` from the pulled code through this; default: a child process */
+  relaunch?: (args: string[]) => Promise<number>;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -231,6 +255,9 @@ function parse(argv: string[]): Parsed {
   }
   return p;
 }
+
+/** --replace a,b → [a, b] */
+const replaceList = (p: Parsed): string[] => (p.values.get('--replace') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
 function allow(o: Output, p: Parsed, flags: string[]): boolean {
   for (const f of p.flags) {
@@ -282,8 +309,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const slice6 = await slice6Status(paths, ctx.now ? ctx.now() : new Date());
         const slice7 = await slice7Status(paths, ctx.now ? ctx.now() : new Date());
         const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive });
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths)]) o.out(line);
+        const slice9 = slice9Status(paths, { herdr: ctx.herdr });
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar, slice9 }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths), ...formatSlice9(slice9)]) o.out(line);
         return 0;
       }
       case 'switch': {
@@ -311,12 +339,16 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await turnsSwitch(ctx, a2 === 'on', dry);
         }
+        if (isSlice9Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run', ...(a1 === 'skill-links' && a2 === 'on' ? ['--replace'] : [])])) return 2;
+          return a2 === 'on' ? slice9On({ ...ctx, replace: replaceList(p) }, a1, dry) : switchOff(ctx, a1, dry);
+        }
         if (isSlice7Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', 'instructions', 'skill-links'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
@@ -344,11 +376,15 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice6({ ...ctx, code: opts.code }, dry);
         }
+        if (a1 === 'slice9' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await applySlice9(ctx, dry);
+        }
         if (a1 === 'slice7' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry);
         }
-        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice6|slice7|slice8 [--dry-run]');
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice6|slice7|slice8|slice9 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -365,8 +401,25 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           (await applySlice5(ctx, dry)) ||
           (await applySlice6({ ...ctx, code: opts.code }, dry)) ||
           (await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry)) ||
-          (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry))
+          (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry)) ||
+          (hasSlice9Content(ctx.paths.repoDir) ? await applySlice9(ctx, dry) : 0)
         );
+      }
+      case 'sync': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy sync [--dry-run] [--rebuild] [--replace a,b]');
+        if (!allow(o, p, ['--dry-run', '--rebuild', '--replace'])) return 2;
+        return await sync({ ...ctx, replace: replaceList(p), env: opts.env ?? process.env, cc: opts.cc }, dry, { rebuild: p.flags.has('--rebuild') });
+      }
+      case 'update': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy update');
+        if (!allow(o, p, [])) return 2;
+        const env = opts.env ?? process.env;
+        return await update({ ...ctx, env, cc: opts.cc, git: opts.git !== undefined ? opts.git : paths.isRealHome ? gitExec(env) : null, relaunch: opts.relaunch });
+      }
+      case 'vendor': {
+        if (a1 !== 'herdr' || a2 !== undefined) return usage(o, 'usage: snowy vendor herdr [--dry-run]');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return vendorHerdr(ctx, dry);
       }
       case 'plans': {
         if (!allow(o, p, ['--json', '--dry-run', '--title'])) return 2;
