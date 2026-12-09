@@ -131,8 +131,11 @@ export function liveWindows(paths: Paths, nowMs: number): { file: string; folder
   return out;
 }
 
+/** A window covers a turn only when it has the turn's worktree itself: the Snowy Turns extension
+ * claims reveal requests for its own worktrees, so a window on the main checkout (or a parent
+ * folder) would never take a request for a linked worktree. */
 export function windowCovers(folders: string[], repo: { root: string; worktree: string }): boolean {
-  return folders.some((f) => f === repo.worktree || f === repo.root || repo.worktree.startsWith(f.replace(/\/$/, '') + '/'));
+  return folders.some((f) => f.replace(/\/$/, '') === repo.worktree);
 }
 
 /** The turn `r` reviews: the newest changed and unreviewed one, else the newest record, else the current turn. */

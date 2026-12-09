@@ -189,6 +189,7 @@ test('heartbeats: Slice 8 reads them; a dead pid or an old one is no window; cov
   assert.equal(live.length, 1);
   assert.deepEqual([...new Set(live[0].folders)], ['/code/app']);
   assert.equal(s8Covers(live[0].folders, main), true);
+  assert.equal(s8Covers(live[0].folders, nested), false, 'snowy tree: a window on the main checkout does not cover a linked worktree');
   assert.equal(windowCovers(paths, '/code/app', now.getTime()), true);
   assert.equal(windowCovers(paths, nested.worktree, now.getTime()), false, 'a window on the main checkout does not cover a linked worktree');
   // a dead extension host

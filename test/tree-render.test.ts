@@ -266,20 +266,24 @@ test('Enter on a turn and r write a VS Code reveal request; `code` runs only whe
   assert.deepEqual({ v: r0.v, kind: r0.kind, agent: r0.agent, session: r0.session, turn: r0.turn, repo: r0.repo, from: r0.from }, { v: 1, kind: 'turn', agent: 'claude', session: 'c1', turn: 6, repo: { key: 'a1b2c3d4e5f6', root: ROOT_REPO, worktree: WT }, from: 'snowy tree' });
   assert.match(r0.record, /x-6\.json$/);
   assert.deepEqual(calls, [['code', WT]]);
-  // a live window heartbeat covering the repo: no `code`
+  // a live window on the main checkout does not cover the linked worktree: `code` runs
   fs.mkdirSync(windowsDir(paths), { recursive: true });
   fs.writeFileSync(path.join(windowsDir(paths), 'w1.json'), JSON.stringify({ v: 1, pid: process.pid, repos: [ROOT_REPO], ts: new Date().toISOString() }));
   assert.equal(liveWindows(paths, Date.now()).length, 1);
   a.sel = 'claude:c1';
   a.rows(66);
   a.key('r', 'r');
-  assert.equal(calls.length, 1, 'VS Code already has the repo');
-  assert.equal(reqs().length, 2);
+  assert.deepEqual(calls, [['code', WT], ['code', WT]], 'a main-checkout window does not take a linked worktree');
+  // a live window heartbeat with the worktree itself: no `code`
+  fs.writeFileSync(path.join(windowsDir(paths), 'w1.json'), JSON.stringify({ v: 1, pid: process.pid, repos: [WT], ts: new Date().toISOString() }));
+  a.key('r', 'r');
+  assert.equal(calls.length, 2, 'VS Code already has the worktree');
+  assert.equal(reqs().length, 3);
   assert.ok(reqs().some((x) => x.turn === 6), 'r picks the newest unreviewed changed turn');
   assert.match(a.message, /asked VS Code to open t6/);
   // a stale heartbeat does not count
   const old = new Date(Date.now() - 5 * 60_000);
-  fs.writeFileSync(path.join(windowsDir(paths), 'w1.json'), JSON.stringify({ repos: [ROOT_REPO] }));
+  fs.writeFileSync(path.join(windowsDir(paths), 'w1.json'), JSON.stringify({ repos: [WT] }));
   fs.utimesSync(path.join(windowsDir(paths), 'w1.json'), old, old);
   assert.equal(liveWindows(paths, Date.now()).length, 0);
   assert.deepEqual(turnToReview({ ...mockupSnapshot().sessions['claude:c2'] }), { n: 4, record: null });
