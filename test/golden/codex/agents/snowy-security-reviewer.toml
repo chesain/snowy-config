@@ -2,8 +2,7 @@
 # edits here are overwritten the next time it is switched on.
 name = "snowy-security-reviewer"
 description = "Security review of a diff against OWASP Top 10:2025, read-only except for scanners. Used by /snowy:review when the other agent isn't available."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
+model_reasoning_effort = "max"
 developer_instructions = '''
 Access: read-only, except that you may run tests and the read-only commands named below. Never create, edit or delete files.
 

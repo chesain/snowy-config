@@ -58,30 +58,32 @@ Pick the first wave that still has tasks other than `done` (or the one `--wave` 
 
 Each task names its difficulty, model and effort. The routing table they come from (snowy's `content/routing.json`):
 
-| Difficulty | Task shape | Model (Agent tool `model`) | Effort (`effort`) |
+| Difficulty | Task shape | Model (Agent tool `model`, an alias) | Effort (`effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `xhigh` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `high` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `medium` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `low` |
-| 1 lookup | Search, summarize, inventory | `haiku` | `low` |
+| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `max` |
+| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `max` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `xhigh` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `xhigh` |
+| 1 lookup | Search, summarize, inventory | `sonnet` | `xhigh` |
+
+Each model is an alias, which Claude Code resolves when the agent starts: on the Anthropic API, to the newest model of its family.
 
 ## 2. Each task
 
 Mark it `in-progress` in `TASKS.md`. Then:
 
 1. **Implementer.** Start the `snowy:implementer` agent with the task's model and effort:
-   Agent tool, `subagent_type: "snowy:implementer"`, `model: "<task model>"`, `effort: "<task effort>"`.
+   Agent tool, `subagent_type: "snowy:implementer"`, `model: "<task model>"`, `effort: "<task effort>"`. The model is the alias the task names, and Claude Code resolves it.
    Its prompt is the task block, the plan's criteria it covers, and the plan's path. It shows RED, then GREEN, then refactors with the tests green.
-2. **Reviewer.** Start the `snowy:task-reviewer` agent in a fresh context, one level above the implementer: the next row up in the routing table (difficulty + 1, at most 5). Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
+2. **Reviewer.** Start the `snowy:task-reviewer` agent in a fresh context, one level above the implementer: the model and effort of the next row up in the routing table (difficulty + 1, at most 5). Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
 3. **On a block, or after two failed GREEN attempts,** escalate one step and run the task again with a new implementer, giving it the reviewer's findings:
 
-   - Raise the effort one step: `low` → `medium` → `high` → `xhigh`.
-   - At `xhigh`, move to the next model up instead, at the effort its routing row gives: `haiku` → `sonnet` → `opus` → `fable`.
-   - On the top model at `xhigh`, `max` is the one last try.
+   - Raise the effort one step at a time, up to `max`: `low` → `medium` → `high` → `xhigh` → `max`.
+   - At `max`, move to the next model up, at `max`: `sonnet` → `opus` → `fable`.
+   - On the top model you can use, at `max`, stop and ask the user what to do. There is no separate last resort.
    - Record each step in the task's `history` lines.
 
-   At the top of the ladder, stop and ask the user what to do.
+   **A model you can't use.** If a model can't be used (the call fails, or Claude Code says it ran the agent on another model), use the next one down the ladder, `fable` → `opus` → `sonnet`, at the same effort; the one that works is then the top model you can use. Record it in the task's `history` lines.
 4. **Done.** On `VERDICT: pass`, mark the task `done` and append a `history` line: `- <date> pass at <model>/<effort> after <n> attempts`. Update `tasks.done` in `state.json`.
 
 Never set a model or effort on yourself, only on the agents you start: switching the session's model makes the next request re-read the whole conversation uncached.

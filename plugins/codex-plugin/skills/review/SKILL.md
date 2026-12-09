@@ -77,7 +77,7 @@ If more than 1,000 lines changed, ask the user before this stage: it is the cost
 Run `snowy review cross --json --base <base> --driver codex`. It runs the other agent family (claude) headless and read-only with snowy's security prompt (OWASP Top 10:2025, injection, auth, XSS, unsafe deserialization, logic errors) and prints its findings.
 
 If it can't run (the other agent isn't installed or signed in), fall back to the same agent in a fresh context:
-`spawn_agent` with `agent_type: "snowy-security-reviewer"`, `model: "gpt-6.2-astra"`, `reasoning_effort: "xhigh"`. Give it the base, the changed files and the findings of stages 1-4.
+run `snowy route codex 5 --model`, then `spawn_agent` with `agent_type: "snowy-security-reviewer"`, `model: "<the slug it printed>"`, `reasoning_effort: "max"`. Give it the base, the changed files and the findings of stages 1-4. `snowy route codex` returns only models that Codex lists. If a spawn is still refused for its model, use the next family down, `astra` → `sol`, at the same effort.
 Its answer is a JSON array in the same format.
 
 ## 6. Refute

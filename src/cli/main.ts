@@ -16,6 +16,7 @@ import { envCommand, revealCommand } from '../env/command.ts';
 import { readJson } from '../core/jsonfile.ts';
 import { applySlice3, hasSlice3Content, isSlice3Piece, slice3Switch, SLICE3_PIECES } from '../slice3/pieces.ts';
 import { checkRepo, driftCount, writeRepo } from '../slice3/gen.ts';
+import { codexRunner, routeCommand } from '../slice3/route.ts';
 import { plansCommand } from '../plans/plans.ts';
 import { applySlice4, pipelineSwitch } from '../slice4/install.ts';
 import type { CcRunner } from '../slice4/build.ts';
@@ -81,6 +82,9 @@ Slice 3, workflow commands (snowy switch <piece> on|off [--dry-run]):
   snowy apply slice3 [--dry-run]              every piece above, in that order
   snowy gen [--check] [--dry-run]             regenerate plugins/ and the marketplace files in this
                                               repo from content/ (--check: exit 1 when they differ)
+  snowy route [claude|codex] [1-5] [--model] [--json]
+                                              today's model and effort per difficulty; a Codex family
+                                              resolves to the newest model \`codex debug models\` lists
   snowy plans init [<slug>] [--title T] [--dry-run] [--json]
                                               create .snowy/plans/ in this repo, exclude .snowy/ in
                                               .git/info/exclude, refresh INDEX.md; with a slug, a new plan
@@ -198,7 +202,7 @@ export type MainOpts = {
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
 const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -390,6 +394,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         for (const f of r.removed) o.out(`${dry ? 'would remove' : 'removed'}  ${f}`);
         if (!r.written.length && !r.removed.length) o.out('gen: generated files match content/');
         return 0;
+      }
+      case 'route': {
+        if (!allow(o, p, ['--model', '--json'])) return 2;
+        return routeCommand(o, p.args.slice(1), { json: p.flags.has('--json'), model: p.flags.has('--model') }, { repoDir: paths.repoDir, codex: codexRunner(opts.env ?? process.env) });
       }
       case 'env': {
         const cwd = opts.cwd ?? process.cwd();

@@ -39,10 +39,10 @@ Run `snowy review cross --json --base <base> --driver {{driver}}`. It runs the o
 
 If it can't run (the other agent isn't installed or signed in), fall back to the same agent in a fresh context:
 {{#claude}}
-the `{{agent:security-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"`, `effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4.
+the `{{agent:security-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"`, `effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4. {{unavailable}}
 {{/claude}}
 {{#codex}}
-`spawn_agent` with `agent_type: "{{agent:security-reviewer}}"`, `model: "{{model:5}}"`, `reasoning_effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4.
+run `snowy route codex 5 --model`, then `spawn_agent` with `agent_type: "{{agent:security-reviewer}}"`, `model: "<the slug it printed>"`, `reasoning_effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4. {{unavailable}}
 {{/codex}}
 Its answer is a JSON array in the same format.
 

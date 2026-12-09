@@ -112,8 +112,8 @@ Every acceptance criterion is one `WHEN … THEN …` line with an id (`AC1`, `A
 Have the plan reviewed for ambiguity, untestable criteria, missing edge cases, scope creep and risk gaps. Prefer the other agent family, run headless and read-only:
 
 - If `claude` is on `PATH`, run:
-  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model fable --effort xhigh --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
-- Otherwise spawn the `snowy-plan-reviewer` agent with `spawn_agent` (`agent_type: "snowy-plan-reviewer"`, `model: "gpt-6.2-astra"`, `reasoning_effort: "xhigh"`) and give it the plan's path.
+  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model fable --effort max --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
+- Otherwise run `snowy route codex 5 --model`, then spawn the `snowy-plan-reviewer` agent with `spawn_agent` (`agent_type: "snowy-plan-reviewer"`, `model: "<the slug it printed>"`, `reasoning_effort: "max"`) and give it the plan's path. `snowy route codex` returns only models that Codex lists. If a spawn is still refused for its model, use the next family down, `astra` → `sol`, at the same effort.
 
 Apply the findings you agree with and show the user each revision as a diff. Explain any finding you reject. At most two review rounds; after the second, list what is still open under "Open questions".
 

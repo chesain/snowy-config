@@ -65,15 +65,17 @@ Wave 1 holds tasks that depend on nothing. Each later wave holds tasks whose dep
 
 Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk (security, data, migrations, concurrency), size and how hard it is to test. Then take its model and effort from this table (generated from snowy's `content/routing.json`):
 
-| Difficulty | Task shape | Model (Agent tool `model`) | Effort (`effort`) |
+| Difficulty | Task shape | Model (Agent tool `model`, an alias) | Effort (`effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `xhigh` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `high` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `medium` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `low` |
-| 1 lookup | Search, summarize, inventory | `haiku` | `low` |
+| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `max` |
+| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `max` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `xhigh` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `xhigh` |
+| 1 lookup | Search, summarize, inventory | `sonnet` | `xhigh` |
 
-Write the model and effort for this agent (claude). Never put `max` in a task; it is only the last escalation step in `/snowy:execute`.
+Each model is an alias, which Claude Code resolves when the agent starts: on the Anthropic API, to the newest model of its family.
+
+Write the model and effort for this agent (claude). The model is the tier name: the Claude alias (`opus`), never a full model id.
 
 **Calibrate:** read the `history` lines of earlier `TASKS.md` files in `.snowy/plans/*/` if there are any. When tasks of one difficulty passed first time three times in a row, suggest one level lower for similar tasks, and say so.
 
@@ -84,7 +86,7 @@ Write `.snowy/plans/<slug>/TASKS.md`, one block per task:
 ```markdown
 # Tasks: <plan title>
 
-### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude opus/high
+### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude opus/max
 Covers: AC2 "WHEN a token's exp is past THEN the API returns 401"
 Depends: T1
 Files:  src/auth/verify.ts, test/auth/verify.test.ts
