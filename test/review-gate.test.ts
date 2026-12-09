@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { NOW, makeHome, run } from './helpers.ts';
-import { commit, fakeTools, makeRepo, rnd, write } from './scan-helpers.ts';
+import { commit, fakeTools, makeRepo, rnd, sh, write } from './scan-helpers.ts';
 import type { Finding } from '../src/review/finding.ts';
 import { findingId, invalidFinding } from '../src/review/finding.ts';
 import { judge, runGate } from '../src/review/gate.ts';
@@ -102,7 +101,7 @@ test('review gate CLI: --findings, exit codes, why lines, --json shape; waive an
   assert.doesNotMatch(w2.out, /info\/exclude/);
   assert.equal(fs.readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf8'), exclude);
   assert.equal(JSON.parse(fs.readFileSync(path.join(repo, '.snowy', 'waivers.json'), 'utf8')).waivers.length, 1);
-  assert.equal(execGit(repo, 'status', '--porcelain'), '', '.snowy/ is excluded, so the repo stays clean');
+  assert.equal(sh(repo, 'status', '--porcelain').trim(), '', '.snowy/ is excluded, so the repo stays clean');
 
   const pass = await run(home, ['review', 'gate', '--findings', file], { cwd: repo, scanTools: tools });
   assert.equal(pass.code, 0, pass.out);
@@ -150,7 +149,3 @@ test('review gate without --findings gates the deterministic scans: a new secret
   assert.match(r.err, /no --findings: gating the deterministic scans/);
   assert.ok(!r.out.includes(token) && !r.err.includes(token));
 });
-
-function execGit(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-}

@@ -4,8 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { makeHome, tempDir } from './helpers.ts';
+import { execFile, spawnSync } from 'node:child_process';
+import { makeHome, tempDir, write } from './helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { Paths } from '../src/core/paths.ts';
 import { Normalizer, SPECS } from '../src/pipeline/normalize.ts';
@@ -15,7 +15,7 @@ import { Bus } from '../src/daemon/bus.ts';
 import { turnsConsumer } from '../src/consumers/turns.ts';
 import type { TurnsEngine, TurnsOpts } from '../src/consumers/turns.ts';
 import { gitExec } from '../src/git/exec.ts';
-import { execFile } from 'node:child_process';
+import type { GitExec } from '../src/git/exec.ts';
 
 /** git with no user/system config (deterministic, never the user's settings) */
 export const GIT_ENV: NodeJS.ProcessEnv = {
@@ -37,7 +37,7 @@ export const GIT_ENV: NodeJS.ProcessEnv = {
 };
 export const testGit = gitExec(GIT_ENV);
 export const testRunner: GitRunner = (args, cwd) =>
-  new Promise((resolve, reject) => execFile('git', args, { cwd, env: { ...GIT_ENV, GIT_OPTIONAL_LOCKS: '0' } }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
+  new Promise((resolve, reject) => execFile('git', args, { cwd, env: GIT_ENV }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
 
 export function git(cwd: string, ...args: string[]): string {
   const r = spawnSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8' });
@@ -55,12 +55,19 @@ export function makeRepo(files: Record<string, string> = { 'README.md': '# demo\
   return dir;
 }
 
-export function write(dir: string, files: Record<string, string | Buffer>): void {
-  for (const [rel, body] of Object.entries(files)) {
-    const p = path.join(dir, rel);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, body);
-  }
+export { write };
+
+/** snowy's refs in a repo */
+export const refs = (repo: string): string[] => git(repo, 'for-each-ref', '--format=%(refname)', 'refs/snowy').split('\n').filter(Boolean);
+
+/** testGit, except the full `git add` of a snapshot (its pathspecs start with `.`) runs out of time */
+export const slowGit: GitExec = (args, o) => testGit(args, args.includes('add') && String(o.input ?? '').startsWith('.\0') ? { ...o, timeoutMs: 1 } : o);
+
+/** Add `sub` as a submodule at vendor/lib and commit it. */
+export function addSubmodule(repo: string, sub: string): void {
+  const r = spawnSync('git', ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', sub, 'vendor/lib'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git submodule add: ${r.stderr}`);
+  git(repo, 'commit', '-q', '-m', 'add submodule');
 }
 
 /** Bytes of what must never change in the user's repo: index, HEAD, refs/heads, logs, stash, packed-refs. */

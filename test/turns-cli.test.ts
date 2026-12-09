@@ -6,11 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { NOW, run, snapshot } from './helpers.ts';
-import { GIT_ENV, SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
+import { claude, git, GIT_ENV, harness, makeRepo, refs, SID, write } from './turns-helpers.ts';
 import { turnRef } from '../src/git/snapshot.ts';
 
 const DAY = 86_400_000;
-const refs = (repo: string): string[] => git(repo, 'for-each-ref', '--format=%(refname)', 'refs/snowy').split('\n').filter(Boolean);
 
 /** A home with three turn records: two in repo A (sessions a, b), one in repo B. */
 async function seeded() {

@@ -114,6 +114,15 @@ export function snapshot(dir: string, skip: (rel: string) => boolean = () => fal
   return out;
 }
 
+/** Write files under dir, making folders as needed. */
+export function write(dir: string, files: Record<string, string | Buffer>): void {
+  for (const [rel, body] of Object.entries(files)) {
+    const p = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, body);
+  }
+}
+
 export function exists(home: string, rel: string): boolean {
   return fs.existsSync(path.join(home, rel));
 }

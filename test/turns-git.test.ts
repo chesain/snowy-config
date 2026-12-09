@@ -8,8 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { diffTree, listRefs, parseDiffTree, session8, snapshot, snowyDiskUsage, turnRef, updateRefs } from '../src/git/snapshot.ts';
-import type { GitExec } from '../src/git/exec.ts';
-import { GIT_ENV, git, makeRepo, repoState, testGit, write } from './turns-helpers.ts';
+import { addSubmodule, git, GIT_ENV, makeRepo, repoState, slowGit, testGit, write } from './turns-helpers.ts';
 import { tempDir } from './helpers.ts';
 
 const BUDGET = { budgetMs: 2000, maxUntrackedBytes: 10 * 1024 * 1024 };
@@ -124,9 +123,7 @@ test('diff-tree parsing: modify, delete, rename with edit, binary, add', async (
 test('a submodule: only the gitlink is recorded and a dirty submodule is reported', async () => {
   const sub = makeRepo({ 'lib.txt': 'v1\n' });
   const repo = makeRepo();
-  const r = spawnSync('git', ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', sub, 'vendor/lib'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  git(repo, 'commit', '-q', '-m', 'add submodule');
+  addSubmodule(repo, sub);
   const s0 = await snap(repo);
   assert.equal(s0.submoduleDirty, false);
   write(path.join(repo, 'vendor/lib'), { 'lib.txt': 'v2 (uncommitted inside the submodule)\n' });
@@ -139,11 +136,10 @@ test('the time budget: a slow git add gives a partial snapshot of the index, or 
   const repo = makeRepo();
   write(repo, { 'src/a.ts': 'edited by a tool\n', 'src/b.ts': 'edited by someone\n' });
   // the full `git add` (its pathspecs start with `.`) runs out of time; everything else runs normally
-  const slow: GitExec = (args, o) => testGit(args, args.includes('add') && String(o.input ?? '').startsWith('.\0') ? { ...o, timeoutMs: 1 } : o);
-  const start = await snapshot(slow, { worktree: repo, parent: 'HEAD', message: 'm', ...BUDGET });
+  const start = await snapshot(slowGit, { worktree: repo, parent: 'HEAD', message: 'm', ...BUDGET });
   assert.equal(start.partial, true);
   assert.equal(start.tree, git(repo, 'rev-parse', 'HEAD^{tree}'), 'a partial start is the index as it is');
-  const stop = await snapshot(slow, { worktree: repo, parent: start.commit, message: 'm', ...BUDGET, fallback: { baseTree: start.tree, paths: ['src/a.ts'] } });
+  const stop = await snapshot(slowGit, { worktree: repo, parent: start.commit, message: 'm', ...BUDGET, fallback: { baseTree: start.tree, paths: ['src/a.ts'] } });
   assert.equal(stop.partial, true);
   const d = await diffTree(testGit, repo, start.commit, stop.commit);
   assert.deepEqual(d.map((e) => e.path), ['src/a.ts'], 'only the tool-attributed path');

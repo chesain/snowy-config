@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { FIX, tempDir } from './helpers.ts';
+import { FIX, tempDir, write } from './helpers.ts';
 import type { ExecOpts, ExecResult, ScanTools } from '../src/scan/tools.ts';
 import { KEV_URL, OSV_API } from '../src/scan/osv.ts';
 
@@ -31,12 +31,7 @@ export function makeRepo(files: Record<string, string> = { 'README.md': '# fixtu
   return dir;
 }
 
-export function write(dir: string, files: Record<string, string>): void {
-  for (const [rel, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, rel), text);
-  }
-}
+export { write };
 
 export function commit(dir: string, msg = 'change'): void {
   sh(dir, 'add', '-A');

@@ -5,16 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { GIT_ENV, SID, claude, git, harness, makeRepo, repoState, testGit, write } from './turns-helpers.ts';
+import { addSubmodule, claude, git, harness, makeRepo, refs, repoState, SID, slowGit, write } from './turns-helpers.ts';
 import { tempDir } from './helpers.ts';
-import type { GitExec } from '../src/git/exec.ts';
 import { parseSummary, promptSummary } from '../src/turns/summary.ts';
 import { writeCapable } from '../src/consumers/turns.ts';
 import { relTo } from '../src/turns/attrib.ts';
-import { tempDir as td } from './helpers.ts';
 
-const refs = (repo: string): string[] => git(repo, 'for-each-ref', '--format=%(refname)', 'refs/snowy').split('\n').filter(Boolean);
 const byPath = (rec: any): Record<string, string[]> => Object.fromEntries(rec.files.map((f: any) => [f.path, f.by]));
 
 /** One Claude turn: prompt, an optional Edit of `edit`, `between` (runs while a Bash call is open when bash=true), Stop. */
@@ -263,9 +259,7 @@ test('a big untracked file and an LFS path written in a turn stay out of it', as
 test('a submodule changed during a turn flags the turn submodule-dirty', async () => {
   const subRepo = makeRepo({ 'lib.txt': 'v1\n' });
   const repo = makeRepo();
-  const r0 = spawnSync('git', ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', subRepo, 'vendor/lib'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' });
-  assert.equal(r0.status, 0, r0.stderr);
-  git(repo, 'commit', '-q', '-m', 'sub');
+  addSubmodule(repo, subRepo);
   const h = harness();
   await claudeTurn(h, repo, { promptId: 'p-1', edit: { 'README.md': 'updated\n' }, bash: () => write(path.join(repo, 'vendor/lib'), { 'lib.txt': 'v2\n' }) });
   const [r] = h.records();
@@ -338,8 +332,7 @@ test('after a daemon restart, turn numbers continue after the ones on disk', asy
 
 test('the time budget: a partial turn lists only tool-attributed files', async () => {
   const repo = makeRepo();
-  const slow: GitExec = (args, o) => testGit(args, args.includes('add') && String(o.input ?? '').startsWith('.\0') ? { ...o, timeoutMs: 1 } : o);
-  const h = harness({ git: slow });
+  const h = harness({ git: slowGit });
   await h.send('claude', 'UserPromptSubmit', claude.prompt(SID.a, repo, 'p-1'));
   write(repo, { 'README.md': 'not explained by any tool\n' });
   fs.utimesSync(path.join(repo, 'README.md'), new Date(0), new Date(0));
@@ -367,7 +360,7 @@ test('summary parsing, prompt summary and write-capable tools', () => {
 
 test('paths through a symlinked temp folder (/var vs /private/var) still attribute to the agent', async () => {
   const repo = makeRepo();
-  const viaLink = path.join(td('link-'), 'repo');
+  const viaLink = path.join(tempDir('link-'), 'repo');
   fs.symlinkSync(repo, viaLink);
   assert.equal(relTo(repo, path.join(viaLink, 'src/a.ts')), 'src/a.ts');
   assert.equal(relTo(repo, path.join(viaLink, 'gone/never.ts')), 'gone/never.ts');
