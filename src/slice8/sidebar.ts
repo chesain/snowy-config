@@ -26,6 +26,7 @@ import { tilde } from '../core/paths.ts';
 import { activeRecords, appendRecord, newId, readJournal, saveBackup } from '../core/journal.ts';
 import { atomicWrite, sha256 } from '../core/jsonfile.ts';
 import type { JournalRecord } from '../core/journal.ts';
+import { pidAlive } from '../daemon/control.ts';
 import { editText, now, registerUndo, switchOff } from '../slice1/ops.ts';
 import type { Ctx } from '../slice1/ops.ts';
 import { findBlock, findConflicts, blockLines } from '../slice3/toml.ts';
@@ -327,15 +328,6 @@ registerUndo('herdr-sidebar', {
 // ---------- herdr-radar, herdr ----------
 
 export type RadarState = { installed: boolean; enabled: boolean | null; daemon: 'running' | 'stopped' | 'no pid file'; pid: number | null };
-
-const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e: any) {
-    return e.code === 'EPERM';
-  }
-};
 
 /** herdr-radar's registry entry and its daemon's pid file (<XDG_STATE_HOME>/herdr/plugins/<id>/animator.pid, its lib/state.js LOCK). */
 export function radarState(paths: Paths, alive: (pid: number) => boolean = pidAlive): RadarState {

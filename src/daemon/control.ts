@@ -39,7 +39,8 @@ export type DaemonState = {
   reportedCrash: string | null;
 };
 
-function alive(pid: number): boolean {
+/** kill(pid, 0): the process exists (EPERM: it does, but is someone else's). */
+export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -69,7 +70,7 @@ export async function daemonState(paths: Paths): Promise<DaemonState> {
   const base = { pid: health?.pid ?? pid, lastAlive: mtime?.toISOString() ?? null, health, reportedCrash };
   if (health) return { state: 'running', ...base };
   if (pid === null) return { state: 'stopped', ...base };
-  return { state: alive(pid) ? 'unresponsive' : 'crashed', ...base };
+  return { state: pidAlive(pid) ? 'unresponsive' : 'crashed', ...base };
 }
 
 /** GET a daemon route (1.5 s): its JSON on a 200, else undefined. */
@@ -164,14 +165,14 @@ export async function daemonStop(paths: Paths, o: Output, opts: { quiet?: boolea
   } catch {
     /* already gone */
   }
-  let gone = await waitFor(() => !alive(pid), 3000);
+  let gone = await waitFor(() => !pidAlive(pid), 3000);
   if (!gone) {
     try {
       process.kill(pid, 'SIGKILL');
     } catch {
       /* gone */
     }
-    gone = await waitFor(() => !alive(pid), 1000);
+    gone = await waitFor(() => !pidAlive(pid), 1000);
     fs.rmSync(pidPath(paths), { force: true });
     fs.rmSync(socketPath(paths), { force: true });
   }

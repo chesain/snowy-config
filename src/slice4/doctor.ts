@@ -12,11 +12,12 @@ import { eventsDir, readPipelineConfig } from '../daemon/config.ts';
 import { daemonState } from '../daemon/control.ts';
 import type { DaemonState } from '../daemon/control.ts';
 import { localDate } from '../consumers/log.ts';
+import { latency } from '../core/stats.ts';
+import type { Latency } from '../core/stats.ts';
 import { URL_PATTERN, isSnowyClaude, isSnowyCodex, managedConflicts } from './install.ts';
 import type { PolicyConflict } from './install.ts';
 
 export type Wiring = { file: string; exists: boolean; error?: string; perEvent: Record<string, number>; missing: string[]; duplicated: string[]; wrongPort: string[] };
-export type Latency = { n: number; p50: number | null; p95: number | null };
 
 export type PipelineStatus = {
   port: number;
@@ -83,15 +84,6 @@ function codexTrust(paths: Paths, hooks: any): { trusted: number; known: boolean
     );
   }
   return { trusted: n, known: any };
-}
-
-function pct(sorted: number[], p: number): number | null {
-  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] : null;
-}
-
-export function latency(ms: number[]): Latency {
-  const s = [...ms].sort((a, b) => a - b);
-  return { n: s.length, p50: pct(s, 0.5), p95: pct(s, 0.95) };
 }
 
 /** Daemon-side latency from the event log: client events from the client's start stamp to the reply, http events receive to reply. */

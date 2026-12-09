@@ -7,6 +7,7 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { readJson, roundTrips } from '../core/jsonfile.ts';
 import { activeRecords, readJournal } from '../core/journal.ts';
+import { percentile } from '../core/stats.ts';
 import { CHAINS, hookBasename, hookTable } from './hooks.ts';
 import type { Chain, EventRow } from './hooks.ts';
 import { currentRules, loadDenyRules } from './deny.ts';
@@ -43,10 +44,6 @@ function median(s: number[]): number | null {
   if (!s.length) return null;
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
-}
-
-function p90(s: number[]): number | null {
-  return s.length ? s[Math.ceil(0.9 * s.length) - 1] : null;
 }
 
 function listJsonl(dir: string, cutoffMs: number): string[] {
@@ -132,7 +129,7 @@ export async function hookCost(projectsDir: string, days: number, now: Date): Pr
   const rows: CostRow[] = [...acc.entries()].map(([k, a]) => {
     const [event, hook] = k.split('\u0000');
     const s = [...a.d].sort((x, y) => x - y);
-    return { event, hook, count: a.count, median: median(s), p90: p90(s), errors: a.errors, cancelled: a.cancelled };
+    return { event, hook, count: a.count, median: median(s), p90: percentile(s, 0.9), errors: a.errors, cancelled: a.cancelled };
   });
   rows.sort((x, y) => x.event.localeCompare(y.event) || y.count - x.count || x.hook.localeCompare(y.hook));
   return { days, files: files.length, records, rows };

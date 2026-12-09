@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import type { Paths } from '../core/paths.ts';
+import { pidAlive } from '../daemon/control.ts';
 import type { HerdrRunner } from '../slice2/herdr.ts';
 import { herdrFor } from '../slice2/herdr.ts';
 import { ulid } from '../pipeline/event.ts';
@@ -90,15 +91,8 @@ export type RevealRequest = {
   from: 'snowy tree';
 };
 
-function pidAlive(pid: unknown): boolean {
-  if (!Number.isInteger(pid) || (pid as number) <= 0) return true;
-  try {
-    process.kill(pid as number, 0);
-    return true;
-  } catch (e: any) {
-    return e.code === 'EPERM';
-  }
-}
+/** A heartbeat without a usable pid counts as alive (its age still decides). */
+const windowAlive = (pid: unknown): boolean => !Number.isInteger(pid) || (pid as number) <= 0 || pidAlive(pid as number);
 
 /**
  * Live VS Code windows (Slice 6 heartbeats). Read leniently: a JSON file per window with the
@@ -121,7 +115,7 @@ export function liveWindows(paths: Paths, nowMs: number): { file: string; folder
       const st = fs.statSync(file);
       const o = JSON.parse(fs.readFileSync(file, 'utf8'));
       const ts = Date.parse(o?.ts ?? o?.time ?? '') || st.mtimeMs;
-      if (nowMs - Math.max(ts, st.mtimeMs) > HEARTBEAT_MS || !pidAlive(o?.pid)) continue;
+      if (nowMs - Math.max(ts, st.mtimeMs) > HEARTBEAT_MS || !windowAlive(o?.pid)) continue;
       const folders = [o?.repos, o?.folders, o?.roots].flatMap((x) => (Array.isArray(x) ? x : [])).map((x: any) => (typeof x === 'string' ? x : typeof x?.root === 'string' ? x.root : null)).filter((x: string | null): x is string => !!x && path.isAbsolute(x));
       out.push({ file, folders });
     } catch {

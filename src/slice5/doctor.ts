@@ -9,6 +9,7 @@ import { readPipelineConfig } from '../daemon/config.ts';
 import { daemonState, probeConsumer } from '../daemon/control.ts';
 import type { GitExec } from '../git/exec.ts';
 import { gitExec } from '../git/exec.ts';
+import { latency } from '../core/stats.ts';
 import { REF_PREFIX, listRefs, snowyDiskUsage } from '../git/snapshot.ts';
 import { listRecords, readRepos, readSnapLog } from '../turns/record.ts';
 import { TURNS_BLOCK, codexInstructions } from './install.ts';
@@ -33,12 +34,6 @@ function readText(f: string): string | null {
     return null;
   }
 }
-
-const pct = (xs: number[], p: number): number | null => {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
-};
 
 export async function turnsStatus(paths: Paths, opts: { days: number; now: Date; git?: GitExec }): Promise<TurnsStatusReport> {
   const git = opts.git ?? gitExec();
@@ -81,7 +76,7 @@ export async function turnsStatus(paths: Paths, opts: { days: number; now: Date;
       claude: markedBlockState(readText(paths.claudeMd), TURNS_BLOCK),
       codex: codexFile ? { file: codexFile.file, state: markedBlockState(readText(codexFile.file), TURNS_BLOCK), override: codexFile.override } : null,
     },
-    snapshots: { days: opts.days, n: ok.length, p50: pct(ok.map((e) => e.ms), 50), p95: pct(ok.map((e) => e.ms), 95), partial: ok.filter((e) => e.partial).length, errors: errs.length, lastError: last ? { ts: last.ts, error: last.error! } : null },
+    snapshots: { days: opts.days, ...latency(ok.map((e) => e.ms)), partial: ok.filter((e) => e.partial).length, errors: errs.length, lastError: last ? { ts: last.ts, error: last.error! } : null },
     repos,
     records: recs.length,
     awaiting: recs.filter((f) => !f.rec.reviewed).length,

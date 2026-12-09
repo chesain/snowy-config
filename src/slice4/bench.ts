@@ -16,8 +16,8 @@ import { CODEX_EVENTS } from '../pipeline/codex.ts';
 import { MAIN } from '../daemon/control.ts';
 import { buildClient } from './build.ts';
 import type { CcRunner } from './build.ts';
-import { latency } from './doctor.ts';
-import type { Latency } from './doctor.ts';
+import { latency } from '../core/stats.ts';
+import type { Latency } from '../core/stats.ts';
 
 export const BENCH_THRESHOLD_MS = 50;
 export const FIXTURE_DIRS = { claude: 'claude-2.1.339', codex: 'codex-0.174.0' } as const;
