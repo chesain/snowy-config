@@ -59,10 +59,24 @@ export function recordFile(paths: Paths, key: string, session: string, n: number
   return path.join(repoTurnsDir(paths, key), `${safeName(session)}-${n}.json`);
 }
 
+/**
+ * Called after every record writeRecord writes (in the daemon: the turns consumer). Slice 6's
+ * VS Code opener listens here. A listener that throws is ignored; filter on `paths.stateDir`
+ * when several daemons share one process (tests).
+ */
+export const recordListeners = new Set<(paths: Paths, rec: TurnRecord, file: string) => void>();
+
 export function writeRecord(paths: Paths, rec: TurnRecord): string {
   const file = recordFile(paths, rec.repo.key, rec.session, rec.turn);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   atomicWrite(file, JSON.stringify(rec, null, 2) + '\n', { mode: 0o600 });
+  for (const fn of recordListeners) {
+    try {
+      fn(paths, rec, file);
+    } catch {
+      /* a listener never breaks recording */
+    }
+  }
   return file;
 }
 
