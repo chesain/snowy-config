@@ -1,0 +1,15 @@
+{
+  "name": "snowy-config",
+  "owner": {
+    "name": "snowy-config"
+  },
+  "description": "snowy-config's own plugins",
+  "plugins": [
+    {
+      "name": "snowy",
+      "source": "./plugins/claude-plugin",
+      "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, typed as /snowy:<command>",
+      "category": "development"
+    }
+  ]
+}

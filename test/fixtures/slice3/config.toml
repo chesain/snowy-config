@@ -1,0 +1,24 @@
+# Synthetic Codex config for snowy's Slice 3 tests; every value is invented.
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "on-request"
+notes = """
+[marketplaces.snowy-config]
+this header sits inside a string, so it is not a table
+"""
+
+[features]
+multi_agent = true
+
+[projects."/Users/dev/proj"]
+trust_level = "trusted"
+
+[marketplaces.other-market]
+source_type = "git"
+source = "https://example.com/plugins.git"
+
+[plugins."helper@other-market"]
+enabled = true
+
+[mcp_servers.docs]
+url = "https://example.com/mcp"

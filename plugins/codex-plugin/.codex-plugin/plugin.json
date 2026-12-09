@@ -1,0 +1,12 @@
+{
+  "name": "snowy",
+  "version": "0.1.0+8729dd17f67d",
+  "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, typed as $snowy:<command>",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "snowy",
+    "shortDescription": "Plan, build, review and ship with one workflow",
+    "developerName": "snowy-config",
+    "category": "Coding"
+  }
+}

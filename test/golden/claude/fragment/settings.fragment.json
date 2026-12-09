@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "snowy-config": {
+      "source": {
+        "source": "directory",
+        "path": "/REPO"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "snowy@snowy-config": true
+  }
+}

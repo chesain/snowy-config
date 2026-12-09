@@ -16,6 +16,8 @@ import type { EnvMaskStatus } from './envmask.ts';
 import { formatSlice2, slice2Status } from '../slice2/doctor.ts';
 import type { Slice2Status } from '../slice2/doctor.ts';
 import type { HerdrRunner } from '../slice2/herdr.ts';
+import { formatSlice3, slice3Status } from '../slice3/doctor.ts';
+import type { Slice3Status } from '../slice3/doctor.ts';
 
 export type CostRow = { event: string; hook: string; count: number; median: number | null; p90: number | null; errors: number; cancelled: number };
 
@@ -29,6 +31,7 @@ export type DoctorReport = {
   hookCost: { days: number; files: number; records: number; rows: CostRow[] };
   envMask: EnvMaskStatus;
   slice2: Slice2Status;
+  slice3: Slice3Status;
   journal: { records: number; active: number };
 };
 
@@ -201,6 +204,7 @@ export async function runDoctor(paths: Paths, opts: { days: number; now: Date; e
     hookCost: await hookCost(paths.claudeProjects, opts.days, opts.now),
     envMask: envMaskStatus(paths, data, opts.envPath),
     slice2: slice2Status(paths, data, opts.herdr ?? null),
+    slice3: slice3Status(paths, data),
     journal: { records: records.length, active: active.length },
   };
 }
@@ -271,6 +275,8 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : 'no'}`);
   out.push('');
   out.push(...formatSlice2(r.slice2, paths));
+  out.push('');
+  out.push(...formatSlice3(r.slice3, paths));
   out.push('');
   out.push(`journal: ${r.journal.records} records, ${r.journal.active} changes in effect (${t(paths.journalFile)})`);
   return out;

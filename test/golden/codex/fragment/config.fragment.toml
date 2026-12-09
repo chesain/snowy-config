@@ -1,0 +1,10 @@
+# snowy:begin snowy-plugin-codex
+# The snowy plugin from snowy-config's own marketplace ($snowy:plan, …).
+# Owned by snowy: `snowy switch snowy-plugin-codex off` removes this block.
+[marketplaces.snowy-config]
+source_type = "local"
+source = "/REPO"
+
+[plugins."snowy@snowy-config"]
+enabled = true
+# snowy:end snowy-plugin-codex

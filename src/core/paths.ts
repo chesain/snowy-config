@@ -41,6 +41,12 @@ export type Paths = {
   herdrPluginConfigDir: string;
   /** Postman bootstrap leftovers in the home folder */
   postmanLeftovers: string[];
+  /** Codex's home ($CODEX_HOME, default ~/.codex), its config.toml and its custom agents folder */
+  codexDir: string;
+  codexConfig: string;
+  codexAgentsDir: string;
+  /** Claude Code's record of the marketplaces it has fetched (read-only) */
+  knownMarketplaces: string;
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -87,6 +93,7 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
   // under SNOWY_HOME instead, so tests are deterministic.
   const sysRoot = isRealHome ? '/' : home;
   const repoDir = path.resolve(env.SNOWY_REPO_DIR || REPO_DIR);
+  const codexDir = xdg('CODEX_HOME', path.join(home, '.codex'));
   return {
     home,
     realHome,
@@ -114,6 +121,10 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     herdrPlugins: path.join(home, '.config', 'herdr', 'plugins.json'),
     herdrPluginConfigDir: path.join(home, '.config', 'herdr', 'plugins', 'config'),
     postmanLeftovers: [path.join(home, 'AGENTS.md'), path.join(home, 'postman')],
+    codexDir,
+    codexConfig: path.join(codexDir, 'config.toml'),
+    codexAgentsDir: path.join(codexDir, 'agents'),
+    knownMarketplaces: path.join(claudeDir, 'plugins', 'known_marketplaces.json'),
   };
 }
 

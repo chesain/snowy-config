@@ -14,6 +14,9 @@ import { herdrFor } from '../slice2/herdr.ts';
 import type { HerdrRunner } from '../slice2/herdr.ts';
 import { envCommand, revealCommand } from '../env/command.ts';
 import { readJson } from '../core/jsonfile.ts';
+import { applySlice3, hasSlice3Content, isSlice3Piece, slice3Switch, SLICE3_PIECES } from '../slice3/pieces.ts';
+import { checkRepo, driftCount, writeRepo } from '../slice3/gen.ts';
+import { plansCommand } from '../plans/plans.ts';
 
 export const VERSION = '0.1.0';
 
@@ -42,7 +45,23 @@ Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
   postman-leftovers  move ~/AGENTS.md and ~/postman into the backup folder
   herdr-plugin       \`herdr plugin unlink testy-cool.herdr-sidebar\` (registry backed up first)
   snowy apply slice2 [--dry-run]              every piece above, in that order
+
+Slice 3, workflow commands (snowy switch <piece> on|off [--dry-run]):
+  snowy-plugin-claude  extraKnownMarketplaces["snowy-config"] (this repo, a local directory) and
+                       enabledPlugins["snowy@snowy-config"] in ~/.claude/settings.json: /snowy:plan …
+  snowy-plugin-codex   a marked block in ~/.codex/config.toml: [marketplaces.snowy-config] (local)
+                       and [plugins."snowy@snowy-config"] enabled: $snowy:plan …
+  snowy-agents-codex   the generated ~/.codex/agents/snowy-*.toml worker agents
+  snowy apply slice3 [--dry-run]              every piece above, in that order
+  snowy gen [--check] [--dry-run]             regenerate plugins/ and the marketplace files in this
+                                              repo from content/ (--check: exit 1 when they differ)
+  snowy plans init [<slug>] [--title T] [--dry-run] [--json]
+                                              create .snowy/plans/ in this repo, exclude .snowy/ in
+                                              .git/info/exclude, refresh INDEX.md; with a slug, a new plan
+  snowy plans list [--json]                   every plan in this repo
+  snowy plans current [--json]                the plan for the current branch (exit 1 when none)
   snowy install [--dry-run]                   apply every implemented slice (slice1, then slice2)
+                                              and then slice3 when this repo has content/routing.json
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
@@ -70,8 +89,8 @@ export type MainOpts = {
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file']);
-const KNOWN = new Set(['--dry-run', '--json']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title']);
+const KNOWN = new Set(['--dry-run', '--json', '--check']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -147,10 +166,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return 0;
       }
       case 'switch': {
-        if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES].join('|')} on|off [--dry-run]`);
+        if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].join('|')} on|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
+        if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
         return a2 === 'on' ? switchOn(ctx, a1 as Feature, dry) : switchOff(ctx, a1 as Feature, dry);
       }
       case 'cleanup': {
@@ -159,15 +179,37 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return cleanupCcdeck(ctx, dry);
       }
       case 'apply': {
-        if (!['slice1', 'slice2'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2 [--dry-run]');
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
+        if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
       }
       case 'install': {
         // install = apply every implemented slice, in order; each piece is a no-op where its target is absent
         if (p.args.length > 1) return usage(o, 'install takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return applySlice1(ctx, dry) || applySlice2(ctx, dry);
+        return applySlice1(ctx, dry) || applySlice2(ctx, dry) || (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0);
+      }
+      case 'plans': {
+        if (!allow(o, p, ['--json', '--dry-run', '--title'])) return 2;
+        return plansCommand(o, { sub: a1, rest: p.args.slice(2), json: p.flags.has('--json'), dryRun: dry, title: p.values.get('--title') }, opts.cwd ?? process.cwd(), ctx.now ? ctx.now() : new Date());
+      }
+      case 'gen': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy gen [--check] [--dry-run]');
+        if (!allow(o, p, ['--check', '--dry-run'])) return 2;
+        if (p.flags.has('--check')) {
+          const d = checkRepo(paths.repoDir);
+          for (const f of d.missing) o.out(`missing  ${f}`);
+          for (const f of d.changed) o.out(`changed  ${f}`);
+          for (const f of d.extra) o.out(`extra    ${f}`);
+          o.out(driftCount(d) ? `gen: ${driftCount(d)} files differ from content/; run \`snowy gen\`` : 'gen: generated files match content/');
+          return driftCount(d) ? 1 : 0;
+        }
+        const r = writeRepo(paths.repoDir, dry);
+        for (const f of r.written) o.out(`${dry ? 'would write' : 'wrote'}  ${f}`);
+        for (const f of r.removed) o.out(`${dry ? 'would remove' : 'removed'}  ${f}`);
+        if (!r.written.length && !r.removed.length) o.out('gen: generated files match content/');
+        return 0;
       }
       case 'env': {
         const cwd = opts.cwd ?? process.cwd();
