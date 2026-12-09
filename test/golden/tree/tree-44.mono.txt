@@ -1,0 +1,13 @@
+␛[0;1msnowy␛[0m · 5 sessions␛[0;1m · 1 needs you␛[0m     ␛[0;2m[!]␛[0m ␛[0;2m[/]␛[0m
+␛[0;1mAtlas␛[0m                                ␛[0mmain␛[0m ↓2␛[0m
+␛[0;2m├─␛[0;1m◆ claude␛[0m                      ␛[0;2m○ idle␛[0;2m t3␛[0m
+␛[0;2m├─␛[0m⎇ feat/turn-review␛[0;2m [wt]␛[0m ↑3␛[0m ●2␛[0m
+␛[0;2m│  ├─␛[0;1m◆ claude␛[0m  wire Stop hook␛[0m
+␛[0;2m│  │    ␛[0m● working␛[0;2m · t7␛[0m · 2 unreviewed␛[0;2m · 1 …␛[0m
+␛[0;2m│  │  ␛[0;1m├┄⑂ fork  try sqlite␛[0m      ␛[0;2m○ idle␛[0;2m t2␛[0m
+␛[0;2m│  │  ├─␛[0;2;3m↳ Explore␛[0m               ␛[0m✓ done␛[0m
+␛[0;2m│  │  └─␛[0;2;3m↳ test-runner␛[0m           ␛[0;2m● running␛[0m
+␛[0;2m│  └─␛[0;1m◇ codex␛[0m  second-opinion review␛[0m
+␛[0;2m│       ␛[0;1m▲ NEEDS YOU␛[0;2m · t1␛[0m
+␛[0;2m└─␛[0m⎇ fix/statusline␛[0;2m [wt]␛[0m
+␛[0;2m   └─␛[0;1m◆ claude␛[0m                   ␛[0m✓ done␛[0;2m t4␛[0m

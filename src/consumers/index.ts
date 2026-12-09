@@ -2,7 +2,8 @@
 import type { Consumer } from '../daemon/bus.ts';
 import { logConsumer } from './log.ts';
 import { fixturesConsumer } from './fixtures.ts';
+import { sessionsConsumer } from './sessions.ts';
 
 export function builtinConsumers(): Consumer[] {
-  return [logConsumer(), fixturesConsumer()];
+  return [logConsumer(), fixturesConsumer(), sessionsConsumer()];
 }

@@ -21,7 +21,9 @@ test('daemon start detaches; status, restart and stop; a second start is a no-op
     assert.deepEqual(JSON.parse(again.stdout).pid, pid);
     const st = JSON.parse(cli(['daemon', 'status', '--json'], h.env).stdout);
     assert.equal(st.state, 'running');
-    assert.equal(st.health.consumers.map((c: any) => c.name).join(','), 'log,fixtures');
+    // later slices append their consumers (Slice 8: sessions, off by default)
+    assert.deepEqual(st.health.consumers.map((c: any) => c.name).slice(0, 2), ['log', 'fixtures']);
+    assert.equal(st.health.consumers.find((c: any) => c.name === 'sessions')?.enabled, false);
     const re = cli(['daemon', 'restart', '--quiet'], h.env);
     assert.equal(re.status, 0, re.stderr);
     const pid2 = Number(fs.readFileSync(path.join(h.rt, 'daemon.pid'), 'utf8'));

@@ -1,0 +1,13 @@
+snowy · 5 sessions · 1 needs you     [!] [/]
+Atlas                                main ↓2
+├─◆ claude                      ○ idle t3
+├─⎇ feat/turn-review [wt] ↑3 ●2
+│  ├─◆ claude  wire Stop hook
+│  │    ● working · t7 · 2 unreviewed · 1 …
+│  │  ├┄⑂ fork  try sqlite      ○ idle t2
+│  │  ├─↳ Explore               ✓ done
+│  │  └─↳ test-runner           ● running
+│  └─◇ codex  second-opinion review
+│       ▲ NEEDS YOU · t1
+└─⎇ fix/statusline [wt]
+   └─◆ claude                   ✓ done t4

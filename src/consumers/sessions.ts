@@ -1,0 +1,412 @@
+// `sessions` consumer (Feature A, docs/04): builds the session graph from every hook event and
+// serves it.
+//   GET  /v1/tree          the tree (snowy.tree.v1, JSON), turn records attached
+//   GET  /v1/tree/stream   NDJSON: the tree now, then the tree again after every change
+//   POST /v1/tree/seen     {"key":"<agent>:<id>"}: the user looked at it (done → idle)
+//   GET  /v1/tree/health   counters: events, backfill, git runs, herdr token reports
+// State persists to $XDG_STATE_HOME/snowy/sessions/ so a daemon restart keeps the graph. On
+// start it backfills from `claude agents --json` and Codex's session index (structure only).
+// Branch ahead/behind and dirty counts come from git with GIT_OPTIONAL_LOCKS=0, cached, refreshed
+// on turn.end and at most every 30 s. herdr panes get sidebar tokens (herdr-tokens.ts).
+// Off by default: `snowy switch tree on` turns it on in pipeline.json.
+import fs from 'node:fs';
+import path from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import type { GitRunner } from '../pipeline/repo.ts';
+import { realGit, repoLookup } from '../pipeline/repo.ts';
+import type { SessionNode, TreeSnapshot } from '../tree/model.ts';
+import { agentGlyph, sessionKey } from '../tree/model.ts';
+import { TurnReader } from '../tree/turns.ts';
+import { enrich, loadState, reposFile, sessionFile, sessionsDir, treeOrder } from '../tree/state.ts';
+import { SessionGraph, isFork } from './sessions-graph.ts';
+import type { BranchMeta } from './sessions-graph.ts';
+import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, readSpawned, parseClaudeAgents, realClaudeAgents } from './sessions-backfill.ts';
+import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
+import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts';
+import type { TokenSink, Tokens } from './herdr-tokens.ts';
+
+export const GIT_REFRESH_MS = 30_000;
+/** Codex sessions from the index are backfilled when updated this recently */
+export const CODEX_BACKFILL_MS = 12 * 3600_000;
+
+export type SessionsOpts = {
+  /** git for ahead/behind/dirty (default: real git with GIT_OPTIONAL_LOCKS=0) */
+  git?: GitRunner;
+  /** `claude agents --json`; default: the real CLI only in the real home; null = never */
+  claudeAgents?: ClaudeAgentsRunner | null;
+  /** herdr token sink; default: herdr's socket only in the real home; null = no tokens */
+  herdr?: TokenSink | null;
+  env?: NodeJS.ProcessEnv;
+  /** background timers (git refresh, turn-record rescan); tests turn them off */
+  timers?: boolean;
+  /** persistence debounce */
+  flushMs?: number;
+};
+
+export type SessionsConsumer = Consumer & {
+  graph: SessionGraph;
+  tree: () => TreeSnapshot;
+  flush: () => void;
+  backfill: () => Promise<void>;
+  refreshGit: (worktree: string, force?: boolean) => Promise<void>;
+  syncTokens: () => Promise<number>;
+  stats: () => any;
+};
+
+/** Count entries in `git status --porcelain=v1 -z` output (a rename or copy carries a second path). */
+export function countStatus(z: string): number {
+  const parts = z.split('\0').filter((p) => p.length);
+  let n = 0;
+  for (let i = 0; i < parts.length; i++) {
+    n++;
+    const xy = parts[i].slice(0, 2);
+    if (/[RC]/.test(xy)) i++;
+  }
+  return n;
+}
+
+export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
+  let ctx: ConsumerCtx | null = null;
+  let stateDir = '';
+  let turns: TurnReader | null = null;
+  const graph = new SessionGraph();
+  const git = opts.git ?? realGit;
+  const dirty = new Set<string>();
+  let removed: string[] = [];
+  let flushTimer: NodeJS.Timeout | null = null;
+  let streamTimer: NodeJS.Timeout | null = null;
+  let tokenTimer: NodeJS.Timeout | null = null;
+  const timers: NodeJS.Timeout[] = [];
+  const subscribers = new Set<ServerResponse>();
+  const gitBusy = new Map<string, Promise<void>>();
+  let tokens: TokenSync | null = null;
+  let sink: TokenSink | null = null;
+  let lastServedRev = -1;
+  const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0 };
+
+  const now = (): Date => (ctx ? ctx.now() : new Date());
+
+  const tree = (): TreeSnapshot => enrich(graph.snapshot(now()), turns);
+
+  /** Copy the unreviewed counts into the graph (pruning keeps sessions with unreviewed turns longer). */
+  const prune = (): void => {
+    const t = tree();
+    for (const s of graph.sessions.values()) s.unreviewed = t.sessions[s.key]?.unreviewed ?? 0;
+    const gone = graph.prune(now().getTime());
+    if (gone.length) {
+      removed.push(...gone);
+      changed([]);
+    }
+  };
+
+  const flush = (): void => {
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = null;
+    if (!stateDir) return;
+    const dir = sessionsDir(stateDir);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const write = (file: string, data: unknown): void => {
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(data) + '\n', { mode: 0o600 });
+      fs.renameSync(tmp, file);
+    };
+    for (const k of dirty) {
+      const s = graph.sessions.get(k);
+      if (!s) continue;
+      const { turn_list: _drop, ...keep } = s;
+      write(sessionFile(stateDir, s), keep);
+    }
+    dirty.clear();
+    for (const k of removed) {
+      const [agent, ...rest] = k.split(':');
+      fs.rmSync(sessionFile(stateDir, { agent, id: rest.join(':') }), { force: true });
+    }
+    removed = [];
+    write(reposFile(stateDir), { v: 1, repos: [...graph.repos.values()], branches: [...graph.branches.values()] });
+    st.flushes++;
+  };
+
+  const sendStream = (): void => {
+    streamTimer = null;
+    if (!subscribers.size || graph.rev === lastServedRev) return;
+    lastServedRev = graph.rev;
+    const line = JSON.stringify(tree()) + '\n';
+    for (const r of subscribers) {
+      if (r.writableLength > 1024 * 1024) {
+        r.destroy();
+        subscribers.delete(r);
+      } else r.write(line);
+    }
+  };
+
+  const desiredTokens = (): Map<string, Tokens> => {
+    const t = tree();
+    const order = treeOrder(t);
+    const out = new Map<string, Tokens>();
+    for (const s of Object.values(t.sessions)) {
+      const pane = s.terminal.herdr_pane;
+      if (!pane || s.status === 'ended') continue;
+      const i = order.indexOf(s.key);
+      out.set(pane, { snowy_kind: isFork(s) ? '⑂' : agentGlyph(s.agent), snowy_unrev: s.unreviewed > 0 ? `●${s.unreviewed}` : null, snowy_sort: String(i < 0 ? 9999 : i).padStart(4, '0') });
+    }
+    return out;
+  };
+
+  const syncTokens = async (): Promise<number> => {
+    tokenTimer = null;
+    if (!tokens) return 0;
+    const n = await tokens.sync(desiredTokens());
+    st.tokens += n;
+    return n;
+  };
+
+  const changed = (keys: string[]): void => {
+    for (const k of keys) dirty.add(k);
+    if (!flushTimer) {
+      flushTimer = setTimeout(flush, opts.flushMs ?? 200);
+      flushTimer.unref?.();
+    }
+    if (subscribers.size && !streamTimer) {
+      streamTimer = setTimeout(sendStream, 100);
+      streamTimer.unref?.();
+    }
+    if (tokens && !tokenTimer) {
+      tokenTimer = setTimeout(() => void syncTokens().catch((e) => ctx?.log(`sessions: tokens: ${e?.message ?? e}`)), 300);
+      tokenTimer.unref?.();
+    }
+  };
+
+  const refreshGit = (worktree: string, force = false): Promise<void> => {
+    const b = graph.branches.get(worktree);
+    if (!b) return Promise.resolve();
+    const nowMs = now().getTime();
+    if (!force && nowMs - b.refreshed < GIT_REFRESH_MS) return Promise.resolve();
+    const busy = gitBusy.get(worktree);
+    if (busy) return busy;
+    const job = (async () => {
+      b.refreshed = nowMs;
+      st.git.runs++;
+      const next: Partial<BranchMeta> = {};
+      try {
+        next.dirty = countStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=dirty'], worktree));
+      } catch {
+        st.git.errors++;
+        next.dirty = null;
+      }
+      let base: string | null = null;
+      try {
+        base = (await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], worktree)).trim() || null;
+      } catch {
+        for (const cand of ['main', 'master']) {
+          if (cand === b.name) break;
+          try {
+            await git(['rev-parse', '--verify', '--quiet', `refs/heads/${cand}`], worktree);
+            base = cand;
+            break;
+          } catch {
+            /* next */
+          }
+        }
+      }
+      next.base = base;
+      next.ahead = next.behind = null;
+      if (base) {
+        try {
+          const [behind, ahead] = (await git(['rev-list', '--left-right', '--count', `${base}...HEAD`], worktree)).trim().split(/\s+/).map(Number);
+          if (Number.isFinite(ahead) && Number.isFinite(behind)) Object.assign(next, { ahead, behind });
+        } catch {
+          st.git.errors++;
+        }
+      }
+      const cur = graph.branches.get(worktree);
+      if (cur && (cur.dirty !== next.dirty || cur.ahead !== next.ahead || cur.behind !== next.behind || cur.base !== next.base)) {
+        Object.assign(cur, next);
+        graph.rev++;
+        changed([]);
+      }
+    })().finally(() => gitBusy.delete(worktree));
+    gitBusy.set(worktree, job);
+    return job;
+  };
+
+  const backfill = async (): Promise<void> => {
+    if (!ctx) return;
+    const { paths } = ctx;
+    const nowD = now();
+    const runner = opts.claudeAgents === undefined ? (paths.isRealHome ? realClaudeAgents : null) : opts.claudeAgents;
+    const touched: string[] = [];
+    const find = repoLookup(git);
+    const lookup = async (cwd: string): Promise<SessionNode['repo']> => {
+      const r = await find(cwd);
+      return r ? { key: r.key, root: r.root, worktree: r.worktree, branch: r.branch } : null;
+    };
+    if (runner) {
+      try {
+        const list = parseClaudeAgents(await runner());
+        for (const e of list) {
+          const s = graph.upsertBackfill(e, await lookup(e.cwd));
+          if (s) touched.push(s.key);
+        }
+        st.backfill.ended += graph.reconcile('claude', new Set(list.map((e) => e.id)), nowD.toISOString());
+        st.backfill.claude = list.length;
+      } catch (e: any) {
+        st.backfill.error = `claude agents --json: ${String(e?.message ?? e).split('\n')[0]}`;
+        ctx.log(`sessions: backfill ${st.backfill.error}`);
+      }
+    }
+    try {
+      const cx = codexBackfill(paths.codexDir, nowD, nowD.getTime() - CODEX_BACKFILL_MS);
+      for (const e of cx.sessions) {
+        const s = graph.upsertBackfill(e, await lookup(e.cwd));
+        if (s) touched.push(s.key);
+      }
+      for (const a of cx.subagents) {
+        const p = graph.sessions.get(sessionKey('codex', a.parent));
+        if (p && !p.subagents.some((x) => x.id === a.id)) {
+          p.subagents.push({ id: a.id, type: a.role, status: 'done', parent_turn: p.turns, started: p.started, ended: null, depth: a.depth });
+          touched.push(p.key);
+        }
+        graph.aliases.set(sessionKey('codex', a.id), { parent: sessionKey('codex', a.parent), sub: a.id });
+      }
+      st.backfill.codex = cx.sessions.length;
+    } catch (e: any) {
+      ctx.log(`sessions: codex backfill: ${e?.message ?? e}`);
+    }
+    // Claude subagents from their meta files, for live sessions snowy knows the transcript of
+    for (const s of graph.sessions.values()) {
+      if (s.agent !== 'claude' || s.status === 'ended' || !s.transcript) continue;
+      for (const m of readClaudeSubagents(s.transcript)) {
+        if (s.subagents.some((a) => a.id === m.id || a.id === `agent-${m.id}`)) continue;
+        s.subagents.push({ id: m.id, type: m.type, status: m.finished ? 'done' : 'running', parent_turn: s.turns, started: s.started, ended: null, depth: m.depth });
+        touched.push(s.key);
+      }
+    }
+    graph.rev++;
+    changed(touched);
+  };
+
+  const readBody = (req: IncomingMessage): Promise<string> =>
+    new Promise((resolve, reject) => {
+      let d = '';
+      req.setEncoding('utf8');
+      req.on('data', (c) => {
+        d += c;
+        if (d.length > 4096) req.destroy();
+      });
+      req.on('end', () => resolve(d));
+      req.on('error', reject);
+    });
+
+  const json = (res: ServerResponse, status: number, data: unknown): void => {
+    const body = JSON.stringify(data);
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+    res.end(body);
+  };
+
+  const consumer: SessionsConsumer = {
+    name: 'sessions',
+    defaultOn: false,
+    queue: 5000,
+    graph,
+    tree,
+    flush,
+    backfill,
+    refreshGit,
+    syncTokens,
+    stats: () => ({ ...st, sessions: graph.sessions.size, subscribers: subscribers.size, herdr: sink instanceof HerdrTokenClient ? { socket: sink.socketPath, ...sink.stats, lastError: sink.lastError } : sink ? 'injected' : null }),
+    async start(c) {
+      ctx = c;
+      stateDir = c.paths.stateDir;
+      turns = new TurnReader(stateDir);
+      graph.readers = {
+        codexMeta: (t) => readCodexMeta(t),
+        claudeFork: (t, v) => readClaudeFork(t, v),
+        spawned: readSpawned(stateDir),
+      };
+      const saved = loadState(stateDir);
+      for (const s of saved.sessions) graph.sessions.set(s.key, s);
+      for (const r of saved.repos) graph.repos.set(r.key, r);
+      for (const b of saved.branches) graph.branches.set(b.worktree, { ...b, refreshed: 0 });
+      prune();
+      sink = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
+      tokens = sink ? new TokenSync(sink) : null;
+      if (opts.timers !== false) {
+        // backfill after the daemon is up; the hook that started it is answered first
+        const t0 = setTimeout(() => void backfill().catch((e) => c.log(`sessions: backfill: ${e?.message ?? e}`)), 50);
+        const t1 = setInterval(() => {
+          for (const s of graph.sessions.values()) if (s.repo && s.status !== 'ended') void refreshGit(s.repo.worktree);
+          prune();
+          // resends tokens herdr lost in a restart (TokenSync only sends what it has not sent)
+          if (tokens) void syncTokens().catch((e) => c.log(`sessions: tokens: ${e?.message ?? e}`));
+        }, GIT_REFRESH_MS);
+        // turn records arrive from Slice 5 on their own schedule: rescan for count changes
+        let lastUnrev = '';
+        const t2 = setInterval(() => {
+          if (!subscribers.size && !tokens) return;
+          const sig = JSON.stringify(Object.values(tree().sessions).map((s) => [s.key, s.unreviewed, s.turns]));
+          if (sig !== lastUnrev) {
+            lastUnrev = sig;
+            graph.rev++;
+            changed([]);
+          }
+        }, 5000);
+        for (const t of [t0, t1, t2]) t.unref?.();
+        timers.push(t0, t1, t2);
+      }
+    },
+    async stop() {
+      for (const t of timers) clearTimeout(t);
+      if (streamTimer) clearTimeout(streamTimer);
+      if (tokenTimer) clearTimeout(tokenTimer);
+      for (const r of subscribers) r.end();
+      subscribers.clear();
+      await Promise.all([...gitBusy.values()]);
+      flush();
+      sink?.close?.();
+    },
+    handle(d) {
+      st.events++;
+      const before = graph.rev;
+      graph.apply(d);
+      if (graph.rev === before) return;
+      const k = sessionKey(d.event.agent, d.event.session.id);
+      const alias = graph.aliases.get(k);
+      changed([alias ? alias.parent : k]);
+      if (!graph.sessions.has(k) && !alias) removed.push(k);
+      const wt = d.event.repo?.worktree;
+      if (wt && (d.event.event === 'turn.end' || d.event.event === 'session.start')) return refreshGit(wt, d.event.event === 'turn.end');
+      if (wt) void refreshGit(wt);
+    },
+    routes: [
+      { method: 'GET', path: '/v1/tree', handle: (_req, res) => json(res, 200, tree()) },
+      { method: 'GET', path: '/v1/tree/health', handle: (_req, res) => json(res, 200, consumer.stats()) },
+      {
+        method: 'GET',
+        path: '/v1/tree/stream',
+        handle: (_req, res) => {
+          res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
+          res.write(JSON.stringify(tree()) + '\n');
+          subscribers.add(res);
+          res.on('close', () => subscribers.delete(res));
+        },
+      },
+      {
+        method: 'POST',
+        path: '/v1/tree/seen',
+        handle: async (req, res) => {
+          let key = '';
+          try {
+            key = String(JSON.parse(await readBody(req))?.key ?? '');
+          } catch {
+            return json(res, 400, { error: 'body must be {"key":"<agent>:<id>"}' });
+          }
+          const ok = graph.markSeen(key);
+          if (ok) changed([key]);
+          json(res, 200, { ok, key });
+        },
+      },
+    ],
+  };
+  return consumer;
+}

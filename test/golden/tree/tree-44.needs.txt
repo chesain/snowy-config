@@ -1,0 +1,7 @@
+snowy · 5 sessions · 1 needs you     [!] [/]
+Atlas
+├─⎇ feat/turn-review [wt] ↑3
+│  └─◇ codex  second-opinion review
+│       ▲ NEEDS YOU · t1
+└─⎇ fix/statusline [wt]
+   └─◆ claude                   ✓ done t4

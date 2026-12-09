@@ -118,7 +118,7 @@ test('env-mask --dry-run writes nothing and shows the plan', async () => {
 test('install is apply slice1, slice2, then slice4: same files, same dry-run output', async () => {
   const a = makeHome({ leftovers: true });
   const b = makeHome({ leftovers: true });
-  const da = (await run(a, ['apply', 'slice1', '--dry-run'])).out + (await run(a, ['apply', 'slice2', '--dry-run'])).out + (await run(a, ['apply', 'slice4', '--dry-run'])).out;
+  const da = (await run(a, ['apply', 'slice1', '--dry-run'])).out + (await run(a, ['apply', 'slice2', '--dry-run'])).out + (await run(a, ['apply', 'slice4', '--dry-run'])).out + (await run(a, ['apply', 'slice8', '--dry-run'])).out;
   const db = await run(b, ['install', '--dry-run']);
   assert.equal(db.out.replaceAll(b, '~H'), da.replaceAll(a, '~H'));
   assert.equal((await run(b, ['install'])).code, 0);
@@ -131,7 +131,7 @@ test('install is apply slice1, slice2, then slice4: same files, same dry-run out
   assert.equal(fs.readlinkSync(link(b)), BIN);
   assert.equal(exists(b, '.agents-deck'), false);
   const order = journalLines(b).map((l) => JSON.parse(l)).map((x) => x.details.feature ?? x.op);
-  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution', 'pipeline', 'pipeline']);
+  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution', 'pipeline', 'pipeline', 'tree']);
   const help = await run(b, ['--help']);
   assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice, in order/);
   // second install: nothing new
