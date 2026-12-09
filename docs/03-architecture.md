@@ -63,7 +63,7 @@ Target layout. Today's code lives in `src/{cli,core,env,daemon,pipeline,consumer
 
 ```
 snowy-config/
-  README.md  docs/  package.json  tsconfig.json  snowy.lock      # snowy.lock pins third-party skills and plugins (repo+sha)
+  README.md  docs/  package.json  tsconfig.json  snowy.lock      # snowy.lock: linked skills; third-party ones pinned by repo, commit, tree SHA and license
   bin/snowy                       # sh launcher: checks Node ≥ 22.18, then runs src/cli/main.ts directly (type stripping, no build)
   src/
     cli/        install sync update doctor uninstall status stats switch backup turns tree
@@ -75,7 +75,8 @@ snowy-config/
     git/        snapshot.ts (temp index, write-tree, refs/snowy), diff.ts
   shim/snowy-hook.c  shim/snowy-hook.sh            # Codex client, plus a sh+curl fallback
   content/
-    instructions/{global,claude,codex}.md   skills/<name>/   agents/<name>.md
+    instructions/{,personal/}{global,claude,codex}.md   skills/<name>/   agents/<name>.md
+    licenses/<upstream>/   codex/   evals/<case>/case.yaml
     hooks/pipeline.yaml   mcp/servers.yaml   permissions/intent.yaml
   plugins/{claude-plugin,codex-plugin}/     .claude-plugin/marketplace.json   .agents/plugins/marketplace.json
   adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
@@ -88,17 +89,18 @@ snowy-config/
 
 | Command | Does | Writes outside the repo |
 |---|---|---|
-| `snowy install [--dry-run]` | Applies every built slice in order (1–8); building `snowy-hook` with `cc` is part of Slice 4 | yes, journaled |
-| `snowy sync [--dry-run]` (Slice 9) | Regenerates native config from `content/` + overlay, shows the diff, applies owned keys only | yes, journaled |
-| `snowy update` (Slice 9) | `git pull --ff-only`, rebuild, `sync` | yes, journaled |
-| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between generated and live files<br>• Codex hook trust<br>• git snapshot speed | no |
+| `snowy install [--dry-run]` | Applies every built slice: 1–8, then 11, then 9; building `snowy-hook` with `cc` is part of Slice 4 | yes, journaled |
+| `snowy sync [--dry-run] [--rebuild] [--replace a,b]` (Slice 9) | Regenerates the instructions blocks and skill links from `content/` plus the overlay, and refreshes the Slice 3 pieces that are on. Shows the diff; refuses hand-edited blocks and unowned files in link spots | yes, journaled |
+| `snowy update` (Slice 9) | `git pull --ff-only`, then `snowy sync --rebuild` (`snowy gen`, hook client rebuild, sync) from the pulled code | yes, journaled |
+| `snowy vendor herdr` (Slice 9) | Refreshes `content/skills/herdr` and its `snowy.lock` pin from `herdr --skill` | in the repo only |
+| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between `content/` and the live files, per target, with each entry's layer (Slice 9 section)<br>• Codex hook trust<br>• git snapshot speed | no |
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
 | `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate` | yes, journaled |
 | `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
-| `snowy gen`, `plans`, `scan`, `review`, `route` | Workflow-command support ([07](07-workflow-commands.md)); `route` is read-only and runs `codex debug models` | in repos only |
+| `snowy gen`, `plans`, `scan`, `review`, `route`, `evals` | Workflow-command support ([07](07-workflow-commands.md)); `route` is read-only and runs `codex debug models`; `evals --run` keeps its reports in `~/.local/state/snowy/evals/` | in repos only |
 | `snowy turns list\|show\|diff\|review\|ack`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)) | records, `refs/snowy/*` |
 | `snowy backup list\|restore <id>` | Inspect and restore any single change | yes |
-| `snowy tree`, `env`; later `status`, `stats` | Read-only UIs | no |
+| `snowy tree`, `env`, `stats`; later `status` | Read-only UIs; `stats --recalibrate --apply` writes the pace thresholds, journaled | no |
 
 ## State (XDG; macOS defaults when the variables are unset)
 
@@ -188,19 +190,21 @@ Merge rules:
 - `doctor` lists the effective set and which layer each entry came from.
 - An overlay never writes a key that managed policy controls.
 
+Instructions are generated in layer order, core (`content/instructions/`) → personal (`content/instructions/personal/`) → work overlay (`local/overlay/instructions/`), each `global.md` before the agent's own file, into one marked block per agent file. The env, attribution and turns blocks stay owned by their switches. `snowy doctor` lists every entry with its layer and owner.
+
 ## Credentials: what agents can read
 
 Agents need project secrets to build and debug, but whatever a model reads lands in its transcript, and managed org telemetry may export tool details. So personal login stores are denied, and `.env` files are shown **masked**: every key, and enough of each secret value to identify it, never the whole secret unless you approve.
 
 | Kind | Examples | Claude Code | Codex |
 |---|---|---|---|
-| Personal login stores | `~/.ssh`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.npmrc`, `~/.docker/config.json`, `~/.codex*/auth.json`. Machine-specific paths, such as account backups and loose credential notes, are listed in `local/overlay` | **Denied** to the Read tool and to shell reads Claude can parse (`cat`, `head`, `sed`). Programs that use these files (git, ssh, gh, npm, docker) still work, because they read the files themselves | **Denied** in the `snowy` permission profile only for files no command needs: the agents' auth files and the overlay's paths. A Codex deny is enforced by its sandbox, so denying `~/.ssh` or the `gh` token there would break git and gh inside Codex. For those, the instructions say not to print them |
-| `.env` files | `.env`, `.env.local`, `.env.development`, … (`.env.example`, `.sample` and `.template` stay readable) | **Masked.** Direct reads of common `.env` names are denied, and the instructions point to `snowy env` | **Masked.** A PreToolUse hook turns direct reads (`cat .env`) into a pointer to `snowy env`. A sandbox deny would break your programs |
+| Personal login stores | `~/.ssh`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.npmrc`, `~/.docker/config.json`, `~/.codex*/auth.json`. Machine-specific paths, such as account backups and loose credential notes, are listed in `local/overlay` | **Denied** to the Read tool and to shell reads Claude can parse (`cat`, `head`, `sed`). Programs that use these files (git, ssh, gh, npm, docker) still work, because they read the files themselves | **Denied** in the `snowy` permission profile only for files no command needs: the agents' auth files and the overlay's paths. A Codex deny is enforced by its sandbox, so denying `~/.ssh` or the `gh` token there would break git and gh inside Codex. For those, the instructions say not to print them. (Codex 0.175 keeps deny-read rules even for commands you approve to run outside the sandbox, and once any exists, `allow` rules no longer skip the sandbox) |
+| `.env` files | `.env`, `.env.local`, `.env.development`, … (`.env.example`, `.sample` and `.template` stay readable) | **Masked.** Direct reads of common `.env` names are denied, and the instructions point to `snowy env` | **Masked.** snowy's `envguard` consumer answers Codex's PreToolUse: direct reads (`cat .env`, `sed -n … .env`, `bash -c 'cat .env'`) are denied with a pointer to `snowy env`. A sandbox deny would break your programs. The personal home is covered once it has snowy's hooks |
 | Service configs | dbt profiles, Snowflake connection files, kube config, service-account files | Readable | Readable |
 | Everything else | code, configs, logs | Readable | Readable |
 
 - **`snowy env [file]`** prints every key. Non-secret values (`PORT=3000`, `NODE_ENV=dev`) appear in full. Secret-looking values (by key name, known prefixes such as `sk-` or `ghp_`, or high entropy) show only their first and last 4 characters and length (`sk-p…9f2c (164 chars)`), or just the length when shorter than 16 characters. Passwords inside URLs become `••••`. It also flags empty values, duplicate keys, and keys missing compared with `.env.example`.
-- **`snowy env --reveal KEY`** prints one full value, and always asks you first (an `ask` rule in Claude, a `prompt` rule in Codex).
+- **`snowy env --reveal KEY`** prints one full value, and always asks you first (an `ask` rule in Claude; a `prompt` rule in Codex, which goes to Codex's configured approval reviewer, the automatic one when `approvals_reviewer = "auto_review"`).
 - **Programs are unaffected:** your app, tests and scripts still read the real `.env`.
 - **snowy adds no copies.** The event log keeps no tool inputs or outputs, and turn snapshots skip gitignored files, which normally include `.env`.
 - **A guardrail, not a vault.** The rules stop accidental reads. A script written to dump a file would still work.
@@ -244,10 +248,10 @@ The `/snowy:*` workflow commands ([07](07-workflow-commands.md)) are a requireme
 | 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 7 |
 | 6 | **`snowy new <task>`**: worktree + session + pane in one step | 0 linked worktrees, yet up to 9 parallel sessions in one checkout make mixed turns | medium-high | small | Slice 9 |
 | 7 | **Hook health in `doctor`** | `contextctl` failed 73/73; 786 timeouts in a day went unnoticed | medium | small | Slice 1 |
-| 8 | **`snowy stats`**: usage and cost across both agents | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 12 |
-| 9 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Slice 12 |
+| 8 | **`snowy stats`**: usage and tokens across both agents (no cost: no dated price list to cite) | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 12 (built 2026-12-09) |
+| 9 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Slice 12 (built 2026-12-09: `snowy review cross --turn`) |
 | 10 | **New-machine bootstrap** (`snowy install` on a clean Mac) | Requirement 1 ("one standard setup everywhere") | medium | medium | Slice 12 |
-| 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 12 |
+| 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 12 (built 2026-12-09: `content/evals/`, `snowy evals`) |
 | 12 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Slice 12 |
 | 13 | Decision log (`docs/decisions/` + agent instruction) | No evidence of need yet | low | small | Later |
 | 14 | CodeTour export of a turn | Low-maintenance extension | low | small | Later |
