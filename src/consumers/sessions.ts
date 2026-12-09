@@ -14,6 +14,7 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { writeJsonAtomic } from '../core/jsonfile.ts';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import { sendJson } from '../daemon/bus.ts';
 import type { GitRunner } from '../pipeline/repo.ts';
 import { realGit, repoLookup } from '../pipeline/repo.ts';
 import type { SessionNode, TreeSnapshot } from '../tree/model.ts';
@@ -374,12 +375,6 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       req.on('error', reject);
     });
 
-  const json = (res: ServerResponse, status: number, data: unknown): void => {
-    const body = JSON.stringify(data);
-    res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-    res.end(body);
-  };
-
   const consumer: SessionsConsumer = {
     name: 'sessions',
     defaultOn: false,
@@ -471,8 +466,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       if (wt) void refreshGit(wt);
     },
     routes: [
-      { method: 'GET', path: '/v1/tree', handle: (_req, res) => json(res, 200, tree()) },
-      { method: 'GET', path: '/v1/tree/health', handle: (_req, res) => json(res, 200, consumer.stats()) },
+      { method: 'GET', path: '/v1/tree', handle: (_req, res) => sendJson(res, tree()) },
+      { method: 'GET', path: '/v1/tree/health', handle: (_req, res) => sendJson(res, consumer.stats()) },
       {
         method: 'GET',
         path: '/v1/tree/stream',
@@ -491,11 +486,11 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
           try {
             key = String(JSON.parse(await readBody(req))?.key ?? '');
           } catch {
-            return json(res, 400, { error: 'body must be {"key":"<agent>:<id>"}' });
+            return sendJson(res, { error: 'body must be {"key":"<agent>:<id>"}' }, 400);
           }
           const ok = graph.markSeen(key);
           if (ok) changed([key]);
-          json(res, 200, { ok, key });
+          sendJson(res, { ok, key });
         },
       },
     ],

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { ServerResponse } from 'node:http';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import { sendJson } from '../daemon/bus.ts';
 import type { Paths } from '../core/paths.ts';
 import { liveWindows, requestsDir, writeRevealRequest } from '../tree/actions.ts';
 import { recordListeners } from '../turns/record.ts';
@@ -151,11 +152,7 @@ export function vscodeConsumer(opts: VscodeOpts = {}): Consumer & { opener: Vsco
       {
         method: 'GET',
         path: '/v1/vscode',
-        handle: (_req, res: ServerResponse) => {
-          const body = JSON.stringify(opener.status());
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-          res.end(body);
-        },
+        handle: (_req, res: ServerResponse) => sendJson(res, opener.status()),
       },
     ],
     start: (ctx) => opener.start(ctx),

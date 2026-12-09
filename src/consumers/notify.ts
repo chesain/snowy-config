@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import { sendJson } from '../daemon/bus.ts';
 import type { SessionStatus } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
 import { localDate } from './log.ts';
@@ -225,11 +226,7 @@ export function notifyConsumer(opts: NotifyOpts = {}): NotifyConsumer {
       {
         method: 'GET',
         path: '/v1/notify',
-        handle: (_req, res) => {
-          const body = JSON.stringify({ stats: consumer.stats(), recent: recent.slice(-50) });
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-          res.end(body);
-        },
+        handle: (_req, res) => sendJson(res, { stats: consumer.stats(), recent: recent.slice(-50) }),
       },
     ],
   };

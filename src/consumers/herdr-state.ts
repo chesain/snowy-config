@@ -23,6 +23,7 @@
 // session it has events for. Off (switch, reload or daemon stop) releases every pane it reported.
 import fs from 'node:fs';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import { sendJson } from '../daemon/bus.ts';
 import type { SessionNode } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
 import { SessionGraph } from './sessions-graph.ts';
@@ -332,11 +333,7 @@ export function herdrStateConsumer(opts: HerdrStateOpts = {}): HerdrStateConsume
       {
         method: 'GET',
         path: '/v1/herdr',
-        handle: (_req, res) => {
-          const body = JSON.stringify({ panes: [...recs.values()].map(({ pane, key, agent, state, mode, identity, at }) => ({ pane, key, agent, state, mode, identity, at })), stats: consumer.stats() });
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-          res.end(body);
-        },
+        handle: (_req, res) => sendJson(res, { panes: [...recs.values()].map(({ pane, key, agent, state, mode, identity, at }) => ({ pane, key, agent, state, mode, identity, at })), stats: consumer.stats() }),
       },
     ],
   };

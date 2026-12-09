@@ -11,6 +11,13 @@ import type { Paths } from '../core/paths.ts';
 /** Matches normalized names (`tool.pre`), native names (`native:PreToolUse`), agent-scoped (`codex:tool.pre`) or `*`. */
 export type EventFilter = string[] | '*';
 
+/** A JSON reply with its length, for routes. */
+export function sendJson(res: ServerResponse, data: unknown, status = 200): void {
+  const body = JSON.stringify(data);
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+  res.end(body);
+}
+
 export type Route = {
   method: 'GET' | 'POST';
   /** exact path, e.g. `/v1/tree` */

@@ -18,7 +18,7 @@ import { repoLookup } from '../pipeline/repo.ts';
 import type { GitRunner } from '../pipeline/repo.ts';
 import { mapReply, mergeReplies } from '../pipeline/reply.ts';
 import type { Reply } from '../pipeline/reply.ts';
-import { Bus, matches } from './bus.ts';
+import { Bus, matches, sendJson } from './bus.ts';
 import type { Consumer, Route } from './bus.ts';
 import { pidPath, portPath, readPipelineConfig, socketPath } from './config.ts';
 
@@ -232,7 +232,7 @@ export class Daemon {
         if (!(AGENTS as string[]).includes(m[1])) return this.reject(res, 404, 'unknown agent');
         return await this.hook(req, res, m[1] as Agent, m[2]);
       }
-      if (url.pathname === '/v1/health' && req.method === 'GET') return this.json(res, this.health());
+      if (url.pathname === '/v1/health' && req.method === 'GET') return sendJson(res, this.health());
       if (url.pathname === '/v1/events' && req.method === 'GET') return this.stream(res, url.searchParams.get('since'));
       const route = this.bus.routes().find((r: Route) => r.path === url.pathname && r.method === req.method);
       if (route) return await route.handle(req, res, url);
@@ -242,12 +242,6 @@ export class Daemon {
       if (!res.headersSent) this.reject(res, 500, 'internal error');
       else res.destroy();
     }
-  }
-
-  private json(res: ServerResponse, data: unknown): void {
-    const body = JSON.stringify(data);
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-    res.end(body);
   }
 
   private async hook(req: IncomingMessage, res: ServerResponse, agent: Agent, native: string): Promise<void> {

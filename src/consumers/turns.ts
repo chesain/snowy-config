@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ServerResponse } from 'node:http';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
+import { sendJson } from '../daemon/bus.ts';
 import type { Delivered, EventV1, Repo } from '../pipeline/event.ts';
 import { ulid } from '../pipeline/event.ts';
 import type { Paths } from '../core/paths.ts';
@@ -667,11 +668,7 @@ export function turnsConsumer(opts: TurnsOpts = {}): Consumer & { engine: TurnsE
       {
         method: 'GET',
         path: '/v1/turns',
-        handle: (_req, res: ServerResponse) => {
-          const body = JSON.stringify(engine.status());
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-          res.end(body);
-        },
+        handle: (_req, res: ServerResponse) => sendJson(res, engine.status()),
       },
     ],
     start: (ctx) => engine.start(ctx),
