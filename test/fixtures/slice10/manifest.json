@@ -1,0 +1,8 @@
+{
+  "lastUpdated": 1765000000000,
+  "plugins": [
+    { "pluginId": "p1", "name": "acme-core", "version": "0013", "marketplaceName": "acme-claude", "installationPreference": "available", "marketplaceKind": "account_marketplace" },
+    { "pluginId": "p2", "name": "acme-cost", "version": "0008", "marketplaceName": "acme-claude", "installationPreference": "required", "marketplaceKind": "account_marketplace" },
+    { "pluginId": "p3", "name": "helper-kit", "version": "0041", "marketplaceName": "example-catalog", "installationPreference": "available", "marketplaceKind": "anthropic_catalog" }
+  ]
+}

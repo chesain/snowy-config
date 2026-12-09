@@ -21,6 +21,7 @@ import type { CcRunner } from '../slice4/build.ts';
 import { instructionsOn, INSTRUCTIONS } from './instructions.ts';
 import { skillLinksOn, SKILL_LINKS } from './skills.ts';
 import { hasSlice9Content } from './content.ts';
+import { workOverlayOn } from '../slice10/piece.ts';
 
 export const SLICE9_PIECES = [INSTRUCTIONS, SKILL_LINKS] as const;
 export type Slice9Piece = (typeof SLICE9_PIECES)[number];
@@ -59,6 +60,8 @@ export async function sync(ctx: Slice9Ctx, dryRun: boolean, opts: { rebuild?: bo
     if (driftCount(d)) o.err(`warning: the generated plugin files in ${tilde(paths.repoDir, paths)} differ from content/ (${driftCount(d)} files); run \`snowy gen\` there (or \`snowy sync --rebuild\`)`);
   }
   for (const p of SLICE9_PIECES) code = Math.max(code, slice9On(ctx, p, dryRun));
+  // Slice 10: the work overlay's entries in ~/.claude/settings.json
+  code = Math.max(code, workOverlayOn(ctx, dryRun));
   for (const p of SLICE3_PIECES) {
     if (!featureOn(paths, p)) {
       o.out(`${p}: off, so not synced (\`snowy switch ${p} on\` turns it on)`);

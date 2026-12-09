@@ -1,0 +1,6 @@
+{
+  "env": {
+    "OTEL_EXPORTER_ACME_TAG": "org-default",
+    "OTEL_LOGS_EXPORTER": "otlp"
+  }
+}

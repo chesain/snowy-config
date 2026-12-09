@@ -49,6 +49,10 @@ import { applySlice9, isSlice9Piece, slice9On, sync, update } from '../slice9/sy
 import { hasSlice9Content } from '../slice9/content.ts';
 import { formatSlice9, slice9Status } from '../slice9/doctor.ts';
 import { vendorHerdr } from '../slice9/vendor.ts';
+import { workOverlayOn } from '../slice10/piece.ts';
+import { capture as overlayCapture } from '../slice10/capture.ts';
+import { duplicatesOn } from '../slice10/duplicates.ts';
+import { formatOverlay, overlayStatus } from '../slice10/doctor.ts';
 import { gitExec } from '../git/exec.ts';
 import type { GitExec } from '../git/exec.ts';
 import { applySlice11, hasSlice11Content, isSlice11Piece, slice11Switch, SLICE11_PIECES } from '../slice11/pieces.ts';
@@ -185,6 +189,18 @@ Slice 11, Codex parity and the personal home (each piece covers both Codex homes
   codex-ui           [tui] status_line and notifications from content/codex/tui.toml
   codexp             ~/.local/bin/codexp: codex with CODEX_HOME=~/.codex-personal
   snowy apply slice11 [--dry-run]             every piece above, in that order
+
+Slice 10, the work overlay (local/overlay/, private, never published):
+  snowy overlay capture [--dry-run]           copy today's work entries in ~/.claude/settings.json (those
+                                              naming local/overlay/work-names.txt) into the overlay;
+                                              secret-looking env values stay in place, listed by name
+  snowy switch work-overlay on|off [--dry-run]
+                                              the overlay step of \`snowy sync\`: owns the overlay's entries
+                                              (entries already there are taken over unchanged)
+  snowy switch org-duplicates on|off [--dry-run]
+                                              opt-in: turn off the org-synced copy (<name>@synced) of each
+                                              org plugin that is also installed from its marketplace
+
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -348,8 +364,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive });
         const slice9 = slice9Status(paths, { herdr: ctx.herdr });
         const slice11 = await slice11Doctor(paths);
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar, slice9, slice11 }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths), ...formatSlice9(slice9), ...formatSlice11(slice11, paths)]) o.out(line);
+        const overlay = overlayStatus(paths);
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar, slice9, slice11, overlay }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths), ...formatSlice9(slice9), ...formatSlice11(slice11, paths), ...formatOverlay(overlay)]) o.out(line);
         return 0;
       }
       case 'switch': {
@@ -385,12 +402,17 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await slice11Switch({ ...ctx, env: opts.env ?? process.env }, a1, a2 === 'on', dry);
         }
+        if ((a1 === 'work-overlay' || a1 === 'org-duplicates') && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          if (a2 === 'off') return switchOff(ctx, a1, dry);
+          return a1 === 'work-overlay' ? workOverlayOn(ctx, dry) : duplicatesOn(ctx, dry);
+        }
         if (isSlice7Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', 'instructions', 'skill-links', ...SLICE11_PIECES].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', 'instructions', 'skill-links', ...SLICE11_PIECES, 'work-overlay', 'org-duplicates'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
@@ -462,6 +484,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (!allow(o, p, [])) return 2;
         const env = opts.env ?? process.env;
         return await update({ ...ctx, env, cc: opts.cc, git: opts.git !== undefined ? opts.git : paths.isRealHome ? gitExec(env) : null, relaunch: opts.relaunch });
+      }
+      case 'overlay': {
+        if (a1 !== 'capture' || a2 !== undefined) return usage(o, 'usage: snowy overlay capture [--dry-run]');
+        if (!allow(o, p, ['--dry-run'])) return 2;
+        return overlayCapture(ctx, dry);
       }
       case 'vendor': {
         if (a1 !== 'herdr' || a2 !== undefined) return usage(o, 'usage: snowy vendor herdr [--dry-run]');

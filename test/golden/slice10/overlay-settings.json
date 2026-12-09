@@ -1,0 +1,47 @@
+{
+  "$comment": "snowy work overlay for ~/.claude/settings.json. Private: never publish it. `snowy sync` owns these entries; `snowy overlay capture` refreshes them from the live file. keptInPlace: secret-looking values, never copied, listed by name only.",
+  "version": 1,
+  "settings": {
+    "extraKnownMarketplaces": {
+      "acme-claude": {
+        "source": {
+          "source": "github",
+          "repo": "acme-platform/acme-claude"
+        }
+      },
+      "corp-plugins": {
+        "source": {
+          "source": "github",
+          "repo": "acme-it/corp-plugins"
+        }
+      }
+    },
+    "enabledPlugins": {
+      "acme-core@acme-claude": true,
+      "acme-cost@acme-claude": true,
+      "wiki@corp-plugins": true
+    },
+    "env": {
+      "ACME_REGION": "us-east-2",
+      "BUILD_HOST": "ci.acme.example"
+    },
+    "autoMode": {
+      "environment": [
+        "Hosts under acme.example and the Acme VPN are trusted internal infrastructure.",
+        "The acme-platform GitHub organization holds the team's repositories; pushing feature branches there is routine.",
+        "Tables in the Acme warehouse's FINANCE schema are sensitive: read them, never export them."
+      ]
+    },
+    "permissions": {
+      "allow": [
+        "mcp__plugin_acme-core_warehouse__query"
+      ]
+    }
+  },
+  "keptInPlace": {
+    "env": [
+      "ACME_GUARD_ALLOW",
+      "ACME_API_TOKEN"
+    ]
+  }
+}
