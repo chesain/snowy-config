@@ -4,7 +4,8 @@
 //   ~/.claude/settings.json  one snowy handler per wired event (its own matcher group) and the
 //                            "http://127.0.0.1:*" entry in allowedHttpHookUrls
 //   ~/.codex/hooks.json      one snowy command handler per wired event (its own group, appended
-//                            after herdr's so herdr's trust keys keep their indexes)
+//                            after herdr's so herdr's trust keys keep their indexes); the same
+//                            entries in ~/.codex-personal/hooks.json when that home exists
 //   ~/.local/bin/snowy-hook  the built client (or the sh fallback)
 // Every write is backed up and journaled with the Slice 1 machinery; `off` reverts them.
 import fs from 'node:fs';
@@ -20,6 +21,7 @@ import { CODEX_ASYNC_EVENTS, CODEX_EVENTS } from '../pipeline/codex.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
 import { daemonStop } from '../daemon/control.ts';
 import { buildClient } from './build.ts';
+import { homes as codexHomes } from '../slice11/content.ts';
 import type { Built, CcRunner } from './build.ts';
 
 export const FEATURE = 'pipeline';
@@ -301,10 +303,9 @@ function pipelineOn(ctx: Slice4Ctx, dryRun: boolean): number {
     return 1;
   }
   for (const c of managedConflicts(paths, cfg.port)) o.err(`warning: managed policy ${c.key}: ${c.problem}. snowy does not work around managed settings.`);
-  // read both files first: an unreadable one stops the switch before anything is written
+  // read every file first: an unreadable one stops the switch before anything is written
   readJson(paths.claudeSettings);
-  const codex = fs.existsSync(paths.codexDir);
-  const before = codex ? readJson(paths.codexHooks) : null;
+  const codex = codexHomes(paths).map((h) => ({ ...h, before: fs.existsSync(h.dir) ? readJson(h.hooks) : null }));
 
   const built = buildClient(paths, ctx.cc === undefined ? undefined : ctx.cc, undefined, { plan: dryRun });
   if (built.kind === 'sh') o.err(`warning: pipeline: using the sh + curl fallback client (${built.note}); hooks cost ~15 ms instead of ~3 ms`);
@@ -313,13 +314,19 @@ function pipelineOn(ctx: Slice4Ctx, dryRun: boolean): number {
 
   editSettings(ctx, FEATURE, claudeTransform(cfg.port, paths.hookBinPath, (s) => o.err(`warning: ${s}`)), dryRun);
 
-  if (!codex || !before) {
-    o.out(`pipeline: ${tilde(paths.codexDir, paths)} does not exist (Codex not set up); Codex hooks skipped`);
-    return 0;
+  // the same entries in each Codex home: the work home ($CODEX_HOME) and ~/.codex-personal
+  const changed: typeof codex = [];
+  for (const h of codex) {
+    if (!h.before) {
+      o.out(`pipeline: ${tilde(h.dir, paths)} does not exist (${h.kind === 'work' ? 'Codex not set up' : 'no personal Codex home'}); ${h.kind === 'work' ? 'Codex' : 'its'} hooks skipped`);
+      continue;
+    }
+    const rec = editSettings(ctx, FEATURE, codexTransform(paths.hookBinPath), dryRun, h.hooks);
+    if (rec || (dryRun && codexTransform(paths.hookBinPath)(h.before.data).changed)) changed.push(h);
   }
-  const rec = editSettings(ctx, FEATURE, codexTransform(paths.hookBinPath), dryRun, paths.codexHooks);
-  if (rec || (dryRun && codexTransform(paths.hookBinPath)(before.data).changed)) {
+  if (changed.length) {
     o.out('pipeline: Codex runs new hooks only after you trust them once: open Codex, run /hooks, review the snowy-hook entries and trust them.');
+    for (const h of changed) if (h.kind === 'personal') o.out(`          Each Codex home trusts its own hooks: for ${tilde(h.dir, paths)}, run \`codexp\`, then /hooks there too.`);
     o.out('          (snowy never uses --dangerously-bypass-hook-trust; the command strings stay byte-stable, so this is a one-time step)');
   }
   return 0;

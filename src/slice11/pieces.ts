@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tilde } from '../core/paths.ts';
 import type { Paths } from '../core/paths.ts';
-import { clone, readTextOrNull } from '../core/jsonfile.ts';
+import { clone, readJson, readTextOrNull } from '../core/jsonfile.ts';
+import { isSnowyCodex } from '../slice4/install.ts';
 import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, registerUndo, switchOff, writeEdit } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
@@ -259,6 +260,16 @@ registerUndo('pipeline-envguard', {
   },
 });
 
+/** snowy's PreToolUse entry in a Codex hooks.json (the .env guard needs it; `snowy switch pipeline on` writes it). */
+export function hasPreToolHook(file: string): boolean {
+  try {
+    const groups = readJson(file).data?.hooks?.PreToolUse;
+    return Array.isArray(groups) && groups.some((g: any) => Array.isArray(g?.hooks) && g.hooks.some(isSnowyCodex));
+  } catch {
+    return false;
+  }
+}
+
 // ---------- the switches ----------
 
 /** Run `fn` for each Codex home that exists; a missing home is skipped with a note. */
@@ -286,7 +297,7 @@ async function envOn(ctx: Slice11Ctx, dryRun: boolean): Promise<number> {
   editSettings(ctx, 'codex-env', consumerOn(fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
   const code = eachHome(ctx, 'codex-env', (h) => {
     const c = fileOn(ctx, 'codex-env', h.rules, rules, RULES_MARK, 0o644, dryRun);
-    if (h.kind === 'personal' && !c) o.out(`codex-env: note: ${tilde(h.hooks, paths)} has no snowy hooks, so the .env guard (PreToolUse) does not run in the personal home; its rules file does`);
+    if (h.kind === 'personal' && !c && !hasPreToolHook(h.hooks)) o.out(`codex-env: note: ${tilde(h.hooks, paths)} has no snowy hooks yet (\`snowy switch pipeline on\` adds them), so the .env guard (PreToolUse) does not run in the personal home; its rules file does`);
     return c;
   });
   if (dryRun) o.out('codex-env: would ask a running daemon to re-read its switches');

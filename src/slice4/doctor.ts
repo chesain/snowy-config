@@ -16,13 +16,20 @@ import { latency } from '../core/stats.ts';
 import type { Latency } from '../core/stats.ts';
 import { URL_PATTERN, isSnowyClaude, isSnowyCodex, managedConflicts } from './install.ts';
 import type { PolicyConflict } from './install.ts';
+import { homes as codexHomes } from '../slice11/content.ts';
+import type { Home } from '../slice11/content.ts';
 
 export type Wiring = { file: string; exists: boolean; error?: string; perEvent: Record<string, number>; missing: string[]; duplicated: string[]; wrongPort: string[] };
+
+export type CodexWiring = Wiring & { trust: { trusted: number; known: boolean }; featureOff: boolean };
 
 export type PipelineStatus = {
   port: number;
   claude: Wiring & { allowedHttpHookUrls: 'present' | 'missing' | 'absent' };
-  codex: (Wiring & { trust: { trusted: number; known: boolean }; featureOff: boolean }) | null;
+  /** the work home ($CODEX_HOME, default ~/.codex); null when it does not exist */
+  codex: CodexWiring | null;
+  /** ~/.codex-personal: its folder, and its wiring when it exists (absent when CODEX_HOME is that home) */
+  codexPersonal?: { dir: string; wiring: CodexWiring | null };
   managed: PolicyConflict[];
   client: { path: string; exists: boolean; kind: 'c' | 'sh' | 'other' | null };
   daemon: Pick<DaemonState, 'state' | 'pid' | 'lastAlive' | 'reportedCrash'> & { consumers: any[]; unknownEvents: Record<string, number>; unknownFields: Record<string, number>; events: number; rejected: Record<string, number> };
@@ -56,10 +63,10 @@ function wiring(file: string, events: string[], ours: (h: any) => boolean, port:
 const LABEL = (e: string): string => e.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
 
 /** Trusted snowy entries per Codex's [hooks.state."<file>:<event>:<group>:<handler>"] tables (key format from codex-rs/hooks/src/lib.rs). */
-function codexTrust(paths: Paths, hooks: any): { trusted: number; known: boolean } {
+function codexTrust(home: Home, hooks: any): { trusted: number; known: boolean } {
   let toml = '';
   try {
-    toml = fs.readFileSync(paths.codexConfig, 'utf8');
+    toml = fs.readFileSync(home.config, 'utf8');
   } catch {
     return { trusted: 0, known: false };
   }
@@ -77,8 +84,8 @@ function codexTrust(paths: Paths, hooks: any): { trusted: number; known: boolean
     (Array.isArray(hooks?.[e]) ? hooks[e] : []).forEach((g: any, gi: number) =>
       (Array.isArray(g?.hooks) ? g.hooks : []).forEach((h: any, hi: number) => {
         if (!isSnowyCodex(h)) return;
-        const key = `${paths.codexHooks}:${LABEL(e)}:${gi}:${hi}`;
-        if ([...trusted].some((k) => k.startsWith(paths.codexHooks + ':'))) any = true;
+        const key = `${home.hooks}:${LABEL(e)}:${gi}:${hi}`;
+        if ([...trusted].some((k) => k.startsWith(home.hooks + ':'))) any = true;
         if (trusted.has(key)) n++;
       }),
     );
@@ -122,19 +129,22 @@ export async function pipelineStatus(paths: Paths, opts: { days?: number; now?: 
   } catch {
     /* reported by wiring */
   }
-  let codex: PipelineStatus['codex'] = null;
-  if (fs.existsSync(paths.codexDir)) {
-    const w = wiring(paths.codexHooks, CODEX_EVENTS, isSnowyCodex, null);
+  const codexWiring = (h: Home): CodexWiring | null => {
+    if (!fs.existsSync(h.dir)) return null;
+    const w = wiring(h.hooks, CODEX_EVENTS, isSnowyCodex, null);
     let hooks: any = {};
     try {
-      hooks = readJson(paths.codexHooks).data?.hooks;
+      hooks = readJson(h.hooks).data?.hooks;
     } catch {
       /* in w.error */
     }
-    const toml = readTextOrNull(paths.codexConfig) ?? '';
+    const toml = readTextOrNull(h.config) ?? '';
     const featureOff = /^\s*\[features\][^[]*^\s*hooks\s*=\s*false/ms.test(toml);
-    codex = { ...w, trust: codexTrust(paths, hooks), featureOff };
-  }
+    return { ...w, trust: codexTrust(h, hooks), featureOff };
+  };
+  const [work, personal] = codexHomes(paths);
+  const codex = codexWiring(work);
+  const codexPersonal = personal ? { dir: personal.dir, wiring: codexWiring(personal) } : undefined;
   let kind: PipelineStatus['client']['kind'] = null;
   try {
     const head = Buffer.alloc(4);
@@ -151,6 +161,7 @@ export async function pipelineStatus(paths: Paths, opts: { days?: number; now?: 
     port: cfg.port,
     claude: { ...claudeW, allowedHttpHookUrls: allowed },
     codex,
+    ...(codexPersonal ? { codexPersonal } : {}),
     managed: managedConflicts(paths, cfg.port),
     client: { path: paths.hookBinPath, exists: kind !== null, kind },
     daemon: { state: st.state, pid: st.pid, lastAlive: st.lastAlive, reportedCrash: st.reportedCrash, consumers: h?.consumers ?? [], unknownEvents: h?.unknown_events ?? {}, unknownFields: h?.unknown_fields ?? {}, events: h?.events ?? 0, rejected: h?.rejected ?? {} },
@@ -169,12 +180,17 @@ export function formatPipeline(s: PipelineStatus, paths: Paths): string[] {
   };
   wl(`Claude ${tilde(s.claude.file, paths)}`, s.claude, CLAUDE_COMMAND_EVENTS.length + CLAUDE_HTTP_EVENTS.length);
   if (s.claude.perEvent.PreToolUse) out.push(`    allowedHttpHookUrls "${URL_PATTERN}": ${s.claude.allowedHttpHookUrls}`);
-  if (s.codex) {
-    wl(`Codex ${tilde(s.codex.file, paths)}`, s.codex, CODEX_EVENTS.length);
-    const wired = CODEX_EVENTS.length - s.codex.missing.length;
-    if (wired) out.push(`    trust: ${s.codex.trust.known ? `${s.codex.trust.trusted}/${wired} snowy entries trusted in config.toml [hooks.state]` : 'not readable from config.toml; check /hooks in Codex'}${s.codex.trust.trusted < wired ? ' (approve them once in Codex: /hooks)' : ''}`);
-    if (s.codex.featureOff) out.push('    WARNING: [features] hooks = false in config.toml; Codex runs no hooks');
-  } else out.push('  Codex: ~/.codex not found; skipped');
+  const codexHome = (label: string, c: CodexWiring, open: string): void => {
+    wl(`${label} ${tilde(c.file, paths)}`, c, CODEX_EVENTS.length);
+    const wired = CODEX_EVENTS.length - c.missing.length;
+    if (wired) out.push(`    trust: ${c.trust.known ? `${c.trust.trusted}/${wired} snowy entries trusted in config.toml [hooks.state]` : `not readable from config.toml; check /hooks in ${open}`}${c.trust.trusted < wired ? ` (approve them once in ${open}: /hooks)` : ''}`);
+    if (c.featureOff) out.push('    WARNING: [features] hooks = false in config.toml; Codex runs no hooks');
+  };
+  if (s.codex) codexHome('Codex', s.codex, 'Codex');
+  else out.push('  Codex: ~/.codex not found; skipped');
+  if (s.codexPersonal?.wiring) codexHome('Codex (personal)', s.codexPersonal.wiring, `\`codexp\``);
+  else if (s.codexPersonal) out.push(`  Codex (personal): ${tilde(s.codexPersonal.dir, paths)} not found; skipped`);
+  if (s.codex && s.codexPersonal?.wiring) out.push('    (each Codex home trusts its own hooks: /hooks in each)');
   for (const c of s.managed) out.push(`  MANAGED POLICY ${c.key}: ${c.problem}`);
   out.push(`  client ${tilde(s.client.path, paths)}: ${s.client.exists ? (s.client.kind === 'c' ? 'C client' : s.client.kind === 'sh' ? 'sh + curl fallback' : 'unknown file') : 'not installed'}`);
   const d = s.daemon;

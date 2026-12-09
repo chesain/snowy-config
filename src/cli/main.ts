@@ -114,6 +114,7 @@ Slice 3, workflow commands (snowy switch <piece> on|off [--dry-run]):
 Slice 4, event pipeline (shadow: snowy observes beside the existing hooks):
   snowy switch pipeline on|off [--dry-run]    build and install ~/.local/bin/snowy-hook, add snowy's
                                               hooks to ~/.claude/settings.json and ~/.codex/hooks.json
+                                              (and ~/.codex-personal/hooks.json when that home exists)
   snowy apply slice4 [--dry-run]              the same as \`snowy switch pipeline on\`
   snowy daemon start|stop|restart|status [--json]   the event daemon (hooks start it on demand)
   snowy doctor --bench [--json]               replay 200 fixture events; p95 must be < 50 ms

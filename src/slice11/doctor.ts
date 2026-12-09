@@ -1,15 +1,14 @@
 // The Slice 11 part of `snowy doctor`: each Codex piece's state in each home (read-only).
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { readJson, readTextOrNull } from '../core/jsonfile.ts';
+import { readTextOrNull } from '../core/jsonfile.ts';
 import { featureOn } from '../core/journal.ts';
 import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import type { ConsumerState } from '../daemon/control.ts';
 import { blockLines, findBlock, findConflicts } from '../slice3/toml.ts';
 import type { CodexBlock } from '../slice3/toml.ts';
-import { isSnowyCodex } from '../slice4/install.ts';
 import { denyPaths, exists, homes, PERMS_CONFLICTS, permsBlock, rulesText, RULES_MARK, tuiBlockFor } from './content.ts';
-import { CODEXP_MARK, codexpText, keptTrust, SLICE11_PIECES, staleItems, trustGone, untrustTables } from './pieces.ts';
+import { CODEXP_MARK, codexpText, hasPreToolHook, keptTrust, SLICE11_PIECES, staleItems, trustGone, untrustTables } from './pieces.ts';
 
 type BlockState = 'on' | 'off' | 'outdated' | 'damaged' | 'conflict';
 type FileState = 'current' | 'missing' | 'outdated' | 'not-ours';
@@ -49,15 +48,6 @@ function fileState(file: string, want: string, mark: string): FileState {
   if (t === null) return 'missing';
   if (t === want) return 'current';
   return t.startsWith(mark) ? 'outdated' : 'not-ours';
-}
-
-function hasPreToolHook(file: string): boolean {
-  try {
-    const groups = readJson(file).data?.hooks?.PreToolUse;
-    return Array.isArray(groups) && groups.some((g: any) => Array.isArray(g?.hooks) && g.hooks.some(isSnowyCodex));
-  } catch {
-    return false;
-  }
 }
 
 export async function slice11Status(paths: Paths): Promise<Slice11Status> {
