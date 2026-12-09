@@ -1,0 +1,215 @@
+// herdr sidebar tokens for the session tree (docs/04 §Surfaces, herdr row). herdr's sidebar can't
+// nest, so each agent pane gets display-only tokens through `pane.report_metadata`:
+//   snowy_kind   the kind glyph: ◆ Claude, ◇ Codex, ◈ other, ⑂ a fork
+//   snowy_unrev  unreviewed turns, e.g. "●3" (cleared when 0)
+//   snowy_sort   the session's place in snowy's tree order, for `agent.view.set` sorting
+// Transport (herdr 0.9.5, protocol 22): newline-delimited JSON over the unix socket
+// ~/.config/herdr/herdr.sock; request {"id","method","params"}, reply {"id","result"} or
+// {"id","error":{code,message}}. `source` + `seq`: for one source herdr ignores a report whose seq
+// is <= the last accepted one, so seq is time-based and survives a daemon restart.
+// Sources (checked 2026-12-08): https://raw.githubusercontent.com/herdrdev/herdr/v0.9.5/docs/next/website/src/content/docs/socket-api.mdx
+// (§pane.report_metadata, "Use seq when a hook may send updates out of order") and `herdr api schema --json`
+// (PaneReportMetadataParams: pane_id, source required; tokens max 16, names ^[A-Za-z0-9_-]{1,32}$; seq uint64).
+import net from 'node:net';
+import path from 'node:path';
+import fs from 'node:fs';
+import type { Paths } from '../core/paths.ts';
+
+export const TOKEN_SOURCE = 'snowy';
+export const TOKEN_NAMES = ['snowy_kind', 'snowy_unrev', 'snowy_sort'] as const;
+export type Tokens = Record<(typeof TOKEN_NAMES)[number], string | null>;
+
+/** Sends one report; resolves true when herdr accepted it. Injectable (tests use a fake socket). */
+export type TokenSink = {
+  report: (pane: string, tokens: Tokens) => Promise<boolean>;
+  close?: () => void;
+  /** called when herdr's connection drops: herdr does not keep reported tokens across a server restart */
+  onReset?: (fn: () => void) => void;
+};
+
+/** herdr's socket for this snowy home: $HERDR_SOCKET_PATH in the real home, else ~/.config/herdr/herdr.sock. */
+export function herdrSocketPath(paths: Paths, env: NodeJS.ProcessEnv = {}): string {
+  const fromEnv = env.HERDR_SOCKET_PATH;
+  if (paths.isRealHome && fromEnv && path.isAbsolute(fromEnv)) return fromEnv;
+  return path.join(paths.home, '.config', 'herdr', 'herdr.sock');
+}
+
+/** A monotonically increasing seq that also stays above any seq an earlier daemon sent. */
+export function seqClock(now: () => number = Date.now): () => number {
+  let last = 0;
+  return () => {
+    last = Math.max(last + 1, now() * 1000);
+    return last;
+  };
+}
+
+type Pending = { resolve: (ok: boolean) => void; timer: NodeJS.Timeout };
+
+/** A small persistent NDJSON client. Fails soft: no socket, no tokens; it retries after retryMs. */
+export class HerdrTokenClient implements TokenSink {
+  socketPath: string;
+  private sock: net.Socket | null = null;
+  private connecting: Promise<net.Socket | null> | null = null;
+  private pending = new Map<string, Pending>();
+  private buf = '';
+  private n = 0;
+  private downUntil = 0;
+  private seq: () => number;
+  retryMs: number;
+  timeoutMs: number;
+  stats = { sent: 0, ok: 0, failed: 0, unavailable: 0 };
+  lastError: string | null = null;
+  private resets: (() => void)[] = [];
+
+  constructor(socketPath: string, opts: { retryMs?: number; timeoutMs?: number; seq?: () => number } = {}) {
+    this.socketPath = socketPath;
+    this.retryMs = opts.retryMs ?? 30_000;
+    this.timeoutMs = opts.timeoutMs ?? 1500;
+    this.seq = opts.seq ?? seqClock();
+  }
+
+  private connect(): Promise<net.Socket | null> {
+    if (this.sock && !this.sock.destroyed) return Promise.resolve(this.sock);
+    if (Date.now() < this.downUntil) return Promise.resolve(null);
+    if (this.connecting) return this.connecting;
+    // checked before the promise exists: clearing `connecting` inside a synchronous executor
+    // would run before the assignment below and leave a settled null promise cached forever
+    if (!fs.existsSync(this.socketPath)) {
+      this.downUntil = Date.now() + this.retryMs;
+      this.lastError = 'no herdr socket';
+      return Promise.resolve(null);
+    }
+    this.connecting = new Promise((resolve) => {
+      const s = net.connect(this.socketPath);
+      const fail = (e: any): void => {
+        this.lastError = e?.code ?? String(e?.message ?? e);
+        this.downUntil = Date.now() + this.retryMs;
+        s.destroy();
+        this.connecting = null;
+        resolve(null);
+      };
+      s.setTimeout(this.timeoutMs, () => fail(new Error('connect timeout')));
+      s.once('error', fail);
+      s.once('connect', () => {
+        s.setTimeout(0);
+        s.removeListener('error', fail);
+        s.on('error', (e: any) => {
+          this.lastError = e?.code ?? String(e?.message ?? e);
+        });
+        s.on('close', () => {
+          for (const [, p] of this.pending) {
+            clearTimeout(p.timer);
+            p.resolve(false);
+          }
+          this.pending.clear();
+          this.sock = null;
+          for (const fn of this.resets) fn();
+        });
+        s.setEncoding('utf8');
+        s.on('data', (c: string) => this.onData(c));
+        s.unref();
+        this.sock = s;
+        this.connecting = null;
+        resolve(s);
+      });
+    });
+    return this.connecting;
+  }
+
+  private onData(c: string): void {
+    this.buf += c;
+    let i: number;
+    while ((i = this.buf.indexOf('\n')) >= 0) {
+      const line = this.buf.slice(0, i);
+      this.buf = this.buf.slice(i + 1);
+      let msg: any;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const p = this.pending.get(String(msg?.id));
+      if (!p) continue;
+      this.pending.delete(String(msg.id));
+      clearTimeout(p.timer);
+      if (msg.error) this.lastError = `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim();
+      p.resolve(!msg.error && msg.result !== undefined);
+    }
+  }
+
+  /** The request a report sends (exported shape for tests). */
+  request(id: string, pane: string, tokens: Tokens): any {
+    return { id, method: 'pane.report_metadata', params: { pane_id: pane, source: TOKEN_SOURCE, tokens, seq: this.seq() } };
+  }
+
+  async report(pane: string, tokens: Tokens): Promise<boolean> {
+    const s = await this.connect();
+    if (!s) {
+      this.stats.unavailable++;
+      return false;
+    }
+    const id = `snowy-${process.pid}-${++this.n}`;
+    this.stats.sent++;
+    const ok = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        this.lastError = 'no reply';
+        resolve(false);
+      }, this.timeoutMs);
+      this.pending.set(id, { resolve, timer });
+      s.write(JSON.stringify(this.request(id, pane, tokens)) + '\n');
+    });
+    if (ok) this.stats.ok++;
+    else this.stats.failed++;
+    return ok;
+  }
+
+  onReset(fn: () => void): void {
+    this.resets.push(fn);
+  }
+
+  close(): void {
+    this.sock?.destroy();
+    this.sock = null;
+  }
+}
+
+/** Remembers what each pane last got, so only changes are sent; clears panes whose session ended. */
+export class TokenSync {
+  sink: TokenSink;
+  private last = new Map<string, string>();
+
+  constructor(sink: TokenSink) {
+    this.sink = sink;
+    // a new herdr connection may be a restarted herdr with no tokens: send everything again
+    sink.onReset?.(() => this.last.clear());
+  }
+
+  /** desired: pane → tokens. Panes that had tokens and are no longer desired get every token cleared. */
+  async sync(desired: Map<string, Tokens>): Promise<number> {
+    let sent = 0;
+    const jobs: Promise<void>[] = [];
+    for (const [pane, tokens] of desired) {
+      const sig = JSON.stringify(tokens);
+      if (this.last.get(pane) === sig) continue;
+      this.last.set(pane, sig);
+      jobs.push(
+        this.sink.report(pane, tokens).then((ok) => {
+          if (ok) sent++;
+          else this.last.delete(pane); // retry next time
+        }),
+      );
+    }
+    for (const pane of [...this.last.keys()]) {
+      if (desired.has(pane)) continue;
+      this.last.delete(pane);
+      jobs.push(
+        this.sink.report(pane, { snowy_kind: null, snowy_unrev: null, snowy_sort: null }).then((ok) => {
+          if (ok) sent++;
+        }),
+      );
+    }
+    await Promise.all(jobs);
+    return sent;
+  }
+}

@@ -1,0 +1,12 @@
+snowy · ~/code/Atlas · 5 sessions · 1 needs you          [g][t][!]
+
+⎇ feat/turn-review · worktree · ↑3
+◆         claude  wire Stop hook        ● working    t7
+├╴↳       Explore                       ✓ done
+├╴↳       test-runner                   ● running
+│   ◆     ⑂ fork  try sqlite            ○ idle       t2
+├┄┄┄╯     forked here                                t5
+      ◇   codex  second-opinion review  ▲ needs you  t1
+
+⎇ fix/statusline · worktree             ▸ 1 session  ✓ done
+⎇ main · ↓2                             ▸ 1 session  ○ idle

@@ -29,6 +29,11 @@ import type { ScanTools } from '../scan/tools.ts';
 import { applySlice5, turnsSwitch } from '../slice5/install.ts';
 import { formatTurns, turnsStatus } from '../slice5/doctor.ts';
 import { gcCommand, turnsCommand } from '../turns/cli.ts';
+import { treeCommand } from '../tree/command.ts';
+import { realRunners } from '../tree/actions.ts';
+import type { Runner } from '../tree/actions.ts';
+import { applySlice8, treeSwitch } from '../slice8/install.ts';
+import { formatTree, treeStatus } from '../slice8/doctor.ts';
 
 export const VERSION = '0.1.0';
 
@@ -95,6 +100,18 @@ Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of t
                                               --all: every refs/snowy/* ref and every turn record
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
+
+Slice 8, session tree:
+  snowy tree [--compact]                      the session graph (g) and tree (t); Enter focuses a
+                                              session's pane or opens a turn's diff, r reviews,
+                                              ! needs me, / search, s subagents, q quit
+  snowy tree --once [--json] [--compact] [--width N] [--color|--no-color]
+                                              one frame (or the tree as JSON) for scripts
+  snowy tree --summary                        one short line (herdr's tab bar)
+  snowy tree review [--pane ID]               open the latest turn of a herdr pane's session in VS Code
+  snowy switch tree on|off [--dry-run]        sessions consumer on, herdr plugin linked, herdr's
+                                              prefix+d key and tab-bar summary moved from agent-board
+  snowy apply slice8 [--dry-run]              the same as \`snowy switch tree on\`
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -135,12 +152,17 @@ export type MainOpts = {
   cc?: CcRunner | null;
   /** PATH lookup, process runner and HTTP for scans and reviews; default: real ones only in the real home */
   scanTools?: ScanTools | null;
+  /** how tmux and `code` run for `snowy tree`; null = never. Default: real only in the real home */
+  tmux?: Runner | null;
+  code?: Runner | null;
+  /** the node binary herdr's config.toml entries run (default: this process's) */
+  node?: string;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -222,11 +244,16 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr, reviewTools: toolsFor(paths, (opts.env ?? process.env).PATH, opts.scanTools) });
         const pipeline = await pipelineStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
         const turns = await turnsStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths)]) o.out(line);
+        const tree = await treeStatus(paths, ctx.now ? ctx.now() : new Date());
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, tree }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatTree(tree, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
+        if (a1 === 'tree' && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await treeSwitch({ ...ctx, env: opts.env ?? process.env, node: opts.node }, a2 === 'on', dry);
+        }
         if (a1 === 'pipeline' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await pipelineSwitch({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, a2 === 'on', dry);
@@ -248,6 +275,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return cleanupCcdeck(ctx, dry);
       }
       case 'apply': {
+        if (a1 === 'slice8' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry);
+        }
         if (a1 === 'slice4' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry);
@@ -256,7 +287,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice5(ctx, dry);
         }
-        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5 [--dry-run]');
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice8 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -266,11 +297,12 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (p.args.length > 1) return usage(o, 'install takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
         return (
-          applySlice1(ctx, dry) ||
+          (applySlice1(ctx, dry) ||
           applySlice2(ctx, dry) ||
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
-          applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry) ||
-          (await applySlice5(ctx, dry))
+          applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry)) ||
+          (await applySlice5(ctx, dry)) ||
+          (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry))
         );
       }
       case 'plans': {
@@ -337,6 +369,18 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           return backupRestore(ctx, a2, dry);
         }
         return usage(o, 'usage: snowy backup list | snowy backup restore <id>');
+      }
+      case 'tree': {
+        if (!allow(o, p, ['--once', '--json', '--compact', '--width', '--summary', '--color', '--no-color', '--pane'])) return 2;
+        const env = opts.env ?? process.env;
+        const injected = opts.stdout !== undefined;
+        return await treeCommand(
+          paths,
+          o,
+          p.args.slice(1),
+          { once: p.flags.has('--once'), json: p.flags.has('--json'), compact: p.flags.has('--compact'), summary: p.flags.has('--summary'), color: p.flags.has('--color'), noColor: p.flags.has('--no-color'), width: p.values.get('--width'), pane: p.values.get('--pane') },
+          { env, runners: realRunners(paths, { herdr: ctx.herdr, ...(opts.tmux !== undefined ? { tmux: opts.tmux } : {}), ...(opts.code !== undefined ? { code: opts.code } : {}) }), now: ctx.now ?? (() => new Date()), stdin: injected ? undefined : process.stdin, stdout: injected ? undefined : process.stdout },
+        );
       }
       case 'daemon': {
         const env = opts.env ?? process.env;

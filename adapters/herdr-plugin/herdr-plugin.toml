@@ -1,0 +1,44 @@
+# snowy's herdr plugin (Slice 8): the session tree in a side pane, and review actions.
+# Linked, not installed: `snowy switch tree on` runs `herdr plugin link <repo>/adapters/herdr-plugin`;
+# `snowy switch tree off` runs `herdr plugin unlink snowy`.
+# Manifest format: herdr 0.9.5 plugin v1
+# (https://raw.githubusercontent.com/herdrdev/herdr/v0.9.5/docs/next/website/src/content/docs/plugins.mdx,
+# checked 2026-12-08). Commands are argv arrays, not shell strings; they run with this folder as
+# their working directory, so `sh snowy.sh` finds the launcher next to this file.
+id = "snowy"
+name = "snowy"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Session tree for Claude Code and Codex: repo, worktree, session, fork and subagent, with unreviewed turns."
+platforms = ["linux", "macos"]
+
+# The compact tree view in a narrow side pane (about 44 columns; resize the split to taste).
+# A split pane stays open: Enter focuses a session's pane and the tree keeps running.
+[[panes]]
+id = "tree"
+title = "snowy tree"
+placement = "split"
+command = ["sh", "snowy.sh", "tree", "--compact"]
+
+# The graph view as a popup, like the old agent-board popup.
+[[panes]]
+id = "graph"
+title = "snowy graph"
+placement = "popup"
+width = "96%"
+height = "86%"
+command = ["sh", "snowy.sh", "tree"]
+
+[[actions]]
+id = "open-tree"
+title = "snowy: open the session tree beside this pane"
+description = "Open the compact session tree as a split to the right."
+contexts = ["workspace"]
+command = ["sh", "snowy.sh", "herdr-open-tree"]
+
+[[actions]]
+id = "review"
+title = "snowy: review this session's latest turn in VS Code"
+description = "Open the newest unreviewed turn of the focused pane's session as a diff in VS Code."
+contexts = ["workspace"]
+command = ["sh", "snowy.sh", "tree", "review"]

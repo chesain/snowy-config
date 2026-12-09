@@ -1,0 +1,15 @@
+snowy · 5 sessions · 1 needs you   [g][t][!]
+
+⎇ feat/turn-review · wt · ↑3 · 2 to review
+◆         claude  wire Stop ho… ● working
+├╴↳       Explore               ✓ done
+├╴↳       test-runner           ● running
+●         t6  +12 −3
+│   ◆     ⑂ fork  try sqlite    ○ idle
+│   ○     t1  —
+●┄┄┄╯     forked here · t5  +3 −1
+│     ◇   codex  second-opinio… ▲ needs you
+○         t1–t4 folded ✓
+
+⎇ fix/statusline · wt           ▸ 1 session
+⎇ main · ↓2                     ▸ 1 session
