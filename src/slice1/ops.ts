@@ -46,6 +46,7 @@ export function loadSettings(ctx: Ctx, file: string = ctx.paths.claudeSettings):
 }
 
 /** Back up the file, check it still has the bytes snowy read, write the new text, journal the edit. */
+/** `details.mode` is the file's permission bits, which undo restores: a caller's details can't override it. */
 export function writeEdit(ctx: Ctx, file: string, feature: string, read: string | null, after: string, mode: number, details: any): JournalRecord {
   const { paths } = ctx;
   const name = tilde(file, paths);
@@ -53,7 +54,7 @@ export function writeEdit(ctx: Ctx, file: string, feature: string, read: string 
   const b = saveBackup(paths, id, file);
   if (b.sha !== sha256(read)) throw new Error(`${name} changed while snowy was reading it; nothing written`);
   atomicWrite(file, after, { mode, expectSha: b.sha });
-  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(after), details: { feature, action: 'on', mode: b.mode, ...details } };
+  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(after), details: { feature, action: 'on', ...details, mode: b.mode } };
   appendRecord(paths, rec);
   ctx.o.out(`${feature}: wrote ${name} (journal ${id})`);
   return rec;
