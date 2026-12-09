@@ -67,6 +67,7 @@ test('apply slice11 writes the golden configs for both homes, the rules files an
   assert.match(read(work(home)), /"~\/notes\/vault\/\*\*" = "deny"/);
   assert.doesNotMatch(read(personal(home)), /notes\/vault/);
   assert.match(r.out, /personal home; its rules file does/);
+  assert.match(r.out, /codex-trust: remove from ~\/.codex\/config.toml: \[projects\."~"\], \[projects\."~\/code"\]/, 'paths are shown with ~');
   const again = await run11(home, ['apply', 'slice11']);
   assert.equal(again.code, 0, again.err);
   assert.doesNotMatch(again.out, /wrote/, 'a second apply changes nothing');

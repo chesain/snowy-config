@@ -89,7 +89,12 @@ function cutOn(ctx: Ctx, piece: Slice11Piece, h: Home, pick: (text: string) => {
       const { tables, keys } = pick(t);
       if (!tables.length && !keys.length) return null;
       const r = cutLines(t, tables, keys);
-      const labels = r.cuts.map((c) => c.label).join(', ');
+      const home = ctx.paths.home;
+      const labels = r.cuts
+        .map((c) => c.label)
+        .join(', ')
+        .replaceAll(`"${home}/`, '"~/')
+        .replaceAll(`"${home}"`, '"~"');
       return { text: r.text, details: { part: 'codex11-cut', piece, home: h.kind, cuts: r.cuts, what: `${piece}: removed ${labels} (${h.kind} home)` }, summary: [`${piece}: remove from ${tilde(h.config, ctx.paths)}: ${labels}`] };
     },
     dryRun,
