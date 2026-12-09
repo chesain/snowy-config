@@ -1,7 +1,7 @@
 {
   "name": "snowy",
   "version": "0.1.0",
-  "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, typed as /snowy:<command>",
+  "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, turn, typed as /snowy:<command>",
   "author": {
     "name": "snowy-config"
   },

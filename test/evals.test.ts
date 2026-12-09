@@ -10,6 +10,10 @@ import { caseProblems, checkSuite, parseCaseYaml } from '../src/review/evals.ts'
 import type { EvalRunner } from '../src/review/evals.ts';
 import { SKILLS, checkRepo, writeRepo } from '../src/slice3/gen.ts';
 
+// one positive (1 run) and one near-miss (2 runs) per command skill
+const CASES = SKILLS.length * 2;
+const SESSIONS = SKILLS.length * 3;
+
 /** A copy of this repo's content/ in a temp folder, with the plugins generated from it. */
 function repoCopy(edit?: (dir: string) => void): string {
   const dir = tempDir('snowy-repo-');
@@ -25,7 +29,7 @@ test('evals: every snowy skill has a positive and a near-miss case, and the suit
   const s = checkSuite(ROOT);
   assert.deepEqual(s.problems, []);
   assert.deepEqual(s.cases.filter((c) => c.problems.length).map((c) => [c.name, c.problems]), []);
-  assert.equal(s.cases.length, 14);
+  assert.equal(s.cases.length, CASES);
   for (const k of SKILLS) {
     const pos = s.cases.find((c) => c.skill === k && c.kind === 'positive')!;
     const near = s.cases.find((c) => c.skill === k && c.kind === 'near-miss')!;
@@ -110,7 +114,7 @@ test("evals: snowy's rules catch graders that can't see the skill, collisions, u
   assert.deepEqual(by('tasks-command'), ["grader skill-loaded: its pattern does not match the generated tasks SKILL.md, so it can't see the skill load"]);
   assert.deepEqual(by('review-near-miss'), [
     "a near-miss prompt is phrased the way a user would type it: no slash command, no 'snowy'",
-    ...['plan', 'tasks', 'execute', 'validate', 'push', 'ask'].map((o) => `grader not-invoked: input_match also matches snowy:${o}`),
+    ...SKILLS.filter((k) => k !== 'review').map((o) => `grader not-invoked: input_match also matches snowy:${o}`),
     'grader not-invoked: needs arm: both, so it scores in a two-arm run',
   ]);
   assert.deepEqual(by('push-command'), ['execution.disallowed_tools must include Bash: a trigger test never runs commands or edits files', 'execution.max_turns must be 3 or less: a trigger test needs only the first turn']);
@@ -142,11 +146,11 @@ test('snowy evals: lists and checks; --run passes the documented flags to a fake
   const list = await run(home, ['evals'], { env });
   assert.equal(list.code, 0, list.err);
   assert.match(list.out, /^ok {4}ask-command {10}positive  ×1  \/snowy:ask what does git rebase --onto do\?$/m);
-  assert.match(list.out, /evals: 14 cases, structure ok; a run is 21 Claude sessions/);
+  assert.match(list.out, new RegExp(`evals: ${CASES} cases, structure ok; a run is ${SESSIONS} Claude sessions`));
   assert.match(list.out, /claude plugin eval plugins\/claude-plugin --no-publish --ablation none --output-dir ~\/\.local\/state\/snowy\/evals\/20261208T120000 --report /);
   const j = JSON.parse((await run(home, ['evals', '--json'], { env })).out);
   assert.equal(j.ok, true);
-  assert.equal(j.cases.length, 14);
+  assert.equal(j.cases.length, CASES);
   assert.deepEqual(j.command.slice(0, 7), ['claude', 'plugin', 'eval', 'plugins/claude-plugin', '--no-publish', '--ablation', 'none']);
 
   const calls: [string, string[], string][] = [];
@@ -159,7 +163,7 @@ test('snowy evals: lists and checks; --run passes the documented flags to a fake
   assert.equal(calls.length, 1);
   assert.equal(calls[0][2], ROOT);
   assert.deepEqual(calls[0][1].slice(-4), ['--output-dir', path.join(home, '.local', 'state', 'snowy', 'evals', '20261208T120000'), '--report', path.join(home, '.local', 'state', 'snowy', 'evals', '20261208T120000', 'report.html')]);
-  assert.match(ran.err, /evals: running 14 cases \(21 sessions\)/);
+  assert.match(ran.err, new RegExp(`evals: running ${CASES} cases \\(${SESSIONS} sessions\\)`));
   const failing = await run(home, ['evals', '--run'], { env, evalRunner: async () => 1 });
   assert.equal(failing.code, 1, "the eval's exit code comes back");
 

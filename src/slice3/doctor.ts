@@ -7,7 +7,7 @@ import type { Paths } from '../core/paths.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
 import { tilde } from '../core/paths.ts';
 import { frontmatter } from '../slice2/doctor.ts';
-import { checkRepo, CLAUDE_PLUGIN_DIR, CODEX_PLUGIN_DIR, driftCount, MARKETPLACE, PLUGIN_ID } from './gen.ts';
+import { checkRepo, CLAUDE_PLUGIN_DIR, CODEX_PLUGIN_DIR, driftCount, MARKETPLACE, PLUGIN_ID, SKILLS } from './gen.ts';
 import type { Drift } from './gen.ts';
 import { claudeMarketplaceEntry, codexAgentStates, codexPluginBlock, CODEX_TABLES } from './pieces.ts';
 import type { AgentFileState } from './pieces.ts';
@@ -92,8 +92,8 @@ export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
     const parts = [R.drift.missing.length && `${R.drift.missing.length} missing`, R.drift.changed.length && `${R.drift.changed.length} changed`, R.drift.extra.length && `${R.drift.extra.length} extra`].filter(Boolean);
     out.push(`   ${ok(n === 0)}  generated plugin files in ${t(paths.repoDir)}: ${n === 0 ? 'match content/' : `${parts.join(', ')}; run \`snowy gen\``}`);
   }
-  out.push(`   ${ok(R.claudeSkills === 7 && R.claudeManual === 7)}  Claude plugin skills: ${R.claudeSkills} (${R.claudeManual} run only when typed)`);
-  out.push(`   ${ok(R.codexSkills === 7 && R.codexExplicit === 7)}  Codex plugin skills: ${R.codexSkills} (${R.codexExplicit} with implicit invocation off)`);
+  out.push(`   ${ok(R.claudeSkills === SKILLS.length && R.claudeManual === SKILLS.length)}  Claude plugin skills: ${R.claudeSkills} (${R.claudeManual} run only when typed)`);
+  out.push(`   ${ok(R.codexSkills === SKILLS.length && R.codexExplicit === SKILLS.length)}  Codex plugin skills: ${R.codexSkills} (${R.codexExplicit} with implicit invocation off)`);
   const c = r.claude;
   out.push(`   ${ok(c.marketplace === 'ours')}  Claude extraKnownMarketplaces["${MARKETPLACE}"]: ${c.marketplace === 'ours' ? `this repo (${t(paths.repoDir)})` : c.marketplace === 'other' ? 'points somewhere else' : 'absent'}`);
   out.push(`   ${ok(c.enabled === 'true')}  Claude enabledPlugins["${PLUGIN_ID}"]: ${c.enabled}`);

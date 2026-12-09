@@ -60,6 +60,9 @@ import { formatSlice11, slice11Doctor } from '../slice11/doctor.ts';
 import { statsCommand } from '../stats/cmd.ts';
 import { evalsCommand, realEvalRunner } from '../review/evals.ts';
 import type { EvalRunner } from '../review/evals.ts';
+import { NEW_AGENTS, newTask } from '../new/new.ts';
+import type { NewAgent } from '../new/new.ts';
+import { turnLastCommand } from '../turnpane/last.ts';
 
 export const VERSION = '0.1.0';
 
@@ -201,6 +204,15 @@ Slice 10, the work overlay (local/overlay/, private, never published):
                                               opt-in: turn off the org-synced copy (<name>@synced) of each
                                               org plugin that is also installed from its marketplace
 
+Slice 12, additions:
+  snowy new <task> [--agent claude|codex] [--base <ref>] [--no-agent] [--dry-run]
+                                              a branch and worktree named after the task, in herdr's
+                                              worktrees folder (~/.herdr/worktrees/<repo>/<task>); inside
+                                              herdr also a pane there with the agent started; outside,
+                                              the cd and agent command to run (the tree's n key does the same)
+  snowy turns last --session <id> [--json]    a session's newest turn record, and whether snowy records
+                                              turns (the Claude pane /snowy:turn shows it)
+
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -278,8 +290,8 @@ export type MainOpts = {
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace', '--turn']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild', '--recalibrate', '--apply', '--run']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--replace', '--turn', '--agent', '--session']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--rebuild', '--recalibrate', '--apply', '--run', '--no-agent']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -418,6 +430,19 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
         return a2 === 'on' ? switchOn(ctx, a1 as Feature, dry) : switchOff(ctx, a1 as Feature, dry);
       }
+      case 'new': {
+        if (!allow(o, p, ['--agent', '--base', '--no-agent', '--dry-run'])) return 2;
+        const task = p.args.slice(1).join(' ').trim();
+        const agent = p.values.get('--agent') ?? 'claude';
+        if (!task || !NEW_AGENTS.includes(agent as NewAgent)) return usage(o, 'usage: snowy new <task> [--agent claude|codex] [--base <ref>] [--no-agent] [--dry-run]');
+        const env = opts.env ?? process.env;
+        const git = opts.git !== undefined ? opts.git : gitExec(env);
+        if (!git) return usage(o, 'snowy new needs git');
+        const r = await newTask({ task, agent: agent as NewAgent, base: p.values.get('--base'), noAgent: p.flags.has('--no-agent'), dryRun: dry, cwd: opts.cwd ?? process.cwd(), env, paths, git, herdr: ctx.herdr });
+        // what was done goes to stdout; a refusal or failure (the last line) to stderr
+        r.lines.forEach((line, i) => (r.code !== 0 && i === r.lines.length - 1 ? o.err : o.out)(line));
+        return r.code;
+      }
       case 'cleanup': {
         if (a1 !== 'ccdeck' || a2 !== undefined) return usage(o, 'usage: snowy cleanup ccdeck [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
@@ -531,6 +556,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         return envCommand(o, cwd, p.args.slice(1), p.flags.has('--json'));
       }
       case 'turns': {
+        if (a1 === 'last') {
+          if (!allow(o, p, ['--json', '--session'])) return 2;
+          if (p.args.length > 2) return usage(o, 'usage: snowy turns last --session <id> [--json]');
+          return await turnLastCommand(o, paths, p.values.get('--session'), p.flags.has('--json'));
+        }
         if (!allow(o, p, ['--json', '--repo', '--unreviewed', '--all'])) return 2;
         if (p.dashdash && a1 !== 'diff') return usage(o, '`--` is only valid for `snowy turns diff`');
         if (a1 === 'review' && p.args.length === 2 && !p.flags.has('--all')) {

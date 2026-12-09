@@ -8,7 +8,7 @@
     {
       "name": "snowy",
       "source": "./plugins/claude-plugin",
-      "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, typed as /snowy:<command>",
+      "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, turn, typed as /snowy:<command>",
       "category": "development"
     }
   ]
