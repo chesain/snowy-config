@@ -1,0 +1,9 @@
+caveman	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	2d9a159619205a175577d6540b1ed64fd73d83b1
+herdr	third-party, from `herdr --skill` 0.9.5 (Apache-2.0)	2be0d86d481d1bb29c62e11ef37b78d27d01b478
+investigate-first	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	c20174862b4748fc26ce55192a8431e9ef662947
+lean-build	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	47bc09c3509d7f58f0f890836ab7f382987fd487
+llm-artifact	personal	d39433f3e18eb1b025e18edee09e8c53c28d5e3c
+migration	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	b1066e51b4e7cb9a943554a98c3810653ccff059
+safe-refactor	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	49fd11fcfa4fd63ab175380ed8f80b992090e5e4
+surgical-patch	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	f7316a9431eff84811b6fd100af70e6984751c91
+verify-and-stop	third-party, JuliusBrussee/caveman@4c7c112 (Apache-2.0)	daaaceac55b83384dc3685c3b946699b9bc29331

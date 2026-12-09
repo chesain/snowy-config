@@ -1,0 +1,106 @@
+{
+  "//": "Every skill in content/skills/<name>/ that `snowy sync` links into ~/.agents/skills and ~/.claude/skills. Third-party skills are verbatim copies pinned to a commit; `tree` is the git tree SHA of the folder, which snowy checks. `snowy vendor herdr` refreshes the herdr entry from `herdr --skill`.",
+  "version": 1,
+  "skills": {
+    "caveman": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/caveman",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "2d9a159619205a175577d6540b1ed64fd73d83b1",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "herdr": {
+      "source": "https://github.com/herdrdev/herdr",
+      "path": "skills/herdr",
+      "commit": "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01",
+      "tag": "v0.9.5",
+      "tree": "2be0d86d481d1bb29c62e11ef37b78d27d01b478",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/herdr/LICENSE"
+      ],
+      "vendoredFrom": "herdr --skill",
+      "herdrVersion": "0.9.5"
+    },
+    "investigate-first": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/investigate-first",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "c20174862b4748fc26ce55192a8431e9ef662947",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "lean-build": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/lean-build",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "47bc09c3509d7f58f0f890836ab7f382987fd487",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "llm-artifact": {
+      "source": "personal"
+    },
+    "migration": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/migration",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "b1066e51b4e7cb9a943554a98c3810653ccff059",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "safe-refactor": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/safe-refactor",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "49fd11fcfa4fd63ab175380ed8f80b992090e5e4",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "surgical-patch": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/surgical-patch",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "f7316a9431eff84811b6fd100af70e6984751c91",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    },
+    "verify-and-stop": {
+      "source": "https://github.com/JuliusBrussee/caveman",
+      "path": "skills/verify-and-stop",
+      "commit": "4c7c11220067ba4496d62dbeb5329cefced6f0dc",
+      "tree": "daaaceac55b83384dc3685c3b946699b9bc29331",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "content/licenses/caveman/LICENSE",
+        "content/licenses/caveman/NOTICE",
+        "content/licenses/caveman/LICENSE-MIT"
+      ]
+    }
+  }
+}
