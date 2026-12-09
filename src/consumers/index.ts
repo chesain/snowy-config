@@ -1,0 +1,8 @@
+// The consumers the daemon loads. Later slices add theirs here (one import, one list entry).
+import type { Consumer } from '../daemon/bus.ts';
+import { logConsumer } from './log.ts';
+import { fixturesConsumer } from './fixtures.ts';
+
+export function builtinConsumers(): Consumer[] {
+  return [logConsumer(), fixturesConsumer()];
+}

@@ -463,7 +463,7 @@ test('help lists the slice2 pieces', async () => {
   const r = await run(tempDir('h-'), ['--help']);
   for (const p of ['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin']) assert.match(r.out, new RegExp(`^  ${p} `, 'm'));
   assert.match(r.out, /snowy apply slice2 \[--dry-run\]/);
-  assert.match(r.out, /snowy install \[--dry-run\] +apply every implemented slice \(slice1, then slice2\)/);
+  assert.match(r.out, /snowy install \[--dry-run\] +apply every implemented slice, in order/);
   const bad = await run(tempDir('h-'), ['switch', 'nope', 'on']);
   assert.equal(bad.code, 2);
   assert.match(bad.err, /herdr-plugin/);

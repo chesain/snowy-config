@@ -1,0 +1,56 @@
+[
+  {
+    "v": 1,
+    "id": "<ulid>",
+    "ts": "2026-12-08T12:00:00.000Z",
+    "seq": 1,
+    "agent": "codex",
+    "agent_version": "0.174.0",
+    "event": "subagent.stop",
+    "native": "SubagentStop",
+    "session": {
+      "id": "019a0b1c-0000-7d2e-8f3a-333333333333",
+      "source": null,
+      "transcript": "/Users/dev/.codex/sessions/2026/12/08/rollout-2026-12-08T10-00-00-019a0b1c-0000-7d2e-8f3a-333333333333.jsonl"
+    },
+    "turn": {
+      "n": 1,
+      "id": "019a0b1c-0000-7d2e-8f3a-444444444444"
+    },
+    "subagent": {
+      "id": "019a0b1c-0000-7d2e-8f3a-555555555555",
+      "type": "worker",
+      "transcript": "/Users/dev/.codex/sessions/2026/12/08/rollout-sub.jsonl"
+    },
+    "cwd": "/Users/dev/proj",
+    "repo": {
+      "root": "/Users/dev/proj",
+      "worktree": "/Users/dev/proj",
+      "branch": "main",
+      "key": "97a2bce72c51"
+    },
+    "tool": null,
+    "term": {
+      "herdr_pane": "w1:p2",
+      "iterm_session": null,
+      "tmux_pane": null,
+      "tty": null
+    },
+    "timing": {
+      "client_start": "2026-12-08T11:59:59.995Z",
+      "recv": "2026-12-08T12:00:00.000Z"
+    },
+    "detail": {
+      "model": "gpt-6-astra",
+      "permission_mode": "default",
+      "stop_hook_active": false
+    },
+    "text": {
+      "last_assistant_message": {
+        "sha": "ecbbe3a035598ad3",
+        "len": 33
+      }
+    },
+    "unknown": []
+  }
+]

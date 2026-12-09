@@ -41,12 +41,21 @@ export type Paths = {
   herdrPluginConfigDir: string;
   /** Postman bootstrap leftovers in the home folder */
   postmanLeftovers: string[];
-  /** Codex's home ($CODEX_HOME, default ~/.codex), its config.toml and its custom agents folder */
+  /** Codex's home ($CODEX_HOME, default ~/.codex), its config.toml, hooks.json and custom agents folder */
   codexDir: string;
   codexConfig: string;
+  codexHooks: string;
   codexAgentsDir: string;
   /** Claude Code's record of the marketplaces it has fetched (read-only) */
   knownMarketplaces: string;
+  /** Slice 4 (event pipeline): daemon socket, port and pid files */
+  runtimeDir: string;
+  /** ~/.local/bin/snowy-hook, the hook client */
+  hookBinPath: string;
+  /** gitignored folder in the code repo where the C client is built */
+  buildDir: string;
+  /** $XDG_CONFIG_HOME/snowy/pipeline.json (port, consumer switches) */
+  pipelineConfig: string;
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -87,6 +96,19 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
   const configHome = xdg('XDG_CONFIG_HOME', path.join(home, '.config'));
   const dataHome = xdg('XDG_DATA_HOME', path.join(home, '.local', 'share'));
   const stateHome = xdg('XDG_STATE_HOME', path.join(home, '.local', 'state'));
+  // Runtime: SNOWY_RUNTIME_DIR, else $XDG_RUNTIME_DIR/snowy, else $TMPDIR/snowy-$UID (the hook
+  // client resolves it the same way). A trial home never falls back to the real one; it uses
+  // SNOWY_RUNTIME_DIR wherever it points (tests need short socket paths), else a folder inside it.
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const tmp = env.TMPDIR && path.isAbsolute(env.TMPDIR) ? env.TMPDIR : os.tmpdir();
+  const runtimeDir =
+    env.SNOWY_RUNTIME_DIR && path.isAbsolute(env.SNOWY_RUNTIME_DIR)
+      ? path.resolve(env.SNOWY_RUNTIME_DIR)
+      : env.XDG_RUNTIME_DIR && path.isAbsolute(env.XDG_RUNTIME_DIR) && (isRealHome || inside(env.XDG_RUNTIME_DIR, home))
+        ? path.join(env.XDG_RUNTIME_DIR, 'snowy')
+        : isRealHome
+          ? path.join(tmp, `snowy-${uid}`)
+          : path.join(home, '.local', 'run', 'snowy');
   const dataDir = path.join(dataHome, 'snowy');
   const claudeDir = path.join(home, '.claude');
   // The managed policy file is a system path. In a sandboxed home it is looked up
@@ -123,8 +145,13 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     postmanLeftovers: [path.join(home, 'AGENTS.md'), path.join(home, 'postman')],
     codexDir,
     codexConfig: path.join(codexDir, 'config.toml'),
+    codexHooks: path.join(codexDir, 'hooks.json'),
     codexAgentsDir: path.join(codexDir, 'agents'),
     knownMarketplaces: path.join(claudeDir, 'plugins', 'known_marketplaces.json'),
+    runtimeDir,
+    hookBinPath: path.join(home, '.local', 'bin', 'snowy-hook'),
+    buildDir: path.join(REPO_DIR, 'build'),
+    pipelineConfig: path.join(configHome, 'snowy', 'pipeline.json'),
   };
 }
 

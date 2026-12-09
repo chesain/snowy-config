@@ -1,0 +1,11 @@
+{
+  "session_id": "5f1c2d3e-0000-4a6b-9c8d-111111111111",
+  "prompt_id": "9a8b7c6d-0000-4e5f-8a9b-222222222222",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-proj/5f1c2d3e-0000-4a6b-9c8d-111111111111.jsonl",
+  "cwd": "/Users/dev/proj",
+  "scratchpad_dir": "/Users/dev/.claude/scratch/5f1c2d3e-0000-4a6b-9c8d-111111111111",
+  "permission_mode": "default",
+  "hook_event_name": "StopFailure",
+  "error": "rate_limit",
+  "error_details": "SECRET-ERROR-fixture 429"
+}

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
 import { ENV_BLOCK } from '../src/slice1/envmask.ts';
 import { ATTRIBUTION_BLOCK } from '../src/slice2/pieces.ts';
+import { claudeTransform } from '../src/slice4/install.ts';
 
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
 const link = (home: string): string => path.join(home, '.local', 'bin', 'snowy');
@@ -114,23 +115,25 @@ test('env-mask --dry-run writes nothing and shows the plan', async () => {
   assert.deepEqual(snapshot(home), before);
 });
 
-test('install is apply slice1 then apply slice2: same files, same dry-run output', async () => {
+test('install is apply slice1, slice2, then slice4: same files, same dry-run output', async () => {
   const a = makeHome({ leftovers: true });
   const b = makeHome({ leftovers: true });
-  const da = (await run(a, ['apply', 'slice1', '--dry-run'])).out + (await run(a, ['apply', 'slice2', '--dry-run'])).out;
+  const da = (await run(a, ['apply', 'slice1', '--dry-run'])).out + (await run(a, ['apply', 'slice2', '--dry-run'])).out + (await run(a, ['apply', 'slice4', '--dry-run'])).out;
   const db = await run(b, ['install', '--dry-run']);
   assert.equal(db.out.replaceAll(b, '~H'), da.replaceAll(a, '~H'));
   assert.equal((await run(b, ['install'])).code, 0);
   const golden = JSON.parse(GOLDEN);
   golden.attribution = { pr: '' };
-  assert.equal(readSettings(b), JSON.stringify(golden, null, 2) + '\n');
+  // Slice 4 adds its hooks and allowedHttpHookUrls on top (its own golden file is in slice4.test.ts)
+  const withPipeline = claudeTransform(47615, path.join(b, '.local', 'bin', 'snowy-hook'))(golden).data;
+  assert.equal(readSettings(b), JSON.stringify(withPipeline, null, 2) + '\n');
   assert.equal(fs.readFileSync(md(b), 'utf8'), ENV_BLOCK + '\n\n' + ATTRIBUTION_BLOCK.text + '\n');
   assert.equal(fs.readlinkSync(link(b)), BIN);
   assert.equal(exists(b, '.agents-deck'), false);
   const order = journalLines(b).map((l) => JSON.parse(l)).map((x) => x.details.feature ?? x.op);
-  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution']);
+  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution', 'pipeline', 'pipeline']);
   const help = await run(b, ['--help']);
-  assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice \(slice1, then slice2\)/);
+  assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice, in order/);
   // second install: nothing new
   const n = journalLines(b).length;
   assert.equal((await run(b, ['install'])).code, 0);
