@@ -1,0 +1,76 @@
+// A throwaway home shaped like the real one after Slices 1–8, for Slice 9: CLAUDE.md with the
+// personal section and the env, attribution and turns blocks; AGENTS.md with the turns block;
+// the kept skills as real folders in ~/.agents/skills (llm-artifact's copy differing in one
+// line, as the real one does), relative links in ~/.claude/skills, claude.ai's synced/
+// folder, and the skills CLI's lock. Values are synthetic; the repo is this checkout.
+import fs from 'node:fs';
+import path from 'node:path';
+import { FIX, ROOT, envFor, makeHome, run, tempDir } from './helpers.ts';
+import type { RunResult } from './helpers.ts';
+import type { MainOpts } from '../src/cli/main.ts';
+import { ENV_BLOCK } from '../src/slice1/envmask.ts';
+import { ATTRIBUTION_BLOCK } from '../src/slice2/pieces.ts';
+import { TURNS_BLOCK } from '../src/slice5/install.ts';
+
+export const S9 = path.join(FIX, 'slice9');
+export const SAMPLE_OVERLAY = path.join(S9, 'overlay');
+export const PERSONAL = fs.readFileSync(path.join(ROOT, 'content', 'instructions', 'personal', 'claude.md'), 'utf8');
+export const KEPT = fs.readdirSync(path.join(ROOT, 'content', 'skills')).filter((n) => !n.startsWith('snowy-') && !n.startsWith('_') && fs.statSync(path.join(ROOT, 'content', 'skills', n)).isDirectory()).sort();
+export const THIRD_PARTY = KEPT.filter((n) => n !== 'llm-artifact');
+
+/** Today's ~/.claude/CLAUDE.md: the personal section, then the three feature blocks. */
+export const CLAUDE_MD = `${PERSONAL}\n${ENV_BLOCK}\n\n${ATTRIBUTION_BLOCK.text}\n\n${TURNS_BLOCK.text}\n`;
+export const AGENTS_MD = `${TURNS_BLOCK.text}\n`;
+
+const write = (file: string, text: string): void => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+
+export function lockFor(names: string[]): string {
+  const skills: Record<string, any> = {};
+  for (const n of names) skills[n] = { source: 'example/skills', sourceType: 'github', sourceUrl: 'https://example.invalid/skills.git', skillPath: `skills/${n}/SKILL.md`, skillFolderHash: '0'.repeat(40), installedAt: '2026-09-30T16:53:49.890Z', updatedAt: '2026-09-30T16:53:49.890Z' };
+  return JSON.stringify({ version: 3, skills, dismissed: { findSkillsPrompt: true }, lastSelectedAgents: ['claude-code', 'codex'] }, null, 2) + '\n';
+}
+
+export type S9Opts = { claudeMd?: string | null; agentsMd?: string | null; llmArtifactSame?: boolean; codex?: boolean };
+
+export function makeSlice9Home(opts: S9Opts = {}): string {
+  const home = makeHome();
+  if (opts.claudeMd !== null) write(path.join(home, '.claude', 'CLAUDE.md'), opts.claudeMd ?? CLAUDE_MD);
+  if (opts.codex !== false) {
+    write(path.join(home, '.codex', 'config.toml'), 'model = "gpt-test"\n');
+    if (opts.agentsMd !== null) write(path.join(home, '.codex', 'AGENTS.md'), opts.agentsMd ?? AGENTS_MD);
+  }
+  const agents = path.join(home, '.agents', 'skills');
+  const claude = path.join(home, '.claude', 'skills');
+  fs.mkdirSync(claude, { recursive: true });
+  for (const n of KEPT) {
+    fs.cpSync(path.join(ROOT, 'content', 'skills', n), path.join(agents, n), { recursive: true });
+    fs.symlinkSync(`../../.agents/skills/${n}`, path.join(claude, n));
+  }
+  if (!opts.llmArtifactSame) {
+    const md = path.join(agents, 'llm-artifact', 'SKILL.md');
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace(/`~\/Obsidian-Vault\/LLM Artifacts\/`[^\n]*/, '`/Users/someone/Obsidian-Vault/LLM Artifacts/`'));
+  }
+  write(path.join(claude, 'synced', 'bucket-1', 'pdf', 'SKILL.md'), '---\nname: pdf\ndescription: synthetic\n---\n');
+  write(path.join(home, '.agents', '.skill-lock.json'), lockFor(THIRD_PARTY));
+  return home;
+}
+
+/** Environment with this checkout as the repo and no overlay (or the given one). */
+export const env9 = (home: string, overlay: string = path.join(home, 'no-overlay')): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: ROOT, SNOWY_OVERLAY_DIR: overlay });
+
+export const run9 = (home: string, argv: string[], opts: Partial<MainOpts> & { overlay?: string } = {}): Promise<RunResult> => run(home, argv, { env: env9(home, opts.overlay), herdr: null, ...opts });
+
+/** A minimal repo with linked skills only, for refusal tests (no plugin sources, no routing). */
+export function skillRepo(skills: Record<string, Record<string, string>>, lock: any, extra: Record<string, string> = {}): string {
+  const dir = tempDir('repo9-');
+  write(path.join(dir, 'content', 'skills', 'remove.txt'), '# none\nold-skill\n');
+  for (const [name, files] of Object.entries(skills)) for (const [rel, text] of Object.entries(files)) write(path.join(dir, 'content', 'skills', name, rel), text);
+  for (const [rel, text] of Object.entries(extra)) write(path.join(dir, rel), text);
+  write(path.join(dir, 'snowy.lock'), JSON.stringify({ version: 1, skills: lock }, null, 2) + '\n');
+  return dir;
+}
+
+export const skillMd = (name: string): string => `---\nname: ${name}\ndescription: Synthetic ${name} skill.\n---\n\n# ${name}\n`;
