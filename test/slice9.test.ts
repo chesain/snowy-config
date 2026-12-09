@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, journalLines, snapshot, tempDir } from './helpers.ts';
-import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, run9 } from './slice9-helpers.ts';
+import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, PERSONAL_SKILL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, personalRepo, run9 } from './slice9-helpers.ts';
 import { genCodexAgents } from '../src/slice3/gen.ts';
 
 const claudeMd = (h: string): string => fs.readFileSync(path.join(h, '.claude', 'CLAUDE.md'), 'utf8');
@@ -16,11 +16,12 @@ const linkOf = (p: string): string | null => (fs.lstatSync(p, { throwIfNoEntry: 
 const homeState = (h: string): Record<string, string> => snapshot(h, (rel) => rel === '.local' || rel.startsWith('.local/'));
 
 test('slice9 1. --dry-run writes nothing, not even the journal', async () => {
-  const home = makeSlice9Home();
+  const repo = personalRepo();
+  const home = makeSlice9Home({ repo });
   const before = snapshot(home);
   let out = '';
-  for (const argv of [['sync', '--dry-run'], ['sync', '--dry-run', '--replace', 'llm-artifact'], ['apply', 'slice9', '--dry-run'], ['switch', 'instructions', 'on', '--dry-run'], ['switch', 'skill-links', 'on', '--dry-run', '--replace', 'llm-artifact'], ['switch', 'instructions', 'off', '--dry-run'], ['switch', 'skill-links', 'off', '--dry-run']]) {
-    const r = await run9(home, argv);
+  for (const argv of [['sync', '--dry-run'], ['sync', '--dry-run', '--replace', PERSONAL_SKILL], ['apply', 'slice9', '--dry-run'], ['switch', 'instructions', 'on', '--dry-run'], ['switch', 'skill-links', 'on', '--dry-run', '--replace', PERSONAL_SKILL], ['switch', 'instructions', 'off', '--dry-run'], ['switch', 'skill-links', 'off', '--dry-run']]) {
+    const r = await run9(home, argv, { repo });
     out += r.out + r.err;
   }
   assert.deepEqual(snapshot(home), before);
@@ -30,19 +31,20 @@ test('slice9 1. --dry-run writes nothing, not even the journal', async () => {
 });
 
 test('slice9 2. first sync on a home like the real one: markers only, links, a refusal for the differing copy', async () => {
-  const home = makeSlice9Home();
-  const refused = await run9(home, ['sync']);
+  const repo = personalRepo();
+  const home = makeSlice9Home({ repo });
+  const refused = await run9(home, ['sync'], { repo });
   assert.equal(refused.code, 1);
-  assert.match(refused.err, /~\/\.agents\/skills\/llm-artifact is a folder that differs from content\/ \(SKILL\.md \(differs\)\)/);
-  assert.match(refused.err, /--replace llm-artifact/);
+  assert.match(refused.err, new RegExp(`~/\\.agents/skills/${PERSONAL_SKILL} is a folder that differs from content/ \\(SKILL\\.md \\(differs\\)\\)`));
+  assert.match(refused.err, new RegExp(`--replace ${PERSONAL_SKILL}`));
   // the instructions piece still ran; the skills were left exactly as they were
   assert.equal(claudeMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n${CLAUDE_MD.slice(PERSONAL.length)}`);
   assert.equal(agentsMd(home), AGENTS_MD, 'Codex gets no generated instructions today');
-  for (const n of KEPT) assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), null);
-  const ok = await run9(home, ['sync', '--replace', 'llm-artifact']);
+  for (const n of [...KEPT, PERSONAL_SKILL]) assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), null);
+  const ok = await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo });
   assert.equal(ok.code, 0, ok.err);
-  for (const n of KEPT) {
-    assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), path.join(ROOT, 'content', 'skills', n));
+  for (const n of [...KEPT, PERSONAL_SKILL]) {
+    assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), path.join(repo, 'content', 'skills', n));
     assert.equal(linkOf(path.join(home, '.claude', 'skills', n)), `../../.agents/skills/${n}`, 'the existing Claude links stay');
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', n, 'SKILL.md')), `${n} resolves through both links`);
   }
@@ -52,21 +54,22 @@ test('slice9 2. first sync on a home like the real one: markers only, links, a r
 });
 
 test('slice9 3. a second sync changes nothing; on → off is byte-identical (switches, then uninstall)', async () => {
-  const home = makeSlice9Home();
+  const repo = personalRepo();
+  const home = makeSlice9Home({ repo });
   const before = homeState(home);
-  assert.equal((await run9(home, ['sync', '--replace', 'llm-artifact'])).code, 0);
+  assert.equal((await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo })).code, 0);
   const n = journalLines(home).length;
-  const again = await run9(home, ['sync']);
+  const again = await run9(home, ['sync'], { repo });
   assert.equal(again.code, 0, again.err);
   assert.equal(journalLines(home).length, n, 'second sync journals nothing');
   assert.match(again.out, /instructions: ~\/\.claude\/CLAUDE\.md is current/);
   assert.match(again.out, /skill-links: nothing to change/);
-  for (const piece of ['skill-links', 'instructions']) assert.equal((await run9(home, ['switch', piece, 'off'])).code, 0);
+  for (const piece of ['skill-links', 'instructions']) assert.equal((await run9(home, ['switch', piece, 'off'], { repo })).code, 0);
   assert.deepEqual(homeState(home), before);
   // and once more through uninstall
-  assert.equal((await run9(home, ['sync', '--replace', 'llm-artifact'])).code, 0);
+  assert.equal((await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo })).code, 0);
   assert.notDeepEqual(homeState(home), before);
-  assert.equal((await run9(home, ['uninstall'])).code, 0);
+  assert.equal((await run9(home, ['uninstall'], { repo })).code, 0);
   assert.deepEqual(homeState(home), before);
 });
 
@@ -86,7 +89,7 @@ test('slice9 4. a fresh home: CLAUDE.md is made, folders made for the links go a
 });
 
 test('slice9 5. a user edit since the sync is kept', async () => {
-  const home = makeSlice9Home({ llmArtifactSame: true });
+  const home = makeSlice9Home();
   assert.equal((await run9(home, ['sync'])).code, 0);
   // an edit outside the block: a content change still updates the block, and the edit stays
   fs.appendFileSync(path.join(home, '.claude', 'CLAUDE.md'), '\nMy own line.\n');
@@ -121,7 +124,7 @@ test('slice9 6. refusals: an unowned file, folder or link in a link spot stops s
     { what: /a folder that differs from content\/ \(extra\.md \(only here\)\)/, make: (spot) => fs.writeFileSync(path.join(spot, 'extra.md'), 'mine\n') },
   ];
   for (const c of cases) {
-    const home = makeSlice9Home({ llmArtifactSame: true });
+    const home = makeSlice9Home();
     const spot = path.join(home, '.agents', 'skills', 'caveman');
     c.make(spot);
     const before = snapshot(home);
@@ -141,7 +144,7 @@ test('slice9 6. refusals: an unowned file, folder or link in a link spot stops s
 });
 
 test('slice9 7. sync refreshes the Slice 3 pieces that are on and leaves switched-off ones off', async () => {
-  const home = makeSlice9Home({ llmArtifactSame: true });
+  const home = makeSlice9Home();
   assert.equal((await run9(home, ['apply', 'slice3'])).code, 0);
   const dir = path.join(home, '.codex', 'agents');
   const [first] = genCodexAgents(ROOT);
@@ -158,28 +161,29 @@ test('slice9 7. sync refreshes the Slice 3 pieces that are on and leaves switche
 });
 
 test('slice9 8. doctor: drift per target before and after, with layers', async () => {
-  const home = makeSlice9Home({ llmArtifactSame: true });
-  const pre = JSON.parse((await run9(home, ['doctor', '--json'])).out).slice9;
+  const repo = personalRepo();
+  const home = makeSlice9Home({ repo, personalSame: true });
+  const pre = JSON.parse((await run9(home, ['doctor', '--json'], { repo })).out).slice9;
   assert.equal(pre.available, true);
   const by = (s: any, t: string) => s.targets.find((x: any) => x.target === t);
   assert.equal(by(pre, '~/.claude/CLAUDE.md').drift, 1);
   assert.equal(by(pre, '~/.codex/AGENTS.md').drift, 0);
-  assert.equal(by(pre, '~/.agents/skills').drift, KEPT.length);
+  assert.equal(by(pre, '~/.agents/skills').drift, KEPT.length + 1);
   assert.equal(by(pre, '~/.claude/skills').drift, 0, 'the relative Claude links already resolve through ~/.agents/skills');
   assert.ok(pre.total > 0);
-  assert.equal((await run9(home, ['sync'])).code, 0);
-  const text = (await run9(home, ['doctor'])).out;
+  assert.equal((await run9(home, ['sync'], { repo })).code, 0);
+  const text = (await run9(home, ['doctor'], { repo })).out;
   assert.match(text, /^Source of truth \(Slice 9\)/m);
   assert.match(text, /ok {4}~\/\.claude\/CLAUDE\.md: drift 0 \(block current\)/);
   assert.match(text, /content\/instructions\/personal\/claude\.md {2}\[personal\] {2}in the block/);
   assert.match(text, /snowy:turns block {2}\[core\] {2}owned by `snowy switch turns`/);
   assert.match(text, /caveman {2}\[third-party, JuliusBrussee\/caveman@4c7c112 \(Apache-2\.0\)\] {2}linked/);
-  assert.match(text, /llm-artifact {2}\[personal\] {2}linked/);
+  assert.match(text, new RegExp(`${PERSONAL_SKILL} {2}\\[personal\\] {2}linked`));
   assert.match(text, /ok {4}total drift 0/);
 });
 
 test('slice9 9. the skills CLI lock keeps entries snowy does not link; off puts its entries back in place', async () => {
-  const home = makeSlice9Home({ llmArtifactSame: true });
+  const home = makeSlice9Home();
   const text = lockFor(['other-skill', ...THIRD_PARTY]);
   fs.writeFileSync(path.join(home, '.agents', '.skill-lock.json'), text);
   assert.equal((await run9(home, ['switch', 'skill-links', 'on'])).code, 0);

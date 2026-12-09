@@ -1,7 +1,8 @@
 // Slice 11's base, read from content/codex/ (both Codex homes) plus the work overlay
-// (local/overlay/codex/, the work home only), and the fragments generated from it.
+// (local/overlay/codex/: the work home only, except untrust.txt, which applies to both),
+// and the fragments generated from it.
 //   deny.txt     paths the `snowy` permission profile makes unreadable
-//   untrust.txt  [projects."<path>"] trust entries to drop
+//   untrust.txt  [projects."<path>"] trust entries to drop (entries whose folder is gone go too)
 //   stale.txt    dotted keys Codex no longer reads
 //   tui.toml     snowy's keys in [tui] (status line, notifications)
 //   snowy.rules  the execpolicy rules file copied to <home>/rules/snowy.rules
@@ -46,10 +47,13 @@ function required(paths: Paths, name: string): string {
   return t;
 }
 
-/** A list from content/codex/<name>, plus the overlay's for the work home; de-duplicated, in order. */
+/** Overlay lists that apply to both homes: dropping a trust entry adds no work information to the personal home. */
+const BOTH_HOMES = new Set(['untrust.txt']);
+
+/** A list from content/codex/<name>, plus the overlay's (the work home's only, unless BOTH_HOMES); de-duplicated, in order. */
 export function list(paths: Paths, name: string, kind: HomeKind): string[] {
   const base = lines(required(paths, name));
-  const extra = kind === 'work' ? lines(readTextOrNull(overlayFile(paths, name))) : [];
+  const extra = kind === 'work' || BOTH_HOMES.has(name) ? lines(readTextOrNull(overlayFile(paths, name))) : [];
   return [...new Set([...base, ...extra])];
 }
 

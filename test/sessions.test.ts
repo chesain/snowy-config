@@ -197,6 +197,9 @@ test('backfill on start: claude roster and Codex index fill the graph; a session
   const codexDir = paths.codexDir;
   writeRollout(path.join(codexDir, 'sessions'), CX, { cwd: WT });
   fs.writeFileSync(path.join(codexDir, 'session_index.jsonl'), JSON.stringify({ id: CX, thread_name: 'from codex', updated_at: '2026-12-08T11:00:00.000000Z' }) + '\n');
+  // the personal Codex home (codexp) keeps its own index and rollouts, with the same layout
+  writeRollout(path.join(paths.codexPersonalDir, 'sessions'), CX_FORK, { cwd: WT });
+  fs.writeFileSync(path.join(paths.codexPersonalDir, 'session_index.jsonl'), JSON.stringify({ id: CX_FORK, thread_name: 'from codexp', updated_at: '2026-12-08T11:00:00.000000Z' }) + '\n');
   // a persisted Claude session the roster no longer lists
   fs.mkdirSync(sessionsDir(paths.stateDir), { recursive: true });
   const gone = { key: `claude:${CL_FORK2}`, agent: 'claude', id: CL_FORK2, title: null, status: 'idle', waiting: null, model: null, cwd: WT, started: '2026-12-08T09:00:00.000Z', updated: '2026-12-08T11:00:00.000Z', turns: 1, turn_open: false, unreviewed: 0, terminal: { herdr_pane: null, tmux_pane: null, tty: null }, background: false, source: null, forked_from: null, subagents: [], repo: null, transcript: null, agent_version: null, origin: 'hooks' };
@@ -218,6 +221,8 @@ test('backfill on start: claude roster and Codex index fill the graph; a session
   assert.equal(t.sessions[`claude:${CL}`].origin, 'claude-agents');
   assert.equal(t.sessions[`claude:${CL}`].repo!.worktree, WT);
   assert.equal(t.sessions[`codex:${CX}`].title, 'from codex');
+  assert.equal(t.sessions[`codex:${CX_FORK}`].title, 'from codexp', 'the personal home is backfilled too');
+  assert.equal(c.stats().backfill.codex, 2);
   assert.equal(t.sessions[`claude:${CL_FORK2}`].status, 'ended', 'not in the live roster any more');
   assert.equal(c.stats().backfill.claude, 1);
   await c.stop!();

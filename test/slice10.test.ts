@@ -40,7 +40,7 @@ test('slice10 1. capture writes the golden overlay; a second capture is a no-op;
 });
 
 test('slice10 2. the empty-diff property: capture, then sync, on a home shaped like the real one changes 0 bytes', async () => {
-  const home = makeSlice10Home({ home: makeSlice9Home({ llmArtifactSame: true }) });
+  const home = makeSlice10Home({ home: makeSlice9Home() });
   const ov = makeOverlay();
   assert.equal((await run10(home, ov, ['overlay', 'capture'])).code, 0);
   const before = doctorJson(home, ov);
@@ -224,7 +224,7 @@ test('slice10 7. org-duplicates is opt-in: sync leaves the synced copies alone; 
 });
 
 test('slice10 8. dry runs write nothing, journal included', async () => {
-  const home = makeSlice10Home({ home: makeSlice9Home({ llmArtifactSame: true }) });
+  const home = makeSlice10Home({ home: makeSlice9Home() });
   const ov = makeOverlay();
   const doc = golden();
   doc.settings.env.ACME_PROFILE = 'dev';

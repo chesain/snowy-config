@@ -267,7 +267,8 @@
     "postman@anthropic-plugin-directory": true,
     "postman@claude-plugins-official": true,
     "example-plugin@example-marketplace": true,
-    "other-plugin@example-marketplace": false
+    "other-plugin@example-marketplace": false,
+    "read-aloud@local-plugins": true
   },
   "effortLevel": "high",
   "statusLine": {

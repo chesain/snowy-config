@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { envFor, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
+import { envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
 import { SLICE11_PIECES } from '../src/slice11/pieces.ts';
 
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
@@ -30,6 +30,9 @@ function home11(opts: { personal?: boolean; work?: string } = {}): string {
     '.codex/config.toml': fill(opts.work ?? WORK, home),
     '.codex/plugins/cache/example-market/kept/1.0.0/hooks/hooks.json': '{}\n',
     'code/alpha/.codex/hooks.json': '{}\n',
+    // the other trusted folders exist too (codex-trust drops entries whose folder is gone)
+    'code/beta/README.md': 'beta\n',
+    'code/gamma/README.md': 'gamma\n',
   });
   if (opts.personal !== false) write(home, { '.codex-personal/config.toml': fill(PERSONAL, home) });
   return home;
@@ -194,10 +197,44 @@ test('doctor shows each piece per home, before and after', async () => {
   const text = (await run11(home, ['doctor'])).out;
   assert.match(text, /Slice 11, Codex parity and the personal home:/);
   assert.match(text, /permission profile: on \(default_permissions = "snowy"; denies ~\/.codex\*\/auth.json/);
+  assert.match(text, /\.env: rules\/snowy\.rules current \(forbids `snowy env --reveal`\)/);
   // a checkout without content/codex (the fixture repo) still gets a doctor report
   const plain = await run(home, ['doctor']);
   assert.equal(plain.code, 0);
   assert.match(plain.out, /Slice 11[^\n]*\n  not available: missing/);
+});
+
+test('codex-trust: entries whose folder is gone go in both homes; the overlay list applies to both; off puts them back', async () => {
+  const home = home11();
+  fs.rmSync(path.join(home, 'code', 'beta'), { recursive: true });
+  fs.rmSync(path.join(home, 'code', 'gamma'), { recursive: true });
+  const overlay = tempDir('overlay11-');
+  write(overlay, { 'codex/untrust.txt': '# synthetic\n~/code/alpha\n', 'codex/deny.txt': '~/notes/work/**\n' });
+  const env = envFor(home, { SNOWY_REPO_DIR: ROOT, SNOWY_OVERLAY_DIR: overlay });
+  const w0 = read(work(home));
+  const p0 = read(personal(home));
+  const doc = JSON.parse((await run(home, ['doctor', '--json'], { env })).out).slice11;
+  assert.deepEqual(doc.homes[0].trust, { drop: ['~/code/alpha', '~', '~/code', '~/code/beta'], keep: [], gone: ['~/code/beta'] });
+  assert.deepEqual(doc.homes[1].trust, { drop: ['~', '~/code/gamma'], keep: [], gone: ['~/code/gamma'] });
+  assert.match((await run(home, ['doctor'], { env })).out, /to drop: ~\/code\/alpha, ~, ~\/code, ~\/code\/beta \(folder gone\)/);
+  const dry = await run(home, ['switch', 'codex-trust', 'on', '--dry-run'], { env });
+  assert.equal(read(work(home)), w0);
+  assert.match(dry.out, /\(folder gone: ~\/code\/beta\)/);
+  assert.match(dry.out, /\(folder gone: ~\/code\/gamma\)/);
+  const r = await run(home, ['switch', 'codex-trust', 'on'], { env });
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(read(work(home)), /^\[projects\./m, 'the work home keeps no trust entry here');
+  assert.doesNotMatch(read(personal(home)), /^\[projects\./m, "the personal home's ~ and gone gamma go");
+  assert.doesNotMatch(read(personal(home)), /notes\/work/, "the overlay's deny list stays work-only");
+  const recs = journalLines(home).map((l) => JSON.parse(l)).filter((x) => x.details.feature === 'codex-trust');
+  assert.deepEqual(recs.map((x) => x.details.home), ['work', 'personal']);
+  // a second run finds nothing; off puts every entry back where it was
+  const n = journalLines(home).length;
+  assert.equal((await run(home, ['switch', 'codex-trust', 'on'], { env })).code, 0);
+  assert.equal(journalLines(home).length, n);
+  assert.equal((await run(home, ['switch', 'codex-trust', 'off'], { env })).code, 0);
+  assert.equal(read(work(home)), w0);
+  assert.equal(read(personal(home)), p0);
 });
 
 // ---------- Codex itself (read-only calls; skipped when codex is not installed) ----------
@@ -220,7 +257,7 @@ test('Codex loads both generated configs, and refuses a profile it cannot compil
   assert.match(bad.stderr + bad.stdout, /must be absolute/);
 });
 
-test('Codex rules: snowy.rules asks before a full value is revealed and leaves plain snowy env alone', { skip: !codexThere && 'codex is not installed' }, () => {
+test('Codex rules: snowy.rules forbids revealing a full value and leaves plain snowy env alone', { skip: !codexThere && 'codex is not installed' }, () => {
   const rules = path.join(ROOT, 'content', 'codex', 'snowy.rules');
   const check = (argv: string[]) => {
     const r = spawnSync('codex', ['execpolicy', 'check', '--resolve-host-executables', '--rules', rules, '--', ...argv], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
@@ -228,8 +265,15 @@ test('Codex rules: snowy.rules asks before a full value is revealed and leaves p
     return JSON.parse(r.stdout);
   };
   const reveal = ['snowy', 'env', '--reveal', 'API_KEY'];
-  assert.equal(check(reveal).decision, 'prompt');
-  assert.equal(check(['/opt/tools/snowy', ...reveal.slice(1), '--file', '.env.local']).decision, 'prompt');
+  // the file loads, so its match / not_match examples held (Codex validates them at load time)
+  assert.equal(check(reveal).decision, 'forbidden');
+  assert.equal(check(['/opt/tools/snowy', ...reveal.slice(1), '--file', '.env.local']).decision, 'forbidden');
+  assert.match(JSON.stringify(check(reveal)), /run it in their own shell/, 'the justification says where to run it');
   assert.equal(check(['snowy', 'env']).decision, undefined);
   assert.equal(check(['snowy', 'env', '.env.local']).decision, undefined);
+  // the example check is real: a match example the pattern misses stops the file from loading
+  const broken = path.join(tempDir('codex-rules-bad-'), 'snowy.rules');
+  fs.writeFileSync(broken, read(rules).replace('match = ["snowy env --reveal API_KEY"', 'match = ["snowy env API_KEY"'));
+  const bad = spawnSync('codex', ['execpolicy', 'check', '--rules', broken, '--', 'snowy', 'env'], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0, 'a wrong match example fails to load');
 });

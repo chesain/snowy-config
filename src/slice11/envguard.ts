@@ -214,8 +214,9 @@ function checkSeg(seg: Seg, names: string[], depth: number): Finding | null {
   if (!p) return null;
   const args = seg.words.slice(p.at + 1);
   if (p.name === 'snowy' && args[0] === 'env' && args.some((a) => a.startsWith('--reveal'))) {
-    // only `snowy env --reveal KEY …` as the whole command matches the Codex prompt rule (an
-    // absolute path to snowy matches it through execpolicy's basename fallback; `~/…` does not)
+    // only `snowy env --reveal KEY …` as the whole command matches the Codex rule that forbids it
+    // (an absolute path to snowy matches it through execpolicy's basename fallback; `~/…` does not);
+    // every other spelling is denied here, so no reveal form runs in Codex
     const w = seg.words[0];
     return p.at === 0 && (w === 'snowy' || w.startsWith('/')) && args[1] === '--reveal' ? null : { kind: 'reveal-form' };
   }
@@ -263,10 +264,10 @@ export function check(cmd: string, names: string[], depth = 0): Finding | null {
 
 export function reason(f: Finding): string {
   if (f.kind === 'reveal-form')
-    return 'snowy: write it as `snowy env --reveal KEY [--file F]` (nothing before it, --reveal right after env), so Codex asks before a full secret is printed.';
+    return 'snowy: Codex never prints a full secret: ask the user to run `snowy env --reveal KEY [--file F]` in their own shell. `snowy env` shows every key with secret values masked.';
   return (
     `snowy: reading ${f.file} directly (${f.program === '<' ? 'a < redirect' : f.program}) is blocked, so its secrets stay out of this transcript. ` +
-    'Run `snowy env` to see every key with secret values masked (`snowy env <file>` for one file); `snowy env --reveal KEY` prints one full value after approval. ' +
+    'Run `snowy env` to see every key with secret values masked (`snowy env <file>` for one file); for one full value, ask the user to run `snowy env --reveal KEY` in their own shell. ' +
     'Programs that load .env themselves (the app, builds, tests) are not affected.'
   );
 }

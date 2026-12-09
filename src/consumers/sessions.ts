@@ -320,24 +320,30 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
         ctx.log(`sessions: backfill ${st.backfill.error}`);
       }
     }
-    try {
-      const cx = codexBackfill(paths.codexDir, nowD, nowD.getTime() - CODEX_BACKFILL_MS);
-      for (const e of cx.sessions) {
-        const s = graph.upsertBackfill(e, await lookup(e.cwd));
-        if (s) touched.push(s.key);
-      }
-      for (const a of cx.subagents) {
-        const p = graph.sessions.get(sessionKey('codex', a.parent));
-        if (p && !p.subagents.some((x) => x.id === a.id)) {
-          p.subagents.push({ id: a.id, type: a.role, status: 'done', parent_turn: p.turns, started: p.started, ended: null, depth: a.depth });
-          touched.push(p.key);
+    // both Codex homes, $CODEX_HOME (~/.codex) and ~/.codex-personal (codexp): each keeps its own
+    // session_index.jsonl and rollouts; thread ids are unique across them, so the graph needs no home
+    let codexSessions = 0;
+    for (const codexDir of [...new Set([paths.codexDir, paths.codexPersonalDir].map((d) => path.resolve(d)))]) {
+      try {
+        const cx = codexBackfill(codexDir, nowD, nowD.getTime() - CODEX_BACKFILL_MS);
+        for (const e of cx.sessions) {
+          const s = graph.upsertBackfill(e, await lookup(e.cwd));
+          if (s) touched.push(s.key);
         }
-        graph.aliases.set(sessionKey('codex', a.id), { parent: sessionKey('codex', a.parent), sub: a.id });
+        for (const a of cx.subagents) {
+          const p = graph.sessions.get(sessionKey('codex', a.parent));
+          if (p && !p.subagents.some((x) => x.id === a.id)) {
+            p.subagents.push({ id: a.id, type: a.role, status: 'done', parent_turn: p.turns, started: p.started, ended: null, depth: a.depth });
+            touched.push(p.key);
+          }
+          graph.aliases.set(sessionKey('codex', a.id), { parent: sessionKey('codex', a.parent), sub: a.id });
+        }
+        codexSessions += cx.sessions.length;
+      } catch (e: any) {
+        ctx.log(`sessions: codex backfill (${codexDir}): ${e?.message ?? e}`);
       }
-      st.backfill.codex = cx.sessions.length;
-    } catch (e: any) {
-      ctx.log(`sessions: codex backfill: ${e?.message ?? e}`);
     }
+    st.backfill.codex = codexSessions;
     // sessions still without a repo (saved state, or a hook event whose lookup failed): resolve their cwd
     for (const s of [...graph.sessions.values()]) {
       if (s.repo || s.status === 'ended' || !s.cwd) continue;
