@@ -8,7 +8,8 @@ import { vscodeConsumer } from './vscode.ts';
 import { paceguardConsumer } from './paceguard.ts';
 import { herdrStateConsumer } from './herdr-state.ts';
 import { notifyConsumer } from './notify.ts';
+import { envguardConsumer } from '../slice11/envguard.ts';
 
 export function builtinConsumers(): Consumer[] {
-  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer(), vscodeConsumer(), paceguardConsumer(), herdrStateConsumer(), notifyConsumer()];
+  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer(), vscodeConsumer(), paceguardConsumer(), herdrStateConsumer(), notifyConsumer(), envguardConsumer()];
 }
