@@ -121,7 +121,7 @@ snowy-config/
 
 | Part | Choice | Why |
 |---|---|---|
-| CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22.18** (runs `.ts` directly) | It's the user's stack (FrontMan, agent-board, read-aloud mod, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
+| CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22.18** (runs `.ts` directly) | It's the user's stack (FrontMan, agent-board, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
 | Codex hook client | **C (~200 lines), built at install with the system `cc`** | Apple clang is present; Go, Rust and Zig aren't. A tiny binary starts in about 3 ms. A POSIX `sh` + `curl --unix-socket` fallback (31 ms p50, 44 ms p95) covers machines without `cc`. |
 | Claude hook transport | **`http` hook → `http://127.0.0.1:47615/v1/hook/claude/<event>`** | No spawn at all [CC-H]. Fails open on connection errors unless `onFailure: block`. `allowedHttpHookUrls: ["http://127.0.0.1:*"]` is set in snowy's user settings. The port is fixed (change it in `pipeline.json`, then `snowy switch pipeline on` again), because http hook URLs don't expand env vars. Terminal ids travel as headers through `allowedEnvVars`. |
 | Daemon start | **On demand.** Every Codex event, and Claude's `SessionStart` and `UserPromptSubmit`, go through `snowy-hook` as command hooks (~10 ms). The client starts the daemon (detached) if its socket is missing, then delivers the event. So the first session starts it, a crash is repaired by the next prompt without losing that turn's start snapshot, and it exits after 2 h idle with no live sessions. **A crash is never silent:** when the client finds a pid file with no live process, it alerts you (a notification, plus a one-line message in the agent: when it was last alive and whether the restart worked) and offers a retry (`snowy daemon start`, or simply the next prompt). Work is never blocked. | No OS service to install or remove (D5). |
@@ -185,7 +185,7 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 |---|---|---|---|
 | Managed org policy | `remote-settings.json`, `policy-limits.json`, managed builtin plugin, Codex cloud requirements | telemetry export, denied features, model policy | Never touched |
 | Work overlay | `local/overlay/` | org marketplaces and plugins, org MCP and connectors, work `autoMode.environment` rules, work env vars, work memories, sidebar color rules that name projects | Never (gitignored) |
-| Personal | `content/` with `personal: true` | your skills (llm-artifact, read-aloud mod), your herdr palette and keys | Yes |
+| Personal | `content/` with `personal: true` (`"source": "personal"` in `snowy.lock` for a skill) | your own skills (none today; the layer stays for new ones), your herdr palette and keys | Yes |
 | Core | `content/` | instructions, credential-store deny rules, the pipeline, turn review, session tree, small-steps contract | Yes |
 
 Merge rules:
@@ -208,7 +208,7 @@ Agents need project secrets to build and debug, but whatever a model reads lands
 | Everything else | code, configs, logs | Readable | Readable |
 
 - **`snowy env [file]`** prints every key. Non-secret values (`PORT=3000`, `NODE_ENV=dev`) appear in full. Secret-looking values (by key name, known prefixes such as `sk-` or `ghp_`, or high entropy) show only their first and last 4 characters and length (`sk-p…9f2c (164 chars)`), or just the length when shorter than 16 characters. Passwords inside URLs become `••••`. It also flags empty values, duplicate keys, and keys missing compared with `.env.example`.
-- **`snowy env --reveal KEY`** prints one full value, and always asks you first (an `ask` rule in Claude; a `prompt` rule in Codex, which goes to Codex's configured approval reviewer, the automatic one when `approvals_reviewer = "auto_review"`).
+- **`snowy env --reveal KEY`** prints one full value. Claude asks you first (an `ask` rule). Codex never runs it: a `forbidden` rule in `rules/snowy.rules` (both Codex homes) blocks it without asking anyone, so no approval, yours or the automatic reviewer's, prints a secret into a Codex session. The agent asks you to run it in your own shell, and the `.env` guard denies the spellings the rule can't match.
 - **Programs are unaffected:** your app, tests and scripts still read the real `.env`.
 - **snowy adds no copies.** The event log keeps no tool inputs or outputs, and turn snapshots skip gitignored files, which normally include `.env`.
 - **A guardrail, not a vault.** The rules stop accidental reads. A script written to dump a file would still work.
