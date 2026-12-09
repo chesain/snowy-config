@@ -8,12 +8,12 @@ import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
-import { activeRecords, readJournal } from '../core/journal.ts';
+import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
 import { addMarkedBlock, markedBlock, registerBlock } from '../slice1/envmask.ts';
 import { editSettings, editText, registerUndo, switchOff } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState } from '../daemon/control.ts';
+import { reloadDaemon } from '../daemon/control.ts';
 import { DEFAULT_THRESHOLDS } from '../turns/config.ts';
 
 export const FEATURE = 'turns';
@@ -40,16 +40,6 @@ export function codexInstructions(paths: Paths): { file: string; override: boole
 }
 
 type ConfigChange = { part: 'turns-config'; createdConsumers: boolean; prevConsumer: { value: unknown } | null; addedTurns: boolean; createdDirs?: string[] };
-
-/** Folders that do not exist yet, outermost first (removed again by `off` when still empty). */
-function missingDirs(dir: string): string[] {
-  const out: string[] = [];
-  for (let d = dir; !fs.existsSync(d); d = path.dirname(d)) {
-    out.unshift(d);
-    if (path.dirname(d) === d) break;
-  }
-  return out;
-}
 
 function configTransform(createdDirs: string[]): Transform {
   return (input) => {
@@ -95,13 +85,7 @@ registerUndo('turns-config', {
   },
   afterRestore: (_ctx, rec, dryRun) => {
     if (dryRun) return;
-    for (const d of [...((rec.details as ConfigChange).createdDirs ?? [])].reverse()) {
-      try {
-        fs.rmdirSync(d);
-      } catch {
-        /* not empty: something else lives there now */
-      }
-    }
+    removeCreatedDirs((rec.details as ConfigChange).createdDirs);
   },
 });
 
@@ -119,26 +103,6 @@ function blockEdit(ctx: Ctx, file: string, dryRun: boolean): void {
   );
 }
 
-function pipelineIsOn(paths: Paths): boolean {
-  try {
-    return activeRecords(readJournal(paths)).some((r) => r.details?.feature === 'pipeline');
-  } catch {
-    return false;
-  }
-}
-
-/** Ask a running daemon (one that answers on this home's socket) to re-read its switches. */
-async function reload(ctx: Ctx): Promise<void> {
-  const st = await daemonState(ctx.paths);
-  if (st.state !== 'running' || !st.pid) return;
-  try {
-    process.kill(st.pid, 'SIGHUP');
-    ctx.o.out(`turns: the running daemon (pid ${st.pid}) re-read its switches`);
-  } catch (e: any) {
-    ctx.o.err(`warning: could not signal the daemon (${e.code ?? e.message}); run \`snowy daemon restart\``);
-  }
-}
-
 export async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
@@ -146,7 +110,7 @@ export async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
     o.err(`snowy: ${cfg.error}; fix it first`);
     return 1;
   }
-  if (!pipelineIsOn(paths)) o.err('warning: turns: the event pipeline is not on yet (`snowy switch pipeline on`); snapshots start once it is');
+  if (!featureOn(paths, 'pipeline')) o.err('warning: turns: the event pipeline is not on yet (`snowy switch pipeline on`); snapshots start once it is');
   editSettings(ctx, FEATURE, configTransform(fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
   blockEdit(ctx, paths.claudeMd, dryRun);
   if (!fs.existsSync(paths.codexDir)) o.out(`turns: ${tilde(paths.codexDir, paths)} does not exist (Codex not set up); AGENTS.md skipped`);
@@ -155,7 +119,7 @@ export async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
     if (c.override) o.err(`warning: turns: Codex reads ${tilde(c.file, paths)} instead of AGENTS.md, so the block goes there`);
     blockEdit(ctx, c.file, dryRun);
   }
-  if (!dryRun) await reload(ctx);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, 'turns');
   else o.out('turns: would ask a running daemon to re-read its switches');
   return 0;
 }
@@ -163,7 +127,7 @@ export async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
 export async function turnsSwitch(ctx: Ctx, on: boolean, dryRun: boolean): Promise<number> {
   if (on) return turnsOn(ctx, dryRun);
   const code = switchOff(ctx, FEATURE, dryRun);
-  if (!dryRun) await reload(ctx);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, 'turns');
   ctx.o.out('turns: snapshots (refs/snowy/*) and turn records stay; `snowy gc --all` removes them');
   return code;
 }

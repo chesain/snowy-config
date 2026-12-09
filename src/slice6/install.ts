@@ -16,11 +16,11 @@ import { execFileSync } from 'node:child_process';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
-import { activeRecords, readJournal } from '../core/journal.ts';
+import { activeRecords, missingDirs, readJournal, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, now, registerUndo, switchOff } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState } from '../daemon/control.ts';
+import { reloadDaemon } from '../daemon/control.ts';
 import type { PaceMode } from './config.ts';
 
 export const EXTENSION_ID = 'snowy.snowy-turns';
@@ -62,38 +62,6 @@ export function installedVersion(run: CodeCli): string | null {
 }
 
 const why = (e: any): string => (e?.code === 'ENOENT' ? '`code` is not installed or not on PATH' : String(e?.stderr || e?.message || e).trim().split('\n')[0]);
-
-/** Folders that do not exist yet, outermost first (removed again by `off` when still empty). */
-function missingDirs(dir: string): string[] {
-  const out: string[] = [];
-  for (let d = dir; !fs.existsSync(d); d = path.dirname(d)) {
-    out.unshift(d);
-    if (path.dirname(d) === d) break;
-  }
-  return out;
-}
-
-function removeCreatedDirs(dirs: string[] | undefined): void {
-  for (const d of [...(dirs ?? [])].reverse()) {
-    try {
-      fs.rmdirSync(d);
-    } catch {
-      /* not empty: something else lives there now */
-    }
-  }
-}
-
-/** Ask a running daemon to re-read its switches (SIGHUP starts consumers switched on since). */
-async function reload(ctx: Ctx, feature: string): Promise<void> {
-  const st = await daemonState(ctx.paths);
-  if (st.state !== 'running' || !st.pid) return;
-  try {
-    process.kill(st.pid, 'SIGHUP');
-    ctx.o.out(`${feature}: the running daemon (pid ${st.pid}) re-read its switches`);
-  } catch (e: any) {
-    ctx.o.err(`warning: could not signal the daemon (${e.code ?? e.message}); run \`snowy daemon restart\``);
-  }
-}
 
 function checkObject(data: any, key: string): void {
   if (data[key] !== undefined && (data[key] === null || typeof data[key] !== 'object' || Array.isArray(data[key]))) throw new Error(`pipeline.json "${key}" is not an object; snowy will not touch it`);
@@ -286,7 +254,7 @@ export async function vscodeOn(ctx: Slice6Ctx, dryRun: boolean, strict = true): 
     return 0;
   }
   editSettings(ctx, VSCODE_FEATURE, vscodeConsumerTransform(fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
-  if (!dryRun) await reload(ctx, VSCODE_FEATURE);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, VSCODE_FEATURE);
   else o.out('vscode: would ask a running daemon to re-read its switches');
   return 0;
 }
@@ -294,7 +262,7 @@ export async function vscodeOn(ctx: Slice6Ctx, dryRun: boolean, strict = true): 
 export async function vscodeSwitch(ctx: Slice6Ctx, on: boolean, dryRun: boolean): Promise<number> {
   if (on) return vscodeOn(ctx, dryRun, true);
   const code = switchOff(ctx, VSCODE_FEATURE, dryRun);
-  if (!dryRun) await reload(ctx, VSCODE_FEATURE);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, VSCODE_FEATURE);
   return code;
 }
 
@@ -302,7 +270,7 @@ export async function paceSwitch(ctx: Slice6Ctx, mode: PaceMode, dryRun: boolean
   const { paths, o } = ctx;
   if (mode === 'off') {
     const code = switchOff(ctx, PACE_FEATURE, dryRun);
-    if (!dryRun) await reload(ctx, PACE_FEATURE);
+    if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, PACE_FEATURE);
     return code;
   }
   const cfg = readPipelineConfig(paths);
@@ -312,7 +280,7 @@ export async function paceSwitch(ctx: Slice6Ctx, mode: PaceMode, dryRun: boolean
   }
   if (!activeRecords(readJournal(paths)).some((r) => r.details?.feature === 'turns')) o.err('warning: paceguard: turn snapshots are not on (`snowy switch turns on`); the pace guard has no turns to look at until they are');
   editSettings(ctx, PACE_FEATURE, paceTransform(mode, fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
-  if (!dryRun) await reload(ctx, PACE_FEATURE);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, PACE_FEATURE);
   else o.out('paceguard: would ask a running daemon to re-read its switches');
   return 0;
 }

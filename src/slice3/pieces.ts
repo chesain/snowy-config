@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
-import { activeRecords, readJournal } from '../core/journal.ts';
+import { removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, registerUndo, switchOff, writeEdit } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
 import { unifiedDiff } from '../core/diff.ts';
@@ -283,13 +283,7 @@ registerUndo('codex-agent', {
   leaveNote: 'it was edited after snowy wrote it',
   afterRestore: (ctx, rec, dryRun) => {
     if (dryRun) return;
-    for (const d of [...(rec.details?.createdDirs ?? [])].reverse()) {
-      try {
-        fs.rmdirSync(d);
-      } catch {
-        /* not empty yet, or already gone */
-      }
-    }
+    removeCreatedDirs(rec.details?.createdDirs);
   },
 });
 
@@ -323,13 +317,4 @@ export function applySlice3(ctx: Ctx, dryRun: boolean): number {
     if (code) return code;
   }
   return 0;
-}
-
-/** Records of slice 3 still in effect (doctor). */
-export function slice3Active(ctx: { paths: Ctx['paths'] }): number {
-  try {
-    return activeRecords(readJournal(ctx.paths)).filter((r) => isSlice3Piece(r.details?.feature)).length;
-  } catch {
-    return 0;
-  }
 }

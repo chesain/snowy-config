@@ -100,6 +100,36 @@ export function activeRecords(records: JournalRecord[]): JournalRecord[] {
   return records.filter((r) => r.op !== 'revert' && !gone.has(r.id));
 }
 
+/** Whether an active record belongs to `feature`; false when the journal can't be read. */
+export function featureOn(paths: Paths, feature: string): boolean {
+  try {
+    return activeRecords(readJournal(paths)).some((r) => r.details?.feature === feature);
+  } catch {
+    return false;
+  }
+}
+
+/** Folders that do not exist yet, outermost first: a record's `createdDirs`, removed again on undo when still empty. */
+export function missingDirs(dir: string): string[] {
+  const out: string[] = [];
+  for (let d = dir; !fs.existsSync(d); d = path.dirname(d)) {
+    out.unshift(d);
+    if (path.dirname(d) === d) break;
+  }
+  return out;
+}
+
+/** Undo `createdDirs`, innermost first; a folder that isn't empty (someone else uses it now) or is gone stays as it is. */
+export function removeCreatedDirs(dirs: string[] | undefined): void {
+  for (const d of [...(dirs ?? [])].reverse()) {
+    try {
+      fs.rmdirSync(d);
+    } catch {
+      /* not empty, or already gone */
+    }
+  }
+}
+
 /** owned.json: what snowy currently owns, derived from the active journal records. */
 function writeOwned(paths: Paths, records: JournalRecord[]): void {
   type Owned = { rules: string[]; blocks: string[]; hooksRemoved: number; records: string[] };

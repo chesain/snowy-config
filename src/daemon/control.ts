@@ -84,6 +84,18 @@ async function getJson(paths: Paths, route: string): Promise<any> {
   return undefined;
 }
 
+/** Ask a running daemon (one that answers on this home's socket) to re-read its switches (SIGHUP starts consumers switched on since). */
+export async function reloadDaemon(paths: Paths, o: Output, label: string): Promise<void> {
+  const st = await daemonState(paths);
+  if (st.state !== 'running' || !st.pid) return;
+  try {
+    process.kill(st.pid, 'SIGHUP');
+    o.out(`${label}: the running daemon (pid ${st.pid}) re-read its switches`);
+  } catch (e: any) {
+    o.err(`warning: could not signal the daemon (${e.code ?? e.message}); run \`snowy daemon restart\``);
+  }
+}
+
 /** For doctor: a consumer as the running daemon reports it, and its route's JSON (`live`) when it is on and answers. */
 export async function probeConsumer(paths: Paths, st: DaemonState, name: string, route: string): Promise<{ c: any; live?: any }> {
   const c = st.health?.consumers?.find((x: any) => x.name === name);

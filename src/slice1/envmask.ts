@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
+import { missingDirs } from '../core/journal.ts';
 import { addRules, currentRules, loadRuleFile, removeRules } from './deny.ts';
 import type { RuleChange } from './deny.ts';
 
@@ -134,13 +135,7 @@ export function linkState(paths: Paths): LinkState {
 /** Create the link and any missing parent folders. Returns the folders it created, outermost first. */
 export function createLink(paths: Paths): string[] {
   const created: string[] = [];
-  let d = path.dirname(paths.linkPath);
-  const missing: string[] = [];
-  while (!fs.existsSync(d)) {
-    missing.unshift(d);
-    d = path.dirname(d);
-  }
-  for (const m of missing) {
+  for (const m of missingDirs(path.dirname(paths.linkPath))) {
     fs.mkdirSync(m, { mode: 0o755 });
     created.push(m);
   }

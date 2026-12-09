@@ -6,13 +6,12 @@
 // snowy's state file itself (herdr's socket, real home only), which covers a stopped daemon.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Paths } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
-import { activeRecords, readJournal } from '../core/journal.ts';
+import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, registerUndo, switchOff } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState } from '../daemon/control.ts';
+import { reloadDaemon } from '../daemon/control.ts';
 import { HerdrTokenClient, herdrSocketPath, seqClock } from '../consumers/herdr-tokens.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { readHerdrState, releasePanes } from '../consumers/herdr-state.ts';
@@ -29,16 +28,6 @@ export type Slice7Ctx = Ctx & {
 };
 
 const WHAT: Record<Piece, string> = { herdr: 'herdr state reporting', notify: 'needs-input notifications' };
-
-/** Folders that do not exist yet, outermost first (removed again by `off` when still empty). */
-function missingDirs(dir: string): string[] {
-  const out: string[] = [];
-  for (let d = dir; !fs.existsSync(d); d = path.dirname(d)) {
-    out.unshift(d);
-    if (path.dirname(d) === d) break;
-  }
-  return out;
-}
 
 /** consumers.<name> = true in pipeline.json, remembering what was there. */
 export function consumerOnTransform(name: Piece, createdDirs: string[] = []): Transform {
@@ -73,37 +62,9 @@ for (const name of SLICE7_PIECES) {
     },
     afterRestore: (_ctx, rec, dryRun) => {
       if (dryRun) return;
-      for (const d of [...((rec.details.createdDirs as string[] | undefined) ?? [])].reverse()) {
-        try {
-          fs.rmdirSync(d);
-        } catch {
-          /* not empty: something else lives there now */
-        }
-      }
+      removeCreatedDirs(rec.details.createdDirs);
     },
   });
-}
-
-function pipelineIsOn(paths: Paths): boolean {
-  try {
-    return activeRecords(readJournal(paths)).some((r) => r.details?.feature === 'pipeline');
-  } catch {
-    return false;
-  }
-}
-
-/** Ask a running daemon (one that answers on this home's socket) to re-read its switches. */
-async function reload(ctx: Ctx, piece: Piece): Promise<boolean> {
-  const st = await daemonState(ctx.paths);
-  if (st.state !== 'running' || !st.pid) return false;
-  try {
-    process.kill(st.pid, 'SIGHUP');
-    ctx.o.out(`${piece}: the running daemon (pid ${st.pid}) re-read its switches`);
-    return true;
-  } catch (e: any) {
-    ctx.o.err(`warning: could not signal the daemon (${e.code ?? e.message}); run \`snowy daemon restart\``);
-    return false;
-  }
 }
 
 const callerFor = (ctx: Slice7Ctx): HerdrCaller | null =>
@@ -142,18 +103,18 @@ export async function pieceOn(ctx: Slice7Ctx, piece: Piece, dryRun: boolean): Pr
     o.err(`snowy: ${cfg.error}; fix it first`);
     return 1;
   }
-  if (!pipelineIsOn(paths)) o.err(`warning: ${piece}: the event pipeline is not on yet (\`snowy switch pipeline on\`); ${piece === 'herdr' ? 'reports' : 'notifications'} start once it is`);
+  if (!featureOn(paths, 'pipeline')) o.err(`warning: ${piece}: the event pipeline is not on yet (\`snowy switch pipeline on\`); ${piece === 'herdr' ? 'reports' : 'notifications'} start once it is`);
   editSettings(ctx, piece, consumerOnTransform(piece, fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
   if (piece === 'herdr') o.out("herdr: note: herdr 0.9.5 keeps screen detection for panes whose session identity herdr's own Claude/Codex hook reported; snowy defers on those (`snowy doctor` lists them)");
   if (dryRun) o.out(`${piece}: would ask a running daemon to re-read its switches`);
-  else await reload(ctx, piece);
+  else await reloadDaemon(ctx.paths, ctx.o, piece);
   return 0;
 }
 
 export async function slice7Switch(ctx: Slice7Ctx, piece: Piece, on: boolean, dryRun: boolean): Promise<number> {
   if (on) return pieceOn(ctx, piece, dryRun);
   const code = switchOff(ctx, piece, dryRun);
-  if (!dryRun) await reload(ctx, piece);
+  if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, piece);
   else if (fs.existsSync(ctx.paths.pipelineConfig)) ctx.o.out(`${piece}: would ask a running daemon to re-read its switches`);
   // the daemon hands its panes back when it turns the consumer off; a stopped daemon cannot
   if (piece === 'herdr') await releaseFromStateFile(ctx, dryRun);

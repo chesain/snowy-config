@@ -7,7 +7,7 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { atomicWrite, fileSha, readJson, render, roundTrips, sha256 } from '../core/jsonfile.ts';
 import type { JsonDoc } from '../core/jsonfile.ts';
-import { activeRecords, appendRecord, newId, readJournal, revertedIds, saveBackup } from '../core/journal.ts';
+import { activeRecords, appendRecord, newId, readJournal, removeCreatedDirs, revertedIds, saveBackup } from '../core/journal.ts';
 import type { JournalRecord } from '../core/journal.ts';
 import { unifiedDiff } from '../core/diff.ts';
 import { collectSecrets, redactSettings } from '../core/redact.ts';
@@ -336,13 +336,7 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
       o.out(`${lf}: ${dryRun ? 'would remove' : 'removing'} the link ${name}`);
       if (dryRun) return;
       fs.unlinkSync(rec.target);
-      for (const d of [...(rec.details?.createdDirs ?? [])].reverse()) {
-        try {
-          fs.rmdirSync(d);
-        } catch {
-          /* not empty: someone else uses it now */
-        }
-      }
+      removeCreatedDirs(rec.details?.createdDirs);
       writeRevert(ctx, rec, 'unlink', null);
     } else if (!present) {
       o.out(`${lf}: the link ${name} is already gone`);
