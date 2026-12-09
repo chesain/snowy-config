@@ -6,7 +6,9 @@ import { turnsConsumer } from './turns.ts';
 import { sessionsConsumer } from './sessions.ts';
 import { vscodeConsumer } from './vscode.ts';
 import { paceguardConsumer } from './paceguard.ts';
+import { herdrStateConsumer } from './herdr-state.ts';
+import { notifyConsumer } from './notify.ts';
 
 export function builtinConsumers(): Consumer[] {
-  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer(), vscodeConsumer(), paceguardConsumer()];
+  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer(), vscodeConsumer(), paceguardConsumer(), herdrStateConsumer(), notifyConsumer()];
 }

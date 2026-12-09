@@ -92,6 +92,7 @@ export class Daemon {
       const on = cfg.consumers[s.c.name] ?? s.c.defaultOn ?? true;
       // a consumer switched on after the daemon started has not had start() yet
       if (on && !s.enabled && this.tcp) void Promise.resolve(s.c.start?.({ paths: this.paths, now: this.now, log: this.log })).catch((e: any) => this.log(`consumer ${s.c.name}: start failed: ${e?.message ?? e}`));
+      if (!on && s.enabled && this.tcp) void Promise.resolve(s.c.off?.()).catch((e: any) => this.log(`consumer ${s.c.name}: off failed: ${e?.message ?? e}`));
       this.bus.setEnabled(s.c.name, on);
     }
     this.log('config reloaded');
