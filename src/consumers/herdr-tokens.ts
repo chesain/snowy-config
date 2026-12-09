@@ -43,10 +43,20 @@ export function seqClock(now: () => number = Date.now): () => number {
   };
 }
 
-type Pending = { resolve: (ok: boolean) => void; timer: NodeJS.Timeout };
+type Pending = { resolve: (msg: any) => void; timer: NodeJS.Timeout };
+
+/** One herdr reply: ok with its result, or not ok (no socket, an error reply, no reply in time). */
+export type HerdrReply = { ok: boolean; result?: any; error?: string; unavailable?: boolean };
+
+/** Calls any herdr socket method (Slice 7 uses it for report_agent, release_agent, pane.get, notification.show). */
+export type HerdrCaller = {
+  call: (method: string, params: Record<string, unknown>) => Promise<HerdrReply>;
+  close?: () => void;
+  onReset?: (fn: () => void) => void;
+};
 
 /** A small persistent NDJSON client. Fails soft: no socket, no tokens; it retries after retryMs. */
-export class HerdrTokenClient implements TokenSink {
+export class HerdrTokenClient implements TokenSink, HerdrCaller {
   socketPath: string;
   private sock: net.Socket | null = null;
   private connecting: Promise<net.Socket | null> | null = null;
@@ -99,7 +109,7 @@ export class HerdrTokenClient implements TokenSink {
         s.on('close', () => {
           for (const [, p] of this.pending) {
             clearTimeout(p.timer);
-            p.resolve(false);
+            p.resolve(null);
           }
           this.pending.clear();
           this.sock = null;
@@ -133,7 +143,7 @@ export class HerdrTokenClient implements TokenSink {
       this.pending.delete(String(msg.id));
       clearTimeout(p.timer);
       if (msg.error) this.lastError = `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim();
-      p.resolve(!msg.error && msg.result !== undefined);
+      p.resolve(msg);
     }
   }
 
@@ -143,25 +153,34 @@ export class HerdrTokenClient implements TokenSink {
   }
 
   async report(pane: string, tokens: Tokens): Promise<boolean> {
+    const r = await this.call('pane.report_metadata', this.request('', pane, tokens).params);
+    return r.ok;
+  }
+
+  /** Any method: one NDJSON request on the shared connection. Fails soft like report(). */
+  async call(method: string, params: Record<string, unknown>): Promise<HerdrReply> {
     const s = await this.connect();
     if (!s) {
       this.stats.unavailable++;
-      return false;
+      return { ok: false, unavailable: true, error: this.lastError ?? 'no herdr socket' };
     }
     const id = `snowy-${process.pid}-${++this.n}`;
     this.stats.sent++;
-    const ok = await new Promise<boolean>((resolve) => {
+    const msg = await new Promise<any>((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         this.lastError = 'no reply';
-        resolve(false);
+        resolve(null);
       }, this.timeoutMs);
       this.pending.set(id, { resolve, timer });
-      s.write(JSON.stringify(this.request(id, pane, tokens)) + '\n');
+      s.write(JSON.stringify({ id, method, params }) + '\n');
     });
+    const ok = !!msg && !msg.error && msg.result !== undefined;
     if (ok) this.stats.ok++;
     else this.stats.failed++;
-    return ok;
+    if (!msg) return { ok: false, error: this.lastError ?? 'no reply' };
+    if (msg.error) return { ok: false, error: `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim() };
+    return { ok, result: msg.result };
   }
 
   onReset(fn: () => void): void {

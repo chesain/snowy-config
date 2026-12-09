@@ -41,6 +41,8 @@ export type Consumer = {
   routes?: Route[];
   start?: (ctx: ConsumerCtx) => void | Promise<void>;
   stop?: () => void | Promise<void>;
+  /** called when a reload (SIGHUP) switches a running consumer off; start() runs again if it comes back on */
+  off?: () => void | Promise<void>;
 };
 
 export type ConsumerStats = { name: string; enabled: boolean; queued: number; handled: number; dropped: number; errors: number; late: number; replies: number };

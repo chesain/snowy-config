@@ -4,7 +4,9 @@ import { logConsumer } from './log.ts';
 import { fixturesConsumer } from './fixtures.ts';
 import { turnsConsumer } from './turns.ts';
 import { sessionsConsumer } from './sessions.ts';
+import { herdrStateConsumer } from './herdr-state.ts';
+import { notifyConsumer } from './notify.ts';
 
 export function builtinConsumers(): Consumer[] {
-  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer()];
+  return [logConsumer(), fixturesConsumer(), turnsConsumer(), sessionsConsumer(), herdrStateConsumer(), notifyConsumer()];
 }

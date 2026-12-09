@@ -34,6 +34,9 @@ import { realRunners } from '../tree/actions.ts';
 import type { Runner } from '../tree/actions.ts';
 import { applySlice8, treeSwitch } from '../slice8/install.ts';
 import { formatTree, treeStatus } from '../slice8/doctor.ts';
+import { applySlice7, isSlice7Piece, slice7Switch } from '../slice7/install.ts';
+import { formatSlice7, slice7Status } from '../slice7/doctor.ts';
+import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 
 export const VERSION = '0.1.0';
 
@@ -101,6 +104,15 @@ Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of t
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
   snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
 
+Slice 7, herdr state and notifications (consumers in the daemon; switches in pipeline.json):
+  snowy switch herdr on|off [--dry-run]       report each herdr-hosted session's state to herdr
+                                              (working while subagents run, blocked on a permission
+                                              request); off hands every pane back to herdr
+  snowy switch notify on|off [--dry-run]      one "needs you" notification per session state change:
+                                              herdr notification.show, else macOS; rate-limited,
+                                              skipped on the focused pane and where herdr pops up itself
+  snowy apply slice7 [--dry-run]              both of the above
+
 Slice 8, session tree:
   snowy tree [--compact]                      the session graph (g) and tree (t); Enter focuses a
                                               session's pane or opens a turn's diff, r reviews,
@@ -157,6 +169,8 @@ export type MainOpts = {
   code?: Runner | null;
   /** the node binary herdr's config.toml entries run (default: this process's) */
   node?: string;
+  /** herdr's socket for `snowy switch herdr off`; null = never. Default: the real one only in the real home */
+  herdrCaller?: HerdrCaller | null;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
@@ -245,8 +259,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const pipeline = await pipelineStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
         const turns = await turnsStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
         const tree = await treeStatus(paths, ctx.now ? ctx.now() : new Date());
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, tree }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatTree(tree, paths)]) o.out(line);
+        const slice7 = await slice7Status(paths, ctx.now ? ctx.now() : new Date());
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, tree, slice7 }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice7(slice7), ...formatTree(tree, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
@@ -261,6 +276,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (a1 === 'turns' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await turnsSwitch(ctx, a2 === 'on', dry);
+        }
+        if (isSlice7Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
           return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].join('|')} on|off [--dry-run]`);
@@ -287,7 +306,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice5(ctx, dry);
         }
-        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice8 [--dry-run]');
+        if (a1 === 'slice7' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry);
+        }
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice7|slice8 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -302,6 +325,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
           applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry)) ||
           (await applySlice5(ctx, dry)) ||
+          (await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry)) ||
           (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry))
         );
       }

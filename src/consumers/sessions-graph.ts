@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Delivered, EventV1 } from '../pipeline/event.ts';
 import type { BranchNode, Lineage, RepoNode, SessionNode, SessionStatus, SubagentNode, TreeSnapshot } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
+import { CODEX_ASYNC_EVENTS } from '../pipeline/codex.ts';
 
 /** Codex rollout session_meta, structure only (docs/04 §Data sources). */
 export type CodexMeta = { id: string | null; forkedFrom: string | null; parentThread: string | null; role: string | null; depth: number | null; subagent: boolean };
@@ -212,6 +213,8 @@ export class SessionGraph {
           break;
         }
         if (e.turn.n > s.turns) s.turns = e.turn.n;
+        // Codex runs PostToolUse async (CODEX_ASYNC_EVENTS): one can land after the turn's Stop and must not reopen it
+        if (!s.turn_open && e.agent === 'codex' && CODEX_ASYNC_EVENTS.includes(e.native)) break;
         if (s.status === 'needs_input' || s.status === 'idle' || s.status === 'done') {
           // a tool ran: the permission was granted, or snowy missed the turn's start
           s.status = 'working';
