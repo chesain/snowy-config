@@ -46,7 +46,7 @@ function median(s: number[]): number | null {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
-function listJsonl(dir: string, cutoffMs: number): string[] {
+export function listJsonl(dir: string, cutoffMs: number): string[] {
   const out: string[] = [];
   const walk = (d: string): void => {
     let ents: fs.Dirent[];
