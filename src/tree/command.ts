@@ -14,6 +14,7 @@ import { newView, render, summaryLine } from './render.ts';
 import type { Runners } from './actions.ts';
 import { revealTurn, turnToReview } from './actions.ts';
 import { TreeApp, runTui, seenVia } from './tui.ts';
+import { treeMarks } from './marks.ts';
 
 export type TreeFlags = { once: boolean; json: boolean; compact: boolean; summary: boolean; color: boolean; noColor: boolean; width: string | undefined; pane: string | undefined };
 
@@ -88,7 +89,7 @@ export async function treeCommand(paths: Paths, o: Output, args: string[], f: Tr
   const view = f.compact ? 'tree' : 'graph';
   const mode: Mode = pickMode(deps.env, tty, { color: f.color, noColor: f.noColor });
   if (f.once || !tty || !deps.stdin?.isTTY) {
-    const lines = paint(render(loaded.tree, newView(view), { width, home: paths.home }), mode);
+    const lines = paint(render(loaded.tree, newView(view), { width, home: paths.home, glyph: treeMarks(paths).glyph }), mode);
     for (const l of lines) o.out(l);
     if (loaded.note && !f.once) o.err(`snowy: ${loaded.note}`);
     return 0;
@@ -99,6 +100,7 @@ export async function treeCommand(paths: Paths, o: Output, args: string[], f: Tr
     env: deps.env,
     now: deps.now,
     home: paths.home,
+    glyph: treeMarks(paths).glyph,
     // the herdr side pane (entrypoint `tree`) stays open; the popup closes after a focus
     exitOnFocus: deps.env.HERDR_PLUGIN_ENTRYPOINT_ID !== 'tree',
     seen: seenVia(paths),

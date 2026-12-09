@@ -30,9 +30,17 @@ const BLOCKED_MESSAGE: Record<Exclude<Why, 'done'>, string> = { permission: 'per
 export function herdrState(s: SessionNode, nowMs: number, lastSeen: (subId: string) => number | undefined = () => undefined, staleMs = SUB_STALE_MS): { state: HerdrState; message: string | null } {
   if (s.status === 'needs_input') return { state: 'blocked', message: BLOCKED_MESSAGE[whyWaiting(s.waiting)] };
   if (s.status === 'working') return { state: 'working', message: null };
-  const running = s.subagents.filter((a) => a.status === 'running' && nowMs - Math.max(Date.parse(a.started) || 0, lastSeen(a.id) ?? 0) < staleMs).length;
+  const running = runningSubagents(s, nowMs, lastSeen, staleMs);
   if (running && s.status !== 'ended') return { state: 'working', message: `${running} subagent${running === 1 ? '' : 's'} running` };
   return { state: 'idle', message: null };
+}
+
+/**
+ * Subagents still running: started, not stopped, and seen (started or any event) within staleMs, so a
+ * lost SubagentStop stops counting. herdrState and the sidebar's ⋯N (Slice 8c) count the same way.
+ */
+export function runningSubagents(s: SessionNode, nowMs: number, lastSeen: (subId: string) => number | undefined = () => undefined, staleMs = SUB_STALE_MS): number {
+  return s.subagents.filter((a) => a.status === 'running' && nowMs - Math.max(Date.parse(a.started) || 0, lastSeen(a.id) ?? 0) < staleMs).length;
 }
 
 /** Status transitions that call for a notification (`done` only when switched on and the turn was long). */

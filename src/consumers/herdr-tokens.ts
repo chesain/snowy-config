@@ -2,6 +2,7 @@
 // nest, so each agent pane gets display-only tokens through `pane.report_metadata`:
 //   snowy_kind   the kind glyph: ◆ Claude, ◇ Codex, ◈ other, ⑂ a fork
 //   snowy_unrev  unreviewed turns, e.g. "●3" (cleared when 0)
+//   snowy_busy   subagents still running, e.g. "⋯2" (cleared when 0; Slice 8c)
 //   snowy_sort   the session's place in snowy's tree order, for `agent.view.set` sorting
 // Transport (herdr 0.9.5, protocol 22): newline-delimited JSON over the unix socket
 // ~/.config/herdr/herdr.sock; request {"id","method","params"}, reply {"id","result"} or
@@ -16,7 +17,7 @@ import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
 
 export const TOKEN_SOURCE = 'snowy';
-export const TOKEN_NAMES = ['snowy_kind', 'snowy_unrev', 'snowy_sort'] as const;
+export const TOKEN_NAMES = ['snowy_kind', 'snowy_unrev', 'snowy_sort', 'snowy_busy'] as const;
 export type Tokens = Record<(typeof TOKEN_NAMES)[number], string | null>;
 
 /** Sends one report; resolves true when herdr accepted it. Injectable (tests use a fake socket). */
@@ -223,7 +224,7 @@ export class TokenSync {
       if (desired.has(pane)) continue;
       this.last.delete(pane);
       jobs.push(
-        this.sink.report(pane, { snowy_kind: null, snowy_unrev: null, snowy_sort: null }).then((ok) => {
+        this.sink.report(pane, Object.fromEntries(TOKEN_NAMES.map((n) => [n, null])) as Tokens).then((ok) => {
           if (ok) sent++;
         }),
       );

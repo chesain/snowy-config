@@ -25,6 +25,7 @@ import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, read
 import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
 import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts';
 import type { TokenSink, Tokens } from './herdr-tokens.ts';
+import { runningSubagents } from '../slice7/state.ts';
 
 export const GIT_REFRESH_MS = 30_000;
 /** Codex sessions from the index are backfilled when updated this recently */
@@ -87,6 +88,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
   let tokens: TokenSync | null = null;
   let sink: TokenSink | null = null;
   let lastServedRev = -1;
+  /** session key → subagent id → its last event (ms): a subagent with no event for 2 hours stops counting as running */
+  const subSeen = new Map<string, Map<string, number>>();
   const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, repos: 0, no_repo: 0, error: null as string | null }, roster: { checks: 0, seen: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0 };
   let rosterChecked = 0;
   /** cwd → repo for backfilled sessions: the lookup hook events use (git rev-parse, GIT_OPTIONAL_LOCKS=0), cached */
@@ -105,6 +108,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     const t = tree();
     for (const s of graph.sessions.values()) s.unreviewed = t.sessions[s.key]?.unreviewed ?? 0;
     const gone = graph.prune(now().getTime());
+    for (const k of subSeen.keys()) if (!graph.sessions.has(k)) subSeen.delete(k);
     if (gone.length) {
       removed.push(...gone);
       changed([]);
@@ -191,7 +195,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       const pane = s.terminal.herdr_pane;
       if (!pane || s.status === 'ended') continue;
       const i = order.indexOf(s.key);
-      out.set(pane, { snowy_kind: isFork(s) ? '⑂' : agentGlyph(s.agent), snowy_unrev: s.unreviewed > 0 ? `●${s.unreviewed}` : null, snowy_sort: String(i < 0 ? 9999 : i).padStart(4, '0') });
+      const busy = runningSubagents(s, now().getTime(), (id) => subSeen.get(s.key)?.get(id));
+      out.set(pane, { snowy_kind: isFork(s) ? '⑂' : agentGlyph(s.agent), snowy_unrev: s.unreviewed > 0 ? `●${s.unreviewed}` : null, snowy_sort: String(i < 0 ? 9999 : i).padStart(4, '0'), snowy_busy: busy > 0 ? `⋯${busy}` : null });
     }
     return out;
   };
@@ -428,6 +433,14 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       st.events++;
       const before = graph.rev;
       graph.apply(d);
+      if (d.event.session?.id) {
+        // a subagent's event (Claude: event.subagent; Codex: its own thread, an alias of the parent) keeps it counted as running
+        const sk = sessionKey(d.event.agent, d.event.session.id);
+        const al = graph.aliases.get(sk);
+        const sub = d.event.subagent?.id ?? al?.sub;
+        const owner = al ? al.parent : sk;
+        if (sub) (subSeen.get(owner) ?? subSeen.set(owner, new Map()).get(owner)!).set(sub, Date.parse(d.event.ts) || now().getTime());
+      }
       if (graph.rev === before) return;
       const k = sessionKey(d.event.agent, d.event.session.id);
       const alias = graph.aliases.get(k);

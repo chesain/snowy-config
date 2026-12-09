@@ -24,6 +24,8 @@ export type AppOpts = {
   exitOnFocus?: boolean;
   /** tells the daemon a session was looked at (done → idle) */
   seen?: (key: string) => void;
+  /** the agent mark (marks.ts); default ◆ ◇ ◈ */
+  glyph?: (agent: string) => string;
 };
 
 const HINTS: Record<'graph' | 'tree', string[]> = {
@@ -65,7 +67,7 @@ export class TreeApp {
   }
 
   rows(width: number): Row[] {
-    this.last = render(this.tree, this.v, { width, home: this.opts.home });
+    this.last = render(this.tree, this.v, { width, home: this.opts.home, glyph: this.opts.glyph });
     return this.last;
   }
 

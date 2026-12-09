@@ -1,0 +1,136 @@
+// Slice 8c: the ⋯N token (snowy_busy) and the tree's agent marks. runningSubagents and its 2-hour
+// cutoff; the sessions consumer counting Claude and Codex subagents per herdr pane and clearing the
+// token when the session ends; marks from herdr-radar's `variant` (font → logos, else ◆ ◇ ◈), forks
+// keeping ⑂, and the snowy_kind token never carrying a logo. Throwaway homes, invented names.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { envFor, run, tempDir } from './helpers.ts';
+import { CL, CX, CX_SUB, Feed, HOME, mockupSnapshot, writeRollout } from './tree-helpers.ts';
+import type { TokenSink, Tokens } from '../src/consumers/herdr-tokens.ts';
+import { sessionsConsumer } from '../src/consumers/sessions.ts';
+import { SUB_STALE_MS, herdrState, runningSubagents } from '../src/slice7/state.ts';
+import { LOGOS, radarSettingsFile, treeMarks } from '../src/tree/marks.ts';
+import { newView, plainText, render } from '../src/tree/render.ts';
+import { reposFile, sessionFile } from '../src/tree/state.ts';
+import { resolvePaths } from '../src/core/paths.ts';
+import type { Paths } from '../src/core/paths.ts';
+
+test('runningSubagents: started, not stopped, and seen within 2 hours', () => {
+  const s = structuredClone(mockupSnapshot().sessions['claude:c1']);
+  const started = Date.parse(s.subagents.find((a) => a.id === 'a2')!.started);
+  assert.equal(runningSubagents(s, started + 60_000), 1);
+  assert.equal(runningSubagents(s, started + SUB_STALE_MS + 1), 0, 'no event for 2 hours: a lost SubagentStop');
+  assert.equal(runningSubagents(s, started + SUB_STALE_MS + 1, (id) => (id === 'a2' ? started + 3600_000 : undefined)), 1, 'a later event keeps it');
+  s.status = 'done';
+  assert.deepEqual(herdrState(s, started + 60_000), { state: 'working', message: '1 subagent running' }, 'herdrState counts the same way');
+});
+
+type Sink = TokenSink & { calls: [string, Tokens][]; last: (pane: string) => Tokens | undefined };
+const sink = (): Sink => {
+  const calls: [string, Tokens][] = [];
+  return { calls, report: async (pane, t) => (calls.push([pane, t]), true), last: (pane) => calls.filter((c) => c[0] === pane).at(-1)?.[1] };
+};
+
+test('the consumer: ⋯N per herdr pane for Claude and Codex subagents, the 2-hour cutoff, cleared at session end', async () => {
+  const home = tempDir('home-');
+  const paths = resolvePaths({ SNOWY_HOME: home });
+  const k = sink();
+  let nowMs = Date.parse('2026-12-08T10:01:00.000Z');
+  const c = sessionsConsumer({ timers: false, herdr: k, claudeAgents: null, git: async () => '' });
+  await c.start!({ paths, now: () => new Date(nowMs), log: () => {} });
+  try {
+    const f = new Feed();
+    const feed = async (...xs: Parameters<Feed['ev']>[]): Promise<void> => {
+      for (const x of xs) for (const d of await f.ev(...x)) await c.handle(d);
+      await c.syncTokens();
+    };
+    const dir = tempDir('codex-');
+    const parent = writeRollout(dir, CX, {});
+    const subRollout = writeRollout(dir, CX_SUB, { source: { subagent: { thread_spawn: { parent_thread_id: CX, depth: 1, agent_role: 'worker' } } }, forked_from_id: CX, thread_source: 'subagent' });
+    await feed(['claude', 'SessionStart', { session_id: CL, source: 'startup' }, { term: { herdr_pane: 'w9:p1' } }], ['codex', 'SessionStart', { session_id: CX, transcript_path: parent, source: 'startup' }, { term: { herdr_pane: 'w9:p2' } }]);
+    assert.equal(k.last('w9:p1')!.snowy_busy, null);
+    await feed(['claude', 'SubagentStart', { session_id: CL, agent_id: 'aa01', agent_type: 'Explore' }], ['claude', 'SubagentStart', { session_id: CL, agent_id: 'bb02', agent_type: 'Plan' }]);
+    assert.equal(k.last('w9:p1')!.snowy_busy, '⋯2');
+    await feed(['claude', 'SubagentStop', { session_id: CL, agent_id: 'aa01', agent_type: 'Explore' }]);
+    assert.equal(k.last('w9:p1')!.snowy_busy, '⋯1');
+    // Codex: a subagent by hook and a subagent thread (its own session, attached to the parent)
+    await feed(['codex', 'SubagentStart', { session_id: CX, turn_id: 't-1', agent_id: 'sub-1', agent_type: 'worker' }], ['codex', 'SessionStart', { session_id: CX_SUB, transcript_path: subRollout, source: 'startup' }]);
+    assert.equal(k.last('w9:p2')!.snowy_busy, '⋯2');
+    await feed(['codex', 'Stop', { session_id: CX_SUB, turn_id: 'u-1' }]);
+    assert.equal(k.last('w9:p2')!.snowy_busy, '⋯1');
+    // a later event of bb02 keeps it counted past 2 hours from its start; then silence drops it
+    await feed(['claude', 'PreToolUse', { session_id: CL, agent_id: 'bb02', agent_type: 'Plan', tool_name: 'Read', tool_input: { file_path: 'a' } }, { dt: 3600_000 }]);
+    nowMs = f.t + SUB_STALE_MS - 60_000;
+    await c.syncTokens();
+    assert.equal(k.last('w9:p1')!.snowy_busy, '⋯1', 'seen an hour after its start');
+    nowMs = f.t + SUB_STALE_MS + 1;
+    await c.syncTokens();
+    assert.equal(k.last('w9:p1')!.snowy_busy, null, 'no event for 2 hours');
+    assert.equal(k.last('w9:p2')!.snowy_busy, null);
+    // the kind token keeps the plain marks
+    assert.equal(k.last('w9:p1')!.snowy_kind, '◆');
+    assert.equal(k.last('w9:p2')!.snowy_kind, '◇');
+    await feed(['claude', 'SessionEnd', { session_id: CL, reason: 'exit' }]);
+    assert.deepEqual(k.last('w9:p1'), { snowy_kind: null, snowy_unrev: null, snowy_sort: null, snowy_busy: null }, 'session end clears every token');
+  } finally {
+    await c.stop!();
+  }
+});
+
+const withVariant = (v: string | null | 'dir'): Paths => {
+  const paths = resolvePaths({ SNOWY_HOME: tempDir('home-') });
+  const f = radarSettingsFile(paths);
+  if (v === 'dir') fs.mkdirSync(f, { recursive: true });
+  else if (v !== null) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, v);
+  }
+  return paths;
+};
+
+test('tree marks: logos only when herdr-radar draws with its font', () => {
+  const font = treeMarks(withVariant('variant = "font"\n'));
+  assert.equal(font.kind, 'logos');
+  assert.deepEqual(['claude', 'codex', 'gemini'].map(font.glyph), [LOGOS.claude, LOGOS.codex, '◈']);
+  assert.deepEqual([LOGOS.claude, LOGOS.codex], ['', '']);
+  for (const [v, why] of [['variant = "text"\n', 'herdr-radar variant = "text"'], ['done_hold = "until_seen"\n', 'herdr-radar variant = "auto"'], ['[colors]\nvariant = "font"\n', 'herdr-radar variant = "auto"'], [null, 'no herdr-radar settings'], ['dir', "herdr-radar's settings are unreadable"]] as const) {
+    const m = treeMarks(withVariant(v));
+    assert.equal(m.kind, 'glyphs', String(v));
+    assert.equal(m.why, why);
+    assert.deepEqual(['claude', 'codex', 'kimi'].map(m.glyph), ['◆', '◇', '◈']);
+  }
+});
+
+test('render with logos: Claude and Codex rows carry them, forks keep ⑂', () => {
+  const glyph = treeMarks(withVariant("variant = 'font'\n")).glyph;
+  for (const kind of ['graph', 'tree'] as const) {
+    const lines = plainText(render(mockupSnapshot(), newView(kind), { width: 80, home: HOME, glyph }));
+    const text = lines.join('\n');
+    assert.ok(text.includes(LOGOS.claude) && text.includes(LOGOS.codex), `${kind}: logos drawn`);
+    assert.ok(!/[◆◇]/.test(text), `${kind}: no plain marks left`);
+    assert.ok(lines.some((l) => l.includes('⑂')), `${kind}: the fork keeps ⑂`);
+    const plain = plainText(render(mockupSnapshot(), newView(kind), { width: 80, home: HOME })).join('\n');
+    assert.equal(plain.replaceAll('◆', LOGOS.claude).replaceAll('◇', LOGOS.codex), text, `${kind}: only the marks change, the layout stays`);
+  }
+});
+
+test('snowy tree --once uses the logos when herdr-radar says font', async () => {
+  const home = tempDir('home-');
+  const env = envFor(home);
+  const paths = resolvePaths(env);
+  const t = mockupSnapshot(false);
+  for (const s of Object.values(t.sessions)) {
+    const { turn_list: _x, ...keep } = s;
+    fs.mkdirSync(path.dirname(sessionFile(paths.stateDir, s)), { recursive: true });
+    fs.writeFileSync(sessionFile(paths.stateDir, s), JSON.stringify(keep));
+  }
+  fs.writeFileSync(reposFile(paths.stateDir), JSON.stringify({ v: 1, repos: [], branches: [] }));
+  const before = await run(home, ['tree', '--once', '--width', '70'], { env });
+  assert.match(before.out, /◆/);
+  fs.mkdirSync(path.dirname(radarSettingsFile(paths)), { recursive: true });
+  fs.writeFileSync(radarSettingsFile(paths), 'variant = "font"\n');
+  const after = await run(home, ['tree', '--once', '--width', '70'], { env });
+  assert.ok(after.out.includes(LOGOS.claude) && !after.out.includes('◆'), after.out);
+});

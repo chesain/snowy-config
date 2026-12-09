@@ -175,7 +175,7 @@ test('TokenSync: only changes are sent, ended panes are cleared, failures are re
   assert.deepEqual(sink.calls.at(-1), ['w2:p1', { ...TOK, snowy_unrev: '●3' }]);
   want.delete('w2:p3');
   await ts.sync(want);
-  assert.deepEqual(sink.calls.at(-1), ['w2:p3', { snowy_kind: null, snowy_unrev: null, snowy_sort: null }], 'null clears every token');
+  assert.deepEqual(sink.calls.at(-1), ['w2:p3', { snowy_kind: null, snowy_unrev: null, snowy_sort: null, snowy_busy: null }], 'null clears every token');
   const n = sink.calls.length;
   await ts.sync(want);
   assert.equal(sink.calls.length, n, 'cleared once');
@@ -216,7 +216,7 @@ test('the sessions consumer reports tokens per herdr pane: kind glyph, unreviewe
     assert.equal(await c.syncTokens(), 0, 'nothing changed');
     await feed(['claude', 'SessionEnd', { session_id: CL, reason: 'exit' }]);
     await c.syncTokens();
-    assert.deepEqual(sink.calls.at(-1), ['w2:p1', { snowy_kind: null, snowy_unrev: null, snowy_sort: null }]);
+    assert.deepEqual(sink.calls.at(-1), ['w2:p1', { snowy_kind: null, snowy_unrev: null, snowy_sort: null, snowy_busy: null }]);
   } finally {
     await c.stop!();
   }
@@ -234,7 +234,7 @@ test('end to end: the consumer with the real client against a fake herdr socket'
     for (const d of await feed.ev('claude', 'SessionStart', { session_id: CL, source: 'startup' }, { term: { herdr_pane: 'w2:p1' } })) await c.handle(d);
     assert.equal(await c.syncTokens(), 1);
     assert.equal(f.got.length, 1);
-    assert.deepEqual(f.got[0].params, { pane_id: 'w2:p1', source: 'snowy', tokens: { snowy_kind: '◆', snowy_unrev: null, snowy_sort: '0000' }, seq: f.got[0].params.seq });
+    assert.deepEqual(f.got[0].params, { pane_id: 'w2:p1', source: 'snowy', tokens: { snowy_kind: '◆', snowy_unrev: null, snowy_sort: '0000', snowy_busy: null }, seq: f.got[0].params.seq });
     const h = (c as any).stats();
     assert.equal(h.herdr.socket, f.sock);
     assert.equal(h.herdr.ok, 1);
