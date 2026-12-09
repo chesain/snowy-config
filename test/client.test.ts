@@ -71,7 +71,8 @@ for (const [label, bin] of CLIENTS) {
     assert.equal(r.code, 0);
     const msg = JSON.parse(r.stdout).systemMessage;
     assert.match(msg, /^snowy: the event daemon stopped unexpectedly \(last alive (\d\d:\d\d|\?)\); restart failed, run `snowy daemon start`$/);
-    assert.ok(await waitFor(() => fs.existsSync(n.log)), 'notifier called');
+    // the first exec of a freshly written script can take seconds on macOS under load (first-launch checks)
+    assert.ok(await waitFor(() => fs.existsSync(n.log), 10_000), 'notifier called');
     assert.match(fs.readFileSync(n.log, 'utf8'), /^snowy\|snowy: the event daemon stopped unexpectedly/);
     assert.equal(fs.existsSync(path.join(h.rt, 'daemon.pid')), false);
     assert.equal(fs.existsSync(path.join(h.rt, 'daemon.crashed')), true);
