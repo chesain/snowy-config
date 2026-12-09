@@ -33,7 +33,7 @@ import { findBlock, findConflicts, blockLines } from '../slice3/toml.ts';
 import type { CodexBlock } from '../slice3/toml.ts';
 import { HerdrTokenClient, herdrSocketPath } from '../consumers/herdr-tokens.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
-import { herdrConfigPath } from './install.ts';
+import { herdrConfigPath } from '../slice7/config.ts';
 import { RADAR_ID } from '../tree/marks.ts';
 import { emitKey, emitRows, emitValue, isTable, parseToml, toTable } from './sidetoml.ts';
 import type { TomlTable, TomlValue } from './sidetoml.ts';

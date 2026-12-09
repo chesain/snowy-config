@@ -8,7 +8,8 @@ import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import { loadTree } from '../tree/data.ts';
 import { visibleSessions } from '../tree/model.ts';
 import { herdrConfigState } from './herdrconf.ts';
-import { herdrConfigPath, pluginDir, snowyPluginState } from './install.ts';
+import { herdrConfigPath } from '../slice7/config.ts';
+import { pluginDir, snowyPluginState } from './install.ts';
 
 export type TreeStatus = {
   consumer: { config: boolean | null; daemon: 'running' | 'stopped' | 'crashed' | 'unresponsive'; enabled: boolean | null; handled: number; dropped: number; errors: number };

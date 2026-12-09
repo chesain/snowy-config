@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 
 /** herdr's config file (the same path Slice 8 edits) */
-const herdrConfigFile = (paths: Paths): string => path.join(paths.home, '.config', 'herdr', 'config.toml');
+export const herdrConfigPath = (paths: Paths): string => path.join(paths.home, '.config', 'herdr', 'config.toml');
 export const herdrStateFile = (paths: Paths): string => path.join(paths.stateDir, 'herdr', 'state.json');
 export const notifyLogDir = (paths: Paths): string => path.join(paths.stateDir, 'notify');
 
@@ -71,7 +71,7 @@ export function parseToastDelivery(text: string | null): ToastDelivery {
 
 export function herdrToastDelivery(paths: Paths): ToastDelivery {
   try {
-    return parseToastDelivery(fs.readFileSync(herdrConfigFile(paths), 'utf8'));
+    return parseToastDelivery(fs.readFileSync(herdrConfigPath(paths), 'utf8'));
   } catch {
     return 'off';
   }

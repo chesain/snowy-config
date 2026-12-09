@@ -9,7 +9,7 @@ import { tilde } from '../core/paths.ts';
 import { findBlock } from '../slice3/toml.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { treeMarks } from '../tree/marks.ts';
-import { herdrConfigPath } from './install.ts';
+import { herdrConfigPath } from '../slice7/config.ts';
 import type { Owner, RadarState } from './sidebar.ts';
 import { SNOWY_BLOCK, callerFor, radarState, sidebarOwner, sidebarStateFile } from './sidebar.ts';
 import { isTable, parseToml, toTable } from './sidetoml.ts';

@@ -17,6 +17,7 @@ import type { Ctx, Transform } from '../slice1/ops.ts';
 import { callHerdr, herdrFor } from '../slice2/herdr.ts';
 import { daemonState } from '../daemon/control.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
+import { herdrConfigPath } from '../slice7/config.ts';
 import type { ConfChange } from './herdrconf.ts';
 import { applyHerdrConfig, planHerdrConfig, revertHerdrConfig, snowyCommand } from './herdrconf.ts';
 
@@ -25,7 +26,6 @@ export const PLUGIN_ID = 'snowy';
 
 export type Slice8Ctx = Ctx & { env?: NodeJS.ProcessEnv; node?: string };
 
-export const herdrConfigPath = (paths: Paths): string => path.join(paths.home, '.config', 'herdr', 'config.toml');
 export const pluginDir = (paths: Paths): string => path.join(paths.repoDir, 'adapters', 'herdr-plugin');
 export const mainTs = (paths: Paths): string => path.join(paths.repoDir, 'src', 'cli', 'main.ts');
 
