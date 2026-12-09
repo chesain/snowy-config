@@ -1,0 +1,165 @@
+{
+  "name": "snowy-turns",
+  "displayName": "Snowy Turns",
+  "description": "Review what each Claude Code or Codex turn changed: per-turn multi-file diffs, mark reviewed, unreviewed count.",
+  "version": "0.1.0",
+  "publisher": "snowy",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chesain/snowy-config"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode Snowy Turns only reads snowy's turn records and runs `git rev-parse` and `git cat-file blob`, which execute nothing from the repository."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "views": {
+      "scm": [
+        {
+          "id": "snowy.turns",
+          "name": "Snowy Turns",
+          "icon": "$(git-compare)"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "snowy.turns",
+        "contents": "No agent turns to review in this window's repositories.\nsnowy records a turn when Claude Code or Codex changes files here (`snowy switch turns on`)."
+      }
+    ],
+    "commands": [
+      {
+        "command": "snowy.turns.openTurn",
+        "title": "Open Turn Changes",
+        "category": "Snowy",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "snowy.turns.openFile",
+        "title": "Open File Diff",
+        "category": "Snowy",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "snowy.turns.markReviewed",
+        "title": "Mark Reviewed",
+        "category": "Snowy",
+        "icon": "$(check)"
+      },
+      {
+        "command": "snowy.turns.markAllReviewed",
+        "title": "Mark All Reviewed",
+        "category": "Snowy",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "snowy.turns.openOldest",
+        "title": "Open Oldest Unreviewed Turn",
+        "category": "Snowy"
+      },
+      {
+        "command": "snowy.turns.refresh",
+        "title": "Refresh",
+        "category": "Snowy",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "snowy.turns.markAllReviewed",
+          "when": "view == snowy.turns",
+          "group": "navigation@1"
+        },
+        {
+          "command": "snowy.turns.refresh",
+          "when": "view == snowy.turns",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "snowy.turns.openTurn",
+          "when": "view == snowy.turns && viewItem =~ /^turn/",
+          "group": "inline@1"
+        },
+        {
+          "command": "snowy.turns.markReviewed",
+          "when": "view == snowy.turns && viewItem == turn.unreviewed",
+          "group": "inline@2"
+        },
+        {
+          "command": "snowy.turns.markAllReviewed",
+          "when": "view == snowy.turns && viewItem == session.unreviewed",
+          "group": "inline@1"
+        },
+        {
+          "command": "snowy.turns.openFile",
+          "when": "view == snowy.turns && viewItem == file",
+          "group": "inline@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "snowy.turns.openFile",
+          "when": "false"
+        },
+        {
+          "command": "snowy.turns.markReviewed",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Snowy Turns",
+      "properties": {
+        "snowy.turns.reveal": {
+          "type": "string",
+          "enum": [
+            "off",
+            "badge",
+            "reveal",
+            "open"
+          ],
+          "enumDescriptions": [
+            "Only the Snowy Turns view and the status bar count change.",
+            "Also badge files changed by unreviewed turns in the Explorer.",
+            "Also reveal each new turn in the Snowy Turns view.",
+            "Also open each new turn's multi-file diff."
+          ],
+          "default": "reveal",
+          "markdownDescription": "What a new agent turn in this window's repositories does. Turns over the pace guard's notice size (`oversized`) always open, unless this is `off`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "package": "tsc -p . && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --skip-license -o dist/snowy-turns-0.1.0.vsix",
+    "test": "tsc -p . && node test/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "6.0.3"
+  }
+}
