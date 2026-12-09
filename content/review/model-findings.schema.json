@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "snowy cross-model review findings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings", "summary"],
+  "properties": {
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "severity", "file", "line", "cwe", "owasp", "exploit", "evidence", "confidence", "recommendation"],
+        "properties": {
+          "title": { "type": "string" },
+          "severity": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "cwe": { "type": ["string", "null"] },
+          "owasp": { "type": ["string", "null"] },
+          "exploit": { "type": ["string", "null"] },
+          "evidence": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "recommendation": { "type": "string" }
+        }
+      }
+    }
+  }
+}

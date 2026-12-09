@@ -1,0 +1,1159 @@
+{
+ "_recorded": "GET https://api.osv.dev/v1/vulns/{id} on 2026-12-08; trimmed to id, modified, published, summary, aliases, severity, database_specific.severity/cwe_ids and the affected ranges of these packages",
+ "vulns": {
+  "GHSA-29mw-wpgm-hmr9": {
+   "id": "GHSA-29mw-wpgm-hmr9",
+   "modified": "2025-09-29T21:12:31.102523Z",
+   "published": "2022-01-06T20:30:46Z",
+   "summary": "Regular Expression Denial of Service (ReDoS) in lodash",
+   "aliases": [
+    "CVE-2020-28500"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-1333",
+     "CWE-400"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-2m3v-v2m8-q956": {
+   "id": "GHSA-2m3v-v2m8-q956",
+   "modified": "2025-12-11T22:56:16.875215Z",
+   "published": "2025-12-11T22:36:44Z",
+   "summary": "Denial of Service Vulnerability in React Server Components",
+   "aliases": [
+    "CVE-2025-55184"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-400",
+     "CWE-502"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-35jh-r3h4-6jhm": {
+   "id": "GHSA-35jh-r3h4-6jhm",
+   "modified": "2026-10-17T02:55:38.085813876Z",
+   "published": "2021-05-06T16:05:51Z",
+   "summary": "Command Injection in lodash",
+   "aliases": [
+    "CVE-2021-23337"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-77",
+     "CWE-94"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "4.17.21"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-479c-33wc-g2pg": {
+   "id": "GHSA-479c-33wc-g2pg",
+   "modified": "2026-04-10T15:57:10.364539Z",
+   "published": "2026-04-10T15:35:37Z",
+   "summary": "React Server Components have a Denial of Service Vulnerability",
+   "aliases": [
+    "CVE-2026-23869"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-400",
+     "CWE-502"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.6"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.5"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-83fc-fqcc-2hmg": {
+   "id": "GHSA-83fc-fqcc-2hmg",
+   "modified": "2026-02-03T03:04:05.946880Z",
+   "published": "2026-01-29T15:00:30Z",
+   "summary": "React Server Components have multiple Denial of Service Vulnerabilities",
+   "aliases": [
+    "CVE-2026-23864"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-400"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0-canary-63779030-20250328"
+        },
+        {
+         "fixed": "19.2.4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0-canary-7130d0c6-20241212"
+        },
+        {
+         "fixed": "19.1.5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-8q59-q68h-6hv4": {
+   "id": "GHSA-8q59-q68h-6hv4",
+   "modified": "2026-02-04T03:33:10.792778Z",
+   "published": "2021-03-25T21:26:26Z",
+   "summary": "Improper Input Validation in PyYAML",
+   "aliases": [
+    "CVE-2020-14343",
+    "PYSEC-2021-142"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "CRITICAL",
+    "cwe_ids": [
+     "CWE-20"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "pyyaml"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "5.4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-925w-6v3x-g4j4": {
+   "id": "GHSA-925w-6v3x-g4j4",
+   "modified": "2025-12-11T22:56:16.798408Z",
+   "published": "2025-12-11T22:36:08Z",
+   "summary": "Source Code Exposure Vulnerability in React Server Components",
+   "aliases": [
+    "CVE-2025-55183"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-497",
+     "CWE-502"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-9hjg-9r4m-mvj7": {
+   "id": "GHSA-9hjg-9r4m-mvj7",
+   "modified": "2026-10-19T20:00:04.716114530Z",
+   "published": "2025-06-09T19:06:08Z",
+   "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+   "aliases": [
+    "CVE-2024-47081",
+    "PYSEC-2026-1872"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-522"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.32.4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-9wx4-h78v-vm56": {
+   "id": "GHSA-9wx4-h78v-vm56",
+   "modified": "2026-09-10T03:50:13.740879755Z",
+   "published": "2024-05-20T20:15:00Z",
+   "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+   "aliases": [
+    "CVE-2024-35195",
+    "PYSEC-2026-1873"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-670"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.32.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-fv66-9v8q-g76r": {
+   "id": "GHSA-fv66-9v8q-g76r",
+   "modified": "2025-12-09T17:46:07.154758Z",
+   "published": "2025-12-03T19:07:39Z",
+   "summary": "React Server Components are Vulnerable to RCE",
+   "aliases": [
+    "CVE-2025-55182"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "CRITICAL",
+    "cwe_ids": [
+     "CWE-502"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-gc5v-m9x4-r6x2": {
+   "id": "GHSA-gc5v-m9x4-r6x2",
+   "modified": "2026-09-10T03:50:39.207922076Z",
+   "published": "2026-03-25T16:56:28Z",
+   "summary": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function",
+   "aliases": [
+    "CVE-2026-25645",
+    "PYSEC-2026-2275"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:H/A:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-377"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.33.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-r5fr-rjxr-66jc": {
+   "id": "GHSA-r5fr-rjxr-66jc",
+   "modified": "2026-10-17T02:56:15.633068434Z",
+   "published": "2026-04-01T23:51:12Z",
+   "summary": "lodash vulnerable to Code Injection via `_.template` imports key names",
+   "aliases": [
+    "CVE-2026-4800"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-94"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.18.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-rv78-f8rc-xrxh": {
+   "id": "GHSA-rv78-f8rc-xrxh",
+   "modified": "2026-05-11T15:11:34.985907Z",
+   "published": "2026-05-11T14:50:07Z",
+   "summary": "Facebook React has a Denial of Service Vulnerability in React Server Components",
+   "aliases": [
+    "CVE-2026-23870"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-400",
+     "CWE-770"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.6"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.7"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.6"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-wx67-qw84-cm4g": {
+   "id": "GHSA-wx67-qw84-cm4g",
+   "modified": "2026-07-24T21:16:20.069345400Z",
+   "published": "2026-07-24T21:12:02Z",
+   "summary": "react-server-dom: Denial of Service in Server Functions",
+   "aliases": [
+    "CVE-2026-44907"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+    }
+   ],
+   "database_specific": {
+    "severity": "HIGH",
+    "cwe_ids": [
+     "CWE-400",
+     "CWE-770"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.8"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.9"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.8"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-xqc2-xf4c-x3h3": {
+   "id": "GHSA-xqc2-xf4c-x3h3",
+   "modified": "2026-11-10T23:00:03.366767332Z",
+   "published": "2026-11-10T22:44:12Z",
+   "summary": "React: Unauthenticated Remote Code Execution in React Server Components",
+   "aliases": [
+    "CVE-2026-126187"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:N"
+    }
+   ],
+   "database_specific": {
+    "severity": "CRITICAL",
+    "cwe_ids": [
+     "CWE-502"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.0.0"
+        },
+        {
+         "fixed": "19.0.9"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.1.0"
+        },
+        {
+         "fixed": "19.1.10"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.2.0"
+        },
+        {
+         "fixed": "19.2.9"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "react-server-dom-webpack"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "19.3.0"
+        },
+        {
+         "fixed": "19.3.1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "GHSA-xxjr-mmjv-4gpg": {
+   "id": "GHSA-xxjr-mmjv-4gpg",
+   "modified": "2026-11-04T03:15:10.832238351Z",
+   "published": "2026-01-21T23:01:22Z",
+   "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+   "aliases": [
+    "CVE-2025-13465"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L"
+    },
+    {
+     "type": "CVSS_V4",
+     "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:H/SI:H/SA:H/E:P"
+    }
+   ],
+   "database_specific": {
+    "severity": "MODERATE",
+    "cwe_ids": [
+     "CWE-1321"
+    ]
+   },
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "lodash"
+     },
+     "ranges": [
+      {
+       "type": "SEMVER",
+       "events": [
+        {
+         "introduced": "4.0.0"
+        },
+        {
+         "fixed": "4.17.23"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "PYSEC-2021-142": {
+   "id": "PYSEC-2021-142",
+   "modified": "2023-11-08T04:02:26.414885Z",
+   "published": "2021-02-09T21:15:00Z",
+   "aliases": [
+    "CVE-2020-14343",
+    "GHSA-8q59-q68h-6hv4"
+   ],
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "pyyaml"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "5.4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "PYSEC-2026-1872": {
+   "id": "PYSEC-2026-1872",
+   "modified": "2026-07-07T17:47:00.332079836Z",
+   "published": "2026-07-07T16:02:54.151964Z",
+   "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+   "aliases": [
+    "CVE-2024-47081",
+    "GHSA-9hjg-9r4m-mvj7"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N"
+    }
+   ],
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.32.4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "PYSEC-2026-1873": {
+   "id": "PYSEC-2026-1873",
+   "modified": "2026-07-07T17:46:36.762141019Z",
+   "published": "2026-07-07T11:45:42.890131Z",
+   "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+   "aliases": [
+    "CVE-2024-35195",
+    "GHSA-9wx4-h78v-vm56"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N"
+    }
+   ],
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.32.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "PYSEC-2026-2275": {
+   "id": "PYSEC-2026-2275",
+   "modified": "2026-07-13T07:15:43.964902190Z",
+   "published": "2026-03-25T17:16:52.970Z",
+   "aliases": [
+    "CVE-2026-25645",
+    "GHSA-gc5v-m9x4-r6x2"
+   ],
+   "severity": [
+    {
+     "type": "CVSS_V3",
+     "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N"
+    }
+   ],
+   "affected": [
+    {
+     "package": {
+      "ecosystem": "PyPI",
+      "name": "requests"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2.33.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
