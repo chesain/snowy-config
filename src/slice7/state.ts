@@ -40,7 +40,12 @@ export function herdrState(s: SessionNode, nowMs: number, lastSeen: (subId: stri
  * lost SubagentStop stops counting. herdrState and the sidebar's ⋯N (Slice 8c) count the same way.
  */
 export function runningSubagents(s: SessionNode, nowMs: number, lastSeen: (subId: string) => number | undefined = () => undefined, staleMs = SUB_STALE_MS): number {
-  return s.subagents.filter((a) => a.status === 'running' && nowMs - Math.max(Date.parse(a.started) || 0, lastSeen(a.id) ?? 0) < staleMs).length;
+  return runningList(s, nowMs, lastSeen, staleMs).length;
+}
+
+/** The running subagents themselves (runningSubagents' rule), for the sidebar's subagent lines (Slice 8d). */
+export function runningList(s: SessionNode, nowMs: number, lastSeen: (subId: string) => number | undefined = () => undefined, staleMs = SUB_STALE_MS): SessionNode['subagents'] {
+  return s.subagents.filter((a) => a.status === 'running' && nowMs - Math.max(Date.parse(a.started) || 0, lastSeen(a.id) ?? 0) < staleMs);
 }
 
 /** Status transitions that call for a notification (`done` only when switched on and the turn was long). */

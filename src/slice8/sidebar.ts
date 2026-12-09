@@ -36,12 +36,13 @@ import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { herdrConfigPath } from '../slice7/config.ts';
 import { RADAR_ID } from '../tree/marks.ts';
 import { emitKey, emitRows, emitValue, isTable, parseToml, toTable } from './sidetoml.ts';
+import { SNOWY_BLOCK } from './sideview.ts';
 import type { TomlTable, TomlValue } from './sidetoml.ts';
 
 export const FEATURE = 'sidebar';
 const marks = (name: string, begin: string, end: string): CodexBlock => ({ name, begin, end, text: '' });
 export const RADAR_BLOCK = marks('herdr-radar sidebar', '# >>> herdr-radar sidebar block', '# <<< herdr-radar sidebar block');
-export const SNOWY_BLOCK = marks('snowy sidebar', '# >>> snowy sidebar', '# <<< snowy sidebar');
+export { SNOWY_BLOCK };
 const TABLES = [
   ['ui', 'sidebar', 'agents'],
   ['ui', 'sidebar', 'agents', 'rows_by_agent'],
