@@ -19,12 +19,12 @@ import { fileURLToPath } from 'node:url';
 import type { Finding, Severity, Source } from './finding.ts';
 import { SEVERITIES, findingId, normalizeCwe, normalizeOwasp, sortFindings } from './finding.ts';
 import type { Base } from './git.ts';
-import { changedLineCount, git, untrackedFiles } from './git.ts';
+import { MAX_TEXT, changedLineCount, git, isBinary, untrackedFiles } from './git.ts';
 import type { ScanTools } from '../scan/tools.ts';
 
 const CONTENT = (f: string): string => fileURLToPath(new URL(`../../content/review/${f}`, import.meta.url));
 export const PROMPT_FILE = CONTENT('security-review-prompt.md');
-export const SCHEMA_FILE = CONTENT('model-findings.schema.json');
+const SCHEMA_FILE = CONTENT('model-findings.schema.json');
 export const DEFAULT_MAX_LINES = 1000;
 const MODEL_TIMEOUT = 30 * 60_000;
 
@@ -249,12 +249,12 @@ function jsonIn(text: string): any {
 }
 
 /** The diff the reviewer sees: tracked changes against the merge base plus untracked files as added files. */
-export function reviewDiff(root: string, base: Base): string {
+function reviewDiff(root: string, base: Base): string {
   let diff = git(root, ['diff', '--no-color', '--no-ext-diff', '--find-renames', base.commit, '--']) ?? '';
   for (const rel of untrackedFiles(root)) {
     try {
       const buf = fs.readFileSync(path.join(root, rel));
-      if (buf.subarray(0, 8000).includes(0) || buf.length > 2 * 1024 * 1024) {
+      if (isBinary(buf) || buf.length > MAX_TEXT) {
         diff += `diff --git a/${rel} b/${rel}\nnew file (untracked)\nBinary or large file not shown\n`;
         continue;
       }

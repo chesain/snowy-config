@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 export type Severity = (typeof SEVERITIES)[number];
-export const STAGES = ['deps', 'secrets', 'sast', 'hygiene', 'model'] as const;
+const STAGES = ['deps', 'secrets', 'sast', 'hygiene', 'model'] as const;
 export type Stage = (typeof STAGES)[number];
 export type Source =
   | 'osv'

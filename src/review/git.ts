@@ -119,7 +119,8 @@ export function parseUnifiedDiff(diff: string): FileChange[] {
   return files;
 }
 
-const MAX_TEXT = 2 * 1024 * 1024;
+/** Files larger than this, or with a NUL byte near the start, are binary: not scanned, not shown. */
+export const MAX_TEXT = 2 * 1024 * 1024;
 
 export function isBinary(buf: Buffer): boolean {
   return buf.subarray(0, 8000).includes(0);

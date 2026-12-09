@@ -11,7 +11,7 @@ import type { Base, FileChange } from '../review/git.ts';
 import { changes } from '../review/git.ts';
 import type { ScanResult } from './deps.ts';
 
-export const MAX_KB = 500;
+const MAX_KB = 500;
 const JS = /\.(?:[cm]?[jt]sx?|vue|svelte)$/i;
 const PY = /\.py$/i;
 const TEST = /(?:^|\/)(?:test|tests|__tests__|spec|specs|__mocks__|e2e)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]*\.py$|_test\.py$/i;
@@ -47,7 +47,7 @@ function finding(file: string, line: number | null, check: string, severity: Sev
   };
 }
 
-export function hygieneFor(root: string, list: FileChange[]): Finding[] {
+function hygieneFor(root: string, list: FileChange[]): Finding[] {
   const out: Finding[] = [];
   for (const c of list) {
     try {

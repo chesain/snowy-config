@@ -44,7 +44,7 @@ function print(o: Output, findings: Finding[], json: boolean): void {
 }
 
 /** Findings from a file: a JSON array, or an object with a "findings" array. */
-export function readFindings(file: string, cwd: string): Finding[] {
+function readFindings(file: string, cwd: string): Finding[] {
   const p = path.resolve(cwd, file);
   let j: any;
   try {

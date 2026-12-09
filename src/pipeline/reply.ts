@@ -39,7 +39,7 @@ export function mergeReplies(replies: (Reply | void | null | undefined)[]): Repl
   return out;
 }
 
-export const isEmpty = (r: Reply): boolean => !r.context && !r.block && !r.systemMessage;
+const isEmpty = (r: Reply): boolean => !r.context && !r.block && !r.systemMessage;
 
 /** Where context and blocks are accepted, per agent and native event. */
 const CONTEXT_EVENTS: Record<Agent, Set<string>> = {

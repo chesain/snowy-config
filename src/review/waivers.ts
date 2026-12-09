@@ -33,7 +33,7 @@ export function isActive(w: Waiver, now: Date): boolean {
 }
 
 /** Adds `.snowy/` to the repository's info/exclude once. Returns true when it wrote the line. */
-export function ensureExclude(root: string): boolean {
+function ensureExclude(root: string): boolean {
   const rel = git(root, ['rev-parse', '--git-path', 'info/exclude'])!.trim();
   const file = path.resolve(root, rel);
   let text = '';

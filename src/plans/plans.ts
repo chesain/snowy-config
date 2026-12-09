@@ -28,7 +28,7 @@ export type PlanRow = { slug: string; title: string; status: string; branch: str
 
 type Ctx = { o: Output; cwd: string; now: Date; json: boolean; dryRun: boolean };
 
-export const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const STATUSES = ['draft', 'approved', 'in-progress', 'done'];
 
 function repoOrFail(ctx: Ctx): Repo | null {
@@ -49,7 +49,7 @@ function defaultBranch(repo: Repo): string | null {
   }
 }
 
-export function newState(slug: string, title: string, branch: string | null, base: string | null, now: Date): PlanState {
+function newState(slug: string, title: string, branch: string | null, base: string | null, now: Date): PlanState {
   const t = now.toISOString();
   return { version: 1, slug, title, status: 'draft', branch, base, phase: 'plan', created: t, updated: t, tasks: { total: 0, done: 0 }, review: { gate: null, at: null }, uat: { pass: 0, fail: 0, skip: 0, at: null }, pr: null };
 }
@@ -107,7 +107,7 @@ function readIndex(dir: string): PlanRow[] {
   return rows;
 }
 
-export function listPlans(repo: Repo, warn: (s: string) => void = () => {}): PlanRow[] {
+function listPlans(repo: Repo, warn: (s: string) => void = () => {}): PlanRow[] {
   const dir = plansDir(repo);
   const rows = readStates(dir, warn);
   const have = new Set(rows.map((r) => r.slug));
@@ -131,7 +131,7 @@ export function renderIndex(rows: PlanRow[]): string {
 
 // ---------- commands ----------
 
-export function plansInit(ctx: Ctx, slug: string | undefined, title: string | undefined): number {
+function plansInit(ctx: Ctx, slug: string | undefined, title: string | undefined): number {
   const { o } = ctx;
   if (slug !== undefined && !SLUG.test(slug)) {
     o.err(`snowy: plan slug "${slug}" must be lowercase letters, digits and dashes (at most 64), starting with a letter or digit`);
@@ -205,7 +205,7 @@ export function plansInit(ctx: Ctx, slug: string | undefined, title: string | un
   return 0;
 }
 
-export function plansList(ctx: Ctx): number {
+function plansList(ctx: Ctx): number {
   const repo = repoOrFail(ctx);
   if (!repo) return 1;
   const rows = listPlans(repo, (s) => ctx.o.err(s));
@@ -222,7 +222,7 @@ export function plansList(ctx: Ctx): number {
   return 0;
 }
 
-export function plansCurrent(ctx: Ctx): number {
+function plansCurrent(ctx: Ctx): number {
   const repo = repoOrFail(ctx);
   if (!repo) return 1;
   const branch = currentBranch(repo);
