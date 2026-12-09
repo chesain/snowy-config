@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath } from './helpers.ts';
-import { fakeHerdr, fullSnapshot, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
+import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
+import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
 import { genCodexAgents } from '../src/slice3/gen.ts';
 import { codexPluginBlock } from '../src/slice3/pieces.ts';
 
@@ -33,14 +33,14 @@ function expectedSettings(base: string = ORIGINAL): string {
 
 test('slice3 1. --dry-run writes nothing, not even the journal', async () => {
   const home = withCodex(makeHome());
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   let out = '';
   for (const argv of [['apply', 'slice3', '--dry-run'], ...['snowy-plugin-claude', 'snowy-plugin-codex', 'snowy-agents-codex'].flatMap((p) => [['switch', p, 'on', '--dry-run'], ['switch', p, 'off', '--dry-run']])]) {
     const r = await run3(home, argv);
     assert.equal(r.code, 0, `${argv.join(' ')}: ${r.err}`);
     out += r.out;
   }
-  assert.deepEqual(fullSnapshot(home), before);
+  assert.deepEqual(snapshot(home), before);
   assert.match(out, /^\+\s+"snowy@snowy-config": true$/m);
   assert.match(out, /^\+\s+"path": ".*"$/m);
   assert.match(out, /^\+\[marketplaces\.snowy-config\]$/m);
@@ -75,7 +75,7 @@ test('slice3 2. apply: the end state, then a second run journals nothing', async
 
 test('slice3 3. uninstall restores byte for byte, with the Slice 1 and 2 records before it', async () => {
   const home = withCodex(makeSlice2Home());
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   const h = fakeHerdr(home);
   assert.equal((await run(home, ['apply', 'slice1'])).code, 0);
   assert.equal((await run(home, ['apply', 'slice2'], { herdr: h.run })).code, 0);
@@ -90,17 +90,17 @@ test('slice3 3. uninstall restores byte for byte, with the Slice 1 and 2 records
   const u = await run(home, ['uninstall'], { herdr: h.run });
   assert.equal(u.code, 0, u.err);
   // Slice 1 leaves the (now empty) Trash folder it moved ccdeck leftovers through; that is Slice 1's behaviour
-  assert.deepEqual(fullSnapshot(home, (rel) => isSnowyData(rel) || rel === '.Trash'), before);
+  assert.deepEqual(snapshot(home, (rel) => isSnowyData(rel) || rel === '.Trash'), before);
   assert.equal(fs.existsSync(agentsDir(home)), false, 'the agents folder snowy created is gone');
 });
 
 test('slice3 4. a config.toml or agents folder that did not exist comes back as absent', async () => {
   const home = withCodex(makeHome(), null);
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   assert.equal((await run3(home, ['apply', 'slice3'])).code, 0);
   assert.equal(read(cfg(home)), codexPluginBlock(ROOT).text);
   assert.equal((await run3(home, ['uninstall'])).code, 0);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), before);
+  assert.deepEqual(snapshot(home, isSnowyData), before);
 });
 
 test('slice3 5. user edits made after apply survive uninstall; only snowy\'s parts go', async () => {
@@ -191,14 +191,14 @@ test('slice3 8. no ~/.codex: the Codex pieces are skipped; a stale block or agen
   fs.mkdirSync(agentsDir(old));
   const oldAgent = '# snowy:generated from content/agents/implementer.md (older)\nname = "snowy-implementer"\n';
   fs.writeFileSync(path.join(agentsDir(old), 'snowy-implementer.toml'), oldAgent);
-  const before = fullSnapshot(old);
+  const before = snapshot(old);
   const u = await run3(old, ['apply', 'slice3']);
   assert.equal(u.code, 0, u.err);
   assert.match(u.out, /update snowy's block/);
   assert.equal(read(cfg(old)), CONFIG + '\n' + codexPluginBlock(ROOT).text);
   assert.match(u.out, /update ~\/\.codex\/agents\/snowy-implementer\.toml/);
   assert.equal((await run3(old, ['uninstall'])).code, 0);
-  assert.deepEqual(fullSnapshot(old, isSnowyData), before);
+  assert.deepEqual(snapshot(old, isSnowyData), before);
 });
 
 test('slice3 9. a marketplace entry that pointed elsewhere is repointed, and undo restores it', async () => {

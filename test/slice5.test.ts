@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { journalLines, makeHome, run, snapshot } from './helpers.ts';
-import { fakeHerdr, fullSnapshot, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
+import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
 import { TURNS_BLOCK } from '../src/slice5/install.ts';
 import { DEFAULT_THRESHOLDS } from '../src/turns/config.ts';
 import { SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
@@ -57,7 +57,7 @@ test('turns on --dry-run writes nothing and shows each change', async () => {
 test('turns off restores every file byte for byte and leaves snapshots and records alone', async () => {
   const home = withCodex(makeHome());
   fs.writeFileSync(claudeMd(home), '# Mine\n');
-  const original = fullSnapshot(home, isSnowyData);
+  const original = snapshot(home, isSnowyData);
   assert.equal((await run(home, ['switch', 'turns', 'on'])).code, 0);
   // a turn recorded while on
   const repo = makeRepo();
@@ -70,7 +70,7 @@ test('turns off restores every file byte for byte and leaves snapshots and recor
   const off = await run(home, ['switch', 'turns', 'off']);
   assert.equal(off.code, 0, off.err);
   assert.match(off.out, /snapshots \(refs\/snowy\/\*\) and turn records stay; `snowy gc --all` removes them/);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), original, 'CLAUDE.md, AGENTS.md (gone), pipeline.json (gone) and its folder (gone)');
+  assert.deepEqual(snapshot(home, isSnowyData), original, 'CLAUDE.md, AGENTS.md (gone), pipeline.json (gone) and its folder (gone)');
   assert.equal(git(repo, 'for-each-ref', '--format=%(refname)', 'refs/snowy'), refsOn);
   assert.equal(JSON.parse((await run(home, ['turns', 'list', '--json'])).out).turns.length, 1);
   assert.match((await run(home, ['switch', 'turns', 'off'])).out, /nothing to undo/);
@@ -122,19 +122,19 @@ test('slice 1 + 2 + 4 + 5: turns off returns to the Slice 4 state; uninstall ret
   fs.writeFileSync(path.join(home, '.codex', 'hooks.json'), '{\n  "hooks": {}\n}\n');
   const herdr = fakeHerdr(home);
   const skip = (rel: string): boolean => isSnowyData(rel) || rel === '.Trash' || rel.startsWith('.Trash/');
-  const original = fullSnapshot(home, skip);
+  const original = snapshot(home, skip);
   for (const s of ['slice1', 'slice2', 'slice4']) assert.equal((await run(home, ['apply', s], { herdr: herdr.run })).code, 0, s);
-  const afterSlice4 = fullSnapshot(home, skip);
+  const afterSlice4 = snapshot(home, skip);
   const on = await run(home, ['apply', 'slice5'], { herdr: herdr.run });
   assert.equal(on.code, 0, on.err);
   assert.doesNotMatch(on.err, /pipeline is not on/);
-  assert.notDeepEqual(fullSnapshot(home, skip), afterSlice4);
+  assert.notDeepEqual(snapshot(home, skip), afterSlice4);
   assert.equal((await run(home, ['switch', 'turns', 'off'], { herdr: herdr.run })).code, 0);
-  assert.deepEqual(fullSnapshot(home, skip), afterSlice4, 'turns off restores the Slice 4 state');
+  assert.deepEqual(snapshot(home, skip), afterSlice4, 'turns off restores the Slice 4 state');
   assert.equal((await run(home, ['switch', 'turns', 'on'], { herdr: herdr.run })).code, 0);
   const u = await run(home, ['uninstall'], { herdr: herdr.run });
   assert.equal(u.code, 0, u.err);
-  assert.deepEqual(fullSnapshot(home, skip), original);
+  assert.deepEqual(snapshot(home, skip), original);
 });
 
 test('doctor: switch, blocks, snapshot p50/p95 and last error, refs per repo, records awaiting review', async () => {

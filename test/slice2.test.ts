@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, ROOT, SECRET, envFor, journalLines, journalPath, readSettings, run, settingsPath, tempDir } from './helpers.ts';
-import { HERDR_SKILL, KEPT, REMOVED, S2, S2_CLAUDE_MD, S2_LOCK, S2_REGISTRY, S2_SETTINGS, fakeHerdr, fullSnapshot, isSnowyData, makeSlice2Home, repoCopy, skillMd } from './slice2-helpers.ts';
+import { FIX, ROOT, SECRET, envFor, journalLines, journalPath, readSettings, run, settingsPath, tempDir, snapshot } from './helpers.ts';
+import { HERDR_SKILL, KEPT, REMOVED, S2, S2_CLAUDE_MD, S2_LOCK, S2_REGISTRY, S2_SETTINGS, fakeHerdr, isSnowyData, makeSlice2Home, repoCopy, skillMd } from './slice2-helpers.ts';
 import { frontmatter } from '../src/slice2/doctor.ts';
 import { reinsertLockEntries, removeLockEntries } from '../src/slice2/pieces.ts';
 import { realHerdrRunner } from '../src/slice2/herdr.ts';
@@ -32,7 +32,7 @@ async function apply(home: string, extra: Parameters<typeof run>[2] = {}) {
 
 test('slice2 1. --dry-run writes nothing, not even the journal or state folders', async () => {
   const home = makeSlice2Home();
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   const h = fakeHerdr(home);
   const runs = [['apply', 'slice2', '--dry-run'], ['install', '--dry-run'], ...['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin'].flatMap((p) => [['switch', p, 'on', '--dry-run'], ['switch', p, 'off', '--dry-run']])];
   let out = '';
@@ -41,7 +41,7 @@ test('slice2 1. --dry-run writes nothing, not even the journal or state folders'
     assert.equal(r.code, 0, `${argv.join(' ')}: ${r.err}`);
     out += r.out;
   }
-  assert.deepEqual(fullSnapshot(home), before);
+  assert.deepEqual(snapshot(home), before);
   assert.equal(has(path.join(home, '.local')), false);
   assert.ok(h.calls.every((c) => c[0] === '--skill'), 'dry-run never unlinks the herdr plugin');
   assert.match(out, /cavecrew: would remove link ~\/\.claude\/skills\/cavecrew -> \.\.\/\.\.\/\.agents\/skills\/cavecrew/);
@@ -52,14 +52,14 @@ test('slice2 1. --dry-run writes nothing, not even the journal or state folders'
   assert.match(out, /would back up ~\/\.config\/herdr\/plugins\.json/);
   // dry-run undo after a real apply writes nothing either
   await apply(home);
-  const after = fullSnapshot(home);
+  const after = snapshot(home);
   for (const argv of [['uninstall', '--dry-run'], ['switch', 'skills', 'off', '--dry-run'], ['switch', 'herdr-plugin', 'off', '--dry-run']]) assert.equal((await run(home, argv)).code, 0);
-  assert.deepEqual(fullSnapshot(home), after);
+  assert.deepEqual(snapshot(home), after);
 });
 
 test('slice2 2. apply gives the golden files; kept skills and their links untouched', async () => {
   const home = makeSlice2Home();
-  const keptBefore = fullSnapshot(home, (rel) => !/^\.(agents|claude)\/skills\//.test(rel) || REMOVED.some((n) => rel.split('/')[2] === n) || rel.startsWith('.claude/skills/herdr'));
+  const keptBefore = snapshot(home, (rel) => !/^\.(agents|claude)\/skills\//.test(rel) || REMOVED.some((n) => rel.split('/')[2] === n) || rel.startsWith('.claude/skills/herdr'));
   const h = fakeHerdr(home);
   const r = await run(home, ['apply', 'slice2'], { herdr: h.run });
   assert.equal(r.code, 0, r.err);
@@ -71,7 +71,7 @@ test('slice2 2. apply gives the golden files; kept skills and their links untouc
     assert.equal(has(path.join(home, '.agents', 'skills', n)), false, n);
     assert.equal(has(path.join(home, '.claude', 'skills', n)), false, n);
   }
-  const keptAfter = fullSnapshot(home, (rel) => !/^\.(agents|claude)\/skills\//.test(rel) || REMOVED.some((n) => rel.split('/')[2] === n) || rel.startsWith('.claude/skills/herdr'));
+  const keptAfter = snapshot(home, (rel) => !/^\.(agents|claude)\/skills\//.test(rel) || REMOVED.some((n) => rel.split('/')[2] === n) || rel.startsWith('.claude/skills/herdr'));
   assert.deepEqual(keptAfter, keptBefore);
   for (const n of KEPT) assert.equal(fs.readlinkSync(path.join(home, '.claude', 'skills', n)), `../../.agents/skills/${n}`);
   assert.ok(has(path.join(home, '.claude', 'skills', 'synced', 'bucket-1', 'pdf', 'SKILL.md')));
@@ -105,24 +105,24 @@ test('slice2 3. running it twice journals nothing the second time', async () => 
   const home = makeSlice2Home();
   assert.equal((await apply(home)).code, 0);
   const n = journalLines(home).length;
-  const snap = fullSnapshot(home);
+  const snap = snapshot(home);
   const r = await apply(home);
   assert.equal(r.code, 0, r.err);
   assert.equal(journalLines(home).length, n);
-  assert.deepEqual(fullSnapshot(home), snap);
+  assert.deepEqual(snapshot(home), snap);
   assert.match(r.out, /already gone: cavecrew/);
   assert.match(r.out, /herdr-rule: .* already has the new wording/);
 });
 
 test('slice2 4. uninstall restores every file, folder and symlink (with its relative target)', async () => {
   const home = makeSlice2Home();
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   assert.equal((await apply(home)).code, 0);
   const r = await run(home, ['uninstall']);
   assert.equal(r.code, 0, r.err);
   assert.equal(r.err, '');
   assert.match(r.out, /herdr may need a restart/);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), before);
+  assert.deepEqual(snapshot(home, isSnowyData), before);
   assert.equal(readSettings(home), S2_SETTINGS);
   assert.equal(read(md(home)), S2_CLAUDE_MD);
   assert.equal(read(lock(home)), S2_LOCK);
@@ -166,12 +166,12 @@ test('slice2 6a. refuses when the Claude herdr copy differs or holds other files
   for (const variant of ['differs', 'extra'] as const) {
     const home = makeSlice2Home({ herdrCopy: variant === 'differs' ? HERDR_SKILL + '\nlocal edit\n' : HERDR_SKILL });
     if (variant === 'extra') fs.writeFileSync(path.join(home, '.claude', 'skills', 'herdr', 'notes.md'), 'x');
-    const before = fullSnapshot(home);
+    const before = snapshot(home);
     const h = fakeHerdr(home, HERDR_SKILL + 'newer\n');
     const r = await run(home, ['switch', 'herdr-skill', 'on'], { herdr: h.run });
     assert.equal(r.code, 1);
     assert.match(r.err, variant === 'differs' ? /refusing to replace ~\/\.claude\/skills\/herdr: its SKILL\.md differs/ : /refusing .* "notes\.md" besides SKILL\.md/);
-    assert.deepEqual(fullSnapshot(home), before);
+    assert.deepEqual(snapshot(home), before);
     // apply stops at that piece: skills ran before it, plugins did not run
     const a = await run(home, ['apply', 'slice2'], { herdr: h.run });
     assert.equal(a.code, 1);
@@ -225,7 +225,7 @@ test('slice2 6d. herdr-rule off puts the old line back only while the new one is
 
 test('slice2 7. adding a kept skill (llm-artifact) to remove.txt and re-running removes it; uninstall brings it back', async () => {
   const home = makeSlice2Home();
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   const repo = repoCopy();
   const env = envFor(home, { SNOWY_REPO_DIR: repo });
   assert.equal((await run(home, ['switch', 'skills', 'on'], { env })).code, 0);
@@ -238,13 +238,13 @@ test('slice2 7. adding a kept skill (llm-artifact) to remove.txt and re-running 
   assert.equal(has(path.join(home, '.claude', 'skills', 'llm-artifact')), false);
   assert.equal(JSON.parse(read(lock(home))).dismissed.findSkillsPrompt, true);
   assert.equal((await run(home, ['uninstall'], { env })).code, 0);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), before);
+  assert.deepEqual(snapshot(home, isSnowyData), before);
   // names that must never go through the list are refused before any change
   fs.appendFileSync(path.join(repo, 'content', 'skills', 'remove.txt'), 'synced\n');
   const bad = await run(home, ['switch', 'skills', 'on'], { env });
   assert.equal(bad.code, 1);
   assert.match(bad.err, /never removes "synced"/);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), before);
+  assert.deepEqual(snapshot(home, isSnowyData), before);
 });
 
 test('slice2 8. no output contains the fixture secret', async () => {
@@ -295,7 +295,7 @@ test('slice2 10. a journal with Slice 1 records then Slice 2 records uninstalls 
   // a home before Slice 1: CLAUDE.md without the env block, ccdeck leftovers present
   const before0 = S2_CLAUDE_MD.slice(0, S2_CLAUDE_MD.indexOf('<!-- snowy:env:begin -->')).replace(/\n$/, '');
   const home = makeSlice2Home({ claudeMd: before0 });
-  const before = fullSnapshot(home);
+  const before = snapshot(home);
   assert.equal((await run(home, ['apply', 'slice1'])).code, 0);
   const s1 = journalLines(home).length;
   assert.equal((await apply(home)).code, 0);
@@ -311,7 +311,7 @@ test('slice2 10. a journal with Slice 1 records then Slice 2 records uninstalls 
   assert.equal(r.err, '');
   // ~/.Trash stays (empty) from Slice 1's Trash moves; everything else is as before
   assert.deepEqual(fs.readdirSync(path.join(home, '.Trash')), []);
-  assert.deepEqual(fullSnapshot(home, (rel) => isSnowyData(rel) || rel === '.Trash'), before);
+  assert.deepEqual(snapshot(home, (rel) => isSnowyData(rel) || rel === '.Trash'), before);
 });
 
 test('slice2: a Slice 1 env-mask record from before Slice 2 (no block field) still reverts', async () => {

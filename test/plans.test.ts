@@ -4,8 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeHome, run, tempDir } from './helpers.ts';
-import { fullSnapshot } from './slice2-helpers.ts';
+import { makeHome, run, tempDir, snapshot } from './helpers.ts';
 import { renderIndex } from '../src/plans/plans.ts';
 
 const write = (f: string, s: string): void => {
@@ -34,12 +33,12 @@ test('plans 1. init creates .snowy/plans, excludes .snowy/ once, and is idempote
   assert.match(r1.out, /plans: add "\.snowy\/" to \.git\/info\/exclude/);
   assert.equal(read(path.join(repo, '.git', 'info', 'exclude')), '# git ls-files --others --exclude-from=.git/info/exclude\n*.log\n.snowy/\n');
   assert.ok(fs.existsSync(path.join(repo, '.snowy', 'plans', 'INDEX.md')));
-  const after = fullSnapshot(repo);
+  const after = snapshot(repo);
   const r2 = await plans(repo, ['init']);
   assert.equal(r2.code, 0);
   assert.match(r2.out, /already excludes \.snowy\//);
   assert.match(r2.out, /INDEX\.md is current/);
-  assert.deepEqual(fullSnapshot(repo), after, 'a second init changes nothing');
+  assert.deepEqual(snapshot(repo), after, 'a second init changes nothing');
   // the repo's own files are untouched
   assert.equal(read(path.join(repo, 'src', 'app.ts')), 'export {};\n');
   assert.equal(fs.existsSync(path.join(repo, '.gitignore')), false);
@@ -60,13 +59,13 @@ test('plans 2. an exclude file without a final newline, or none at all; an equiv
 
 test('plans 3. --dry-run writes nothing', async () => {
   const repo = makeRepo();
-  const before = fullSnapshot(repo);
+  const before = snapshot(repo);
   const r = await plans(repo, ['init', 'reject-expired', '--title', 'Reject expired tokens', '--dry-run']);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /would create \.snowy\/plans\//);
   assert.match(r.out, /would add "\.snowy\/"/);
   assert.match(r.out, /would create \.snowy\/plans\/reject-expired\/state\.json \(draft, branch feat\/tokens\)/);
-  assert.deepEqual(fullSnapshot(repo), before);
+  assert.deepEqual(snapshot(repo), before);
 });
 
 test('plans 4. a new plan: state.json in the documented shape, INDEX.md, list and current', async () => {

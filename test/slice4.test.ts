@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
-import { fakeHerdr, fullSnapshot, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
+import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
 import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/slice4/install.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../src/pipeline/claude.ts';
 import { CODEX_EVENTS } from '../src/pipeline/codex.ts';
@@ -80,24 +80,24 @@ test('slice 1 + 2 + 4 then uninstall: every file back byte for byte; pipeline of
   const home = withCodex(makeSlice2Home());
   const herdr = fakeHerdr(home);
   const skip = (rel: string): boolean => isSnowyData(rel) || rel === '.Trash' || rel.startsWith('.Trash/');
-  const original = fullSnapshot(home, skip);
+  const original = snapshot(home, skip);
   assert.equal((await run(home, ['apply', 'slice1'], { herdr: herdr.run })).code, 0);
   assert.equal((await run(home, ['apply', 'slice2'], { herdr: herdr.run })).code, 0);
-  const afterSlice2 = fullSnapshot(home, skip);
+  const afterSlice2 = snapshot(home, skip);
   const settings2 = readSettings(home);
   const on = await run(home, ['switch', 'pipeline', 'on'], { herdr: herdr.run });
   assert.equal(on.code, 0, on.err);
   assert.notEqual(readSettings(home), settings2);
   const off = await run(home, ['switch', 'pipeline', 'off'], { herdr: herdr.run });
   assert.equal(off.code, 0, off.err);
-  assert.deepEqual(fullSnapshot(home, skip), afterSlice2, 'pipeline off restores the Slice 2 state');
+  assert.deepEqual(snapshot(home, skip), afterSlice2, 'pipeline off restores the Slice 2 state');
   assert.equal(fs.existsSync(hookBin(home)), false);
   assert.equal(fs.readFileSync(codexHooks(home), 'utf8'), HOOKS_IN);
   // on again, then a full uninstall walks back through slices 4, 2 and 1
   assert.equal((await run(home, ['switch', 'pipeline', 'on'], { herdr: herdr.run })).code, 0);
   const u = await run(home, ['uninstall'], { herdr: herdr.run });
   assert.equal(u.code, 0, u.err);
-  assert.deepEqual(fullSnapshot(home, skip), original);
+  assert.deepEqual(snapshot(home, skip), original);
   assert.equal(fs.existsSync(hookBin(home)), false);
 });
 

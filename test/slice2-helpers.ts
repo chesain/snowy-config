@@ -6,7 +6,6 @@
 // All values are synthetic.
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { FIX, makeHome, tempDir } from './helpers.ts';
 import type { HerdrRunner } from '../src/slice2/herdr.ts';
 
@@ -115,26 +114,6 @@ export function fakeHerdr(home: string, skill: string = HERDR_SKILL): { run: Her
       throw new Error(`fake herdr: unexpected ${args.join(' ')}`);
     },
   };
-}
-
-/** Every path under dir: type, mode, content hash, and for symlinks the raw target. */
-export function fullSnapshot(dir: string, skip: (rel: string) => boolean = () => false): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (d: string): void => {
-    for (const n of fs.readdirSync(d).sort()) {
-      const p = path.join(d, n);
-      const rel = path.relative(dir, p);
-      if (skip(rel)) continue;
-      const st = fs.lstatSync(p);
-      if (st.isSymbolicLink()) out[rel] = `link ${fs.readlinkSync(p)}`;
-      else if (st.isDirectory()) {
-        out[rel] = `dir ${st.mode & 0o7777}`;
-        walk(p);
-      } else out[rel] = `file ${st.mode & 0o7777} ${crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}`;
-    }
-  };
-  walk(dir);
-  return out;
 }
 
 /** A copy of the fixture repo whose content/ lists can be edited by one test. */

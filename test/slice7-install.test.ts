@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NOW, envFor, journalLines, makeHome, run, snapshot } from './helpers.ts';
-import { fullSnapshot, isSnowyData } from './slice2-helpers.ts';
+import { isSnowyData } from './slice2-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { HerdrCaller } from '../src/consumers/herdr-tokens.ts';
 import { herdrStateFile, notifyLogDir } from '../src/slice7/config.ts';
@@ -27,7 +27,7 @@ const rec = (pane: string, mode: PaneRec['mode'], o: Partial<PaneRec> = {}): Pan
 
 test('switch herdr / notify on: one journaled key each; again: nothing; off: byte for byte', async () => {
   const home = makeHome();
-  const original = fullSnapshot(home, isSnowyData);
+  const original = snapshot(home, isSnowyData);
   const on = await run(home, ['switch', 'herdr', 'on']);
   assert.equal(on.code, 0, on.err);
   assert.match(on.err, /event pipeline is not on yet/);
@@ -44,7 +44,7 @@ test('switch herdr / notify on: one journaled key each; again: nothing; off: byt
   assert.deepEqual(json(pipe(home)), { consumers: { herdr: true } });
   const off = await run(home, ['switch', 'herdr', 'off']);
   assert.equal(off.code, 0, off.err);
-  assert.deepEqual(fullSnapshot(home, isSnowyData), original, 'pipeline.json (and its folder) gone again');
+  assert.deepEqual(snapshot(home, isSnowyData), original, 'pipeline.json (and its folder) gone again');
   assert.match((await run(home, ['switch', 'herdr', 'off'])).out, /nothing to undo/);
 });
 

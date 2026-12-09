@@ -94,15 +94,17 @@ export const journalPath = (home: string): string => path.join(home, '.local', '
 export const journalLines = (home: string): string[] =>
   fs.existsSync(journalPath(home)) ? fs.readFileSync(journalPath(home), 'utf8').split('\n').filter(Boolean) : [];
 
-/** Every path under dir with its type, mode and content hash. */
-export function snapshot(dir: string): Record<string, string> {
+/** Every path under dir (minus `skip`): type, mode, content hash, and for symlinks the raw target. */
+export function snapshot(dir: string, skip: (rel: string) => boolean = () => false): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (d: string): void => {
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name);
-      const st = fs.lstatSync(p);
+    for (const n of fs.readdirSync(d).sort()) {
+      const p = path.join(d, n);
       const rel = path.relative(dir, p);
-      if (e.isDirectory()) {
+      if (skip(rel)) continue;
+      const st = fs.lstatSync(p);
+      if (st.isSymbolicLink()) out[rel] = `link ${fs.readlinkSync(p)}`;
+      else if (st.isDirectory()) {
         out[rel] = `dir ${st.mode & 0o7777}`;
         walk(p);
       } else out[rel] = `file ${st.mode & 0o7777} ${crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}`;
