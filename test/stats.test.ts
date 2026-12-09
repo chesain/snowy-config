@@ -8,7 +8,7 @@ import { NOW, makeHome, run, snapshot, tempDir } from './helpers.ts';
 import { MARK, at, claudeSession, claudeSubagent, codexRollout, codexSubagent, writeJsonl } from './stats-helpers.ts';
 import { localDate } from '../src/consumers/log.ts';
 import { diffLines, label } from '../src/stats/common.ts';
-import { isRealPrompt } from '../src/stats/claude.ts';
+import { historyCommands, isRealPrompt, scanClaude } from '../src/stats/claude.ts';
 import { neededDifficulty, parseTasks } from '../src/stats/calibration.ts';
 import { loadRouting } from '../src/slice3/gen.ts';
 import { ROOT } from './helpers.ts';
@@ -49,7 +49,7 @@ function statsHome(): { home: string; repo: string } {
     cwd: repo,
     now: NOW,
     turns: [
-      { daysAgo: 1, edits: 3, lines: 6 },
+      { daysAgo: 1, edits: 3, lines: 6, more: 1 },
       { daysAgo: 1, kind: 'command', agent: 'Explore', skill: 'herdr' },
       { daysAgo: 2, edits: 3, lines: 3, gitPull: true },
       { daysAgo: 2 },
@@ -106,10 +106,11 @@ test('stats --json: sessions, turns, tools, skills, commands, subagents, models 
 test('stats: turn sizes with percentiles, git syncs left out; hook latency from the event log', async () => {
   const { home, repo } = statsHome();
   const j = JSON.parse((await run(home, ['stats', '--json'], { cwd: repo })).out);
-  assert.deepEqual(j.turnSizes.claude, { turns: 5, zeroFiles: 2, changing: 2, gitSync: 1, files: { p50: 1, p75: 3, p90: 3, p95: 3, max: 3 }, lines: { p50: 2, p75: 6, p90: 6, p95: 6, max: 6 } }, 'the subagent turn: 1 file, 2 lines');
+  assert.deepEqual(j.turnSizes.claude, { turns: 5, zeroFiles: 2, changing: 2, gitSync: 1, files: { p50: 1, p75: 3, p90: 3, p95: 3, max: 3 }, lines: { p50: 2, p75: 4, p90: 4, p95: 4, max: 4 } }, 'the subagent turn: 1 file, 2 lines; the Bash turn: 3 files (moreFiles is not added again), 4 lines');
   assert.deepEqual(j.turnSizes.codex, { turns: 2, zeroFiles: 1, changing: 1, gitSync: 0, files: { p50: 2, p75: 2, p90: 2, p95: 2, max: 2 }, lines: { p50: 4, p75: 4, p90: 4, p95: 4, max: 4 } });
   assert.equal(j.turnSizes.all.turns, 7);
   assert.deepEqual(j.turnSizes.all.files, { p50: 2, p75: 3, p90: 3, p95: 3, max: 3 });
+  assert.deepEqual(j.turnSizes.all.lines, { p50: 4, p75: 4, p90: 4, p95: 4, max: 4 });
   assert.equal(j.hooks.files, 1);
   assert.deepEqual(j.hooks.client, { n: 2, p50: 3, p95: 5 });
   assert.deepEqual(j.hooks.http, { n: 1, p50: 4, p95: 4 });
@@ -150,7 +151,7 @@ test('stats --days: the window moves; text output; nothing from the transcripts 
   assert.match(text.out, /^snowy stats: last 30 days \(2026-11-08 → 2026-12-08\), aggregate counts only/);
   assert.match(text.out, /  turns\s+5\s+2\n/);
   assert.match(text.out, /claude\s+claude-opus-5-5\s+10 responses {2}in 100 · out 200 · cache read 1,000 · cache write 50/);
-  assert.match(text.out, /claude: skills herdr 1 · <other> 1 \| slash commands \/snowy:plan 1/);
+  assert.match(text.out, /claude: skills herdr 1 · <other> 1 \| slash commands \(transcripts\) \/snowy:plan 1/);
   assert.match(text.out, /claude: 5 turns, 40% changed no files, 1 git syncs left out; 2 changing turns: files p50 1 · p75 3/);
   assert.match(text.out, /Hook latency \(snowy's event log, last 30 days, 1 log files\): client p50 3 ms · p95 5 ms \(n=2\); http p50 4 ms/);
   assert.match(text.out, /assigned 2: 1 passed, 0 first time, 1 needed more, mean 2 attempts; needed difficulty 3: 1/);
@@ -160,6 +161,17 @@ test('stats --days: the window moves; text output; nothing from the transcripts 
     assert.ok(!out.includes(repo) && !out.includes('/tmp/'), 'no paths');
   }
   assert.deepEqual(snapshot(home), before, 'stats writes nothing');
+});
+
+test('stats: slash commands from history.jsonl, first word only; root folders are <other>', async () => {
+  const { home, repo } = statsHome();
+  const h = (daysAgo: number, display: string): any => ({ display, pastedContents: {}, timestamp: NOW.getTime() - daysAgo * 86_400_000, project: `/tmp/${MARK}`, sessionId: 's' });
+  writeJsonl(path.join(home, '.claude', 'history.jsonl'), [h(1, '/resume'), h(1, `/resume ${MARK}`), h(2, '/exit'), h(2, `/snowy:review ${MARK} main`), h(3, `/tmp/${MARK} is full`), h(3, '/tmp is full'), h(3, `${MARK} plain prompt`), h(40, '/old')]);
+  const j = JSON.parse((await run(home, ['stats', '--json'], { cwd: repo })).out);
+  assert.equal(j.commandsFrom, 'history.jsonl');
+  assert.deepEqual(j.agents.claude.commands, { '/resume': 2, '/exit': 1, '/snowy:review': 1, '<other>': 2 });
+  assert.ok(!JSON.stringify(j).includes(MARK) && !JSON.stringify(j).includes('/tmp'));
+  assert.deepEqual(historyCommands('/no/such/file', { from: 0, to: 1 }), null);
 });
 
 test('stats: what counts as a prompt, labels, diff lines; usage errors', async () => {
@@ -173,6 +185,15 @@ test('stats: what counts as a prompt, labels, diff lines; usage errors', async (
   for (const bad of ['two words', '/abs/path', 'a\nb', '', 7, null, 'x'.repeat(101)]) assert.equal(label(bad), '<other>');
   assert.equal(diffLines(['+a', '-b', ' c', '+++d']), 3, 'hunk lines have no headers');
   assert.equal(diffLines('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new\n--- removed dashes\n'), 3);
+  // a bashEditDiff without changedFiles: files[] plus moreFiles
+  const dir = tempDir('proj-');
+  const t = '2026-12-08T10:00:00.000Z';
+  writeJsonl(path.join(dir, 'p', 's.jsonl'), [
+    { type: 'user', uuid: 'u', sessionId: 's', promptSource: 'typed', timestamp: t, message: { content: MARK } },
+    { type: 'assistant', uuid: 'a', sessionId: 's', timestamp: t, message: { id: 'm', content: [] } },
+    { type: 'user', uuid: 'r', sessionId: 's', timestamp: t, toolUseResult: { bashEditDiff: { files: [{ filePath: '/x', hunks: [{ lines: ['+a'] }] }], moreFiles: 2 } }, message: { content: [{ type: 'tool_result' }] } },
+  ]);
+  assert.deepEqual(scanClaude(dir, { from: 0, to: NOW.getTime() }).turns.map((x) => [x.files, x.lines]), [[3, 1]]);
   const home = makeHome();
   for (const bad of [['stats', 'extra'], ['stats', '--apply'], ['stats', '--recalibrate', '--dry-run'], ['stats', '--yes']]) assert.equal((await run(home, bad)).code, 2, bad.join(' '));
 });

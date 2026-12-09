@@ -17,7 +17,7 @@ export function writeJsonl(file: string, rows: any[]): void {
 const usage = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 100, cache_creation_input_tokens: 5, service_tier: 'standard' };
 
 /** Claude rows for one session. `turns` describe each prompt; ids are unique per (session, i). */
-export function claudeSession(o: { session: string; cwd: string; now: Date; turns: { daysAgo: number; kind?: 'plain' | 'command' | 'old'; edits?: number; lines?: number; gitPull?: boolean; reply?: boolean; model?: string; skill?: string; agent?: string }[] }): any[] {
+export function claudeSession(o: { session: string; cwd: string; now: Date; turns: { daysAgo: number; kind?: 'plain' | 'command' | 'old'; edits?: number; lines?: number; /** of the edits, how many only changedFiles lists (files[] omits them; moreFiles counts them) */ more?: number; gitPull?: boolean; reply?: boolean; model?: string; skill?: string; agent?: string }[] }): any[] {
   const base = { sessionId: o.session, cwd: o.cwd, version: '2.1.340', gitBranch: 'main', userType: 'external', entrypoint: 'cli', isSidechain: false };
   const rows: any[] = [{ type: 'custom-title', customTitle: `${MARK} title`, sessionId: o.session }, { type: 'ai-title', aiTitle: `${MARK} ai title`, sessionId: o.session }];
   o.turns.forEach((t, i) => {
@@ -35,7 +35,9 @@ export function claudeSession(o: { session: string; cwd: string; now: Date; turn
       const files = Array.from({ length: t.edits }, (_, k) => `${o.cwd}/${MARK}-${i}-${k}.ts`);
       const per = Math.max(1, Math.floor((t.lines ?? t.edits) / t.edits));
       tools.push({ type: 'tool_use', id: `tu-${id}-bash`, name: 'Bash', input: { command: t.gitPull ? `git pull origin main # ${MARK}` : `sed -i s/a/${MARK}/ x`, description: MARK } });
-      results.push({ tool_use_id: `tu-${id}-bash`, toolUseResult: { stdout: MARK, stderr: '', interrupted: false, isImage: false, noOutputExpected: false, bashEditDiff: { files: files.map((f) => ({ filePath: f, created: false, deleted: false, hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: per, lines: Array.from({ length: per }, () => `+${MARK}`) }] })), changedFiles: files } } });
+      const listed = files.slice(0, files.length - (t.more ?? 0));
+      const diff = { files: listed.map((f) => ({ filePath: f, created: false, deleted: false, hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: per, lines: Array.from({ length: per }, () => `+${MARK}`) }] })), changedFiles: files, ...(t.more ? { moreFiles: t.more } : {}) };
+      results.push({ tool_use_id: `tu-${id}-bash`, toolUseResult: { stdout: MARK, stderr: '', interrupted: false, isImage: false, noOutputExpected: false, bashEditDiff: diff } });
     }
     if (t.skill) tools.push({ type: 'tool_use', id: `tu-${id}-skill`, name: 'Skill', input: { skill: t.skill, args: MARK } });
     if (t.agent) {

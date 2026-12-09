@@ -5,13 +5,16 @@
 //     promptSource typed/queued/suggestion_accepted/sdk; older rows without promptSource count
 //     when they are plain text or a slash command.
 //   Changed files and lines: Edit/Write results (filePath, structuredPatch, or a created file's
-//     content) and Bash results' bashEditDiff (files, changedFiles, moreFiles). A subagent's
+//     content) and Bash results' bashEditDiff (changedFiles; files[] with hunks for the lines). A subagent's
 //     edits count for the turn that started it (its Agent result names the agentId).
 //   Tokens: message.usage, once per message.id (a message's rows repeat it per content block).
+//   Slash commands: from ~/.claude/history.jsonl when it exists (it also has the commands that
+//     never reach a transcript, such as /resume and /exit), else the transcripts' <command-name>.
 // Rows copied into a fork are counted once: prompts by uuid, messages by id, tool calls by id.
+import fs from 'node:fs';
 import path from 'node:path';
-import type { Scan, TurnSize, Window } from './common.ts';
-import { GIT_SYNC, addUsage, bump, commandLabel, diffLines, emptyStats, inWindow, jsonlFiles, label, num, rows, textLines } from './common.ts';
+import type { Counts, Scan, TurnSize, Window } from './common.ts';
+import { GIT_SYNC, OTHER, addUsage, bump, commandLabel, diffLines, emptyStats, inWindow, jsonlFiles, label, num, rows, textLines } from './common.ts';
 
 const SOURCES = new Set(['typed', 'queued', 'suggestion_accepted', 'sdk']);
 /** Lead tags of user rows that are not prompts: tool and command output, notifications, reminders, `!` bash mode. */
@@ -57,8 +60,11 @@ function edits(t: any, acc: Acc): void {
       if (typeof f?.filePath === 'string') acc.files.add(f.filePath);
       for (const h of Array.isArray(f?.hunks) ? f.hunks : []) acc.lines += diffLines(h?.lines);
     }
-    for (const p of Array.isArray(d.changedFiles) ? d.changedFiles : []) if (typeof p === 'string') acc.files.add(p);
-    acc.extra += num(d.moreFiles);
+    // changedFiles lists every changed file; files[] only the first ones, with hunks, and moreFiles
+    // counts the rest. So moreFiles adds files only when changedFiles is missing.
+    if (Array.isArray(d.changedFiles)) {
+      for (const p of d.changedFiles) if (typeof p === 'string') acc.files.add(p);
+    } else acc.extra += num(d.moreFiles);
   }
 }
 
@@ -149,4 +155,22 @@ export function scanClaude(projectsDir: string, w: Window): Scan {
   }
   stats.sessions = sessions.size;
   return { stats, turns: sizes, cwds };
+}
+
+/**
+ * Slash commands typed in the window, from history.jsonl: only the first word of an entry that
+ * starts with "/", and only when it looks like a command; a word that names a folder at the root
+ * of the disk (/tmp, /Users) is a path someone typed, so it counts as <other>. Null when there is
+ * no history file.
+ */
+export function historyCommands(file: string, w: Window, isRootDir: (name: string) => boolean = (n) => fs.existsSync(`/${n}`)): Counts | null {
+  if (!fs.existsSync(file)) return null;
+  const out: Counts = {};
+  for (const r of rows(file)) {
+    if (typeof r.display !== 'string' || r.display[0] !== '/' || !inWindow(Number(r.timestamp), w)) continue;
+    const word = /^\/(\S{1,80})/.exec(r.display)?.[1] ?? '';
+    const name = commandLabel(`/${word}`);
+    bump(out, name !== OTHER && isRootDir(word) ? OTHER : name);
+  }
+  return out;
 }

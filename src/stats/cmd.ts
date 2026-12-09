@@ -1,6 +1,6 @@
 // `snowy stats [--json] [--days N] [--recalibrate [--apply] [--dry-run]]`: usage across both agents,
-// in aggregate only. Reads Claude transcripts, Codex rollouts, snowy's event log and the TASKS.md
-// of snowy plans; writes nothing, except `--recalibrate --apply`, which changes the pace
+// in aggregate only. Reads Claude transcripts (and the first word of slash-command entries in
+// ~/.claude/history.jsonl), Codex rollouts, snowy's event log and the TASKS.md of snowy plans; writes nothing, except `--recalibrate --apply`, which changes the pace
 // thresholds in pipeline.json through the journal.
 // No cost: snowy has no price list it can cite with a date, so it shows tokens only.
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { readTurnsConfig } from '../turns/config.ts';
 import type { Threshold } from '../turns/config.ts';
 import type { AgentStats, Counts, TurnSize, Window } from './common.ts';
 import { OTHER } from './common.ts';
-import { scanClaude } from './claude.ts';
+import { historyCommands, scanClaude } from './claude.ts';
 import { scanCodex } from './codex.ts';
 import { calibrate } from './calibration.ts';
 import { FEATURE, applyThresholds, propose } from './recalibrate.ts';
@@ -58,6 +58,9 @@ export async function statsCommand(ctx: Ctx, a: StatsArgs): Promise<number> {
   const days = a.days ?? (a.recalibrate ? 90 : 30);
   const w: Window = { from: a.now.getTime() - days * DAY, to: a.now.getTime() };
   const claude = scanClaude(paths.claudeProjects, w);
+  const typed = historyCommands(path.join(paths.claudeDir, 'history.jsonl'), w);
+  if (typed) claude.stats.commands = typed;
+  const commandsFrom = typed ? 'history.jsonl' : 'transcripts';
   const codex = scanCodex(path.join(paths.codexDir, 'sessions'), w);
   const window = { days, from: new Date(w.from).toISOString(), to: new Date(w.to).toISOString() };
 
@@ -93,7 +96,7 @@ export async function statsCommand(ctx: Ctx, a: StatsArgs): Promise<number> {
   const sizes = { claude: dist(claude.turns), codex: dist(codex.turns), all: dist([...claude.turns, ...codex.turns]) };
   const agents: Record<'claude' | 'codex', AgentStats> = { claude: claude.stats, codex: codex.stats };
   if (a.json) {
-    o.out(JSON.stringify({ v: 1, window, agents, turnSizes: sizes, hooks, routing, cost: { shown: false, why: NO_COST } }, null, 2));
+    o.out(JSON.stringify({ v: 1, window, agents, commandsFrom, turnSizes: sizes, hooks, routing, cost: { shown: false, why: NO_COST } }, null, 2));
     return 0;
   }
   o.out(`snowy stats: last ${days} days (${day(w.from)} → ${day(w.to)}), aggregate counts only`);
@@ -109,7 +112,7 @@ export async function statsCommand(ctx: Ctx, a: StatsArgs): Promise<number> {
   for (const ag of ['claude', 'codex'] as const) {
     const s = agents[ag];
     o.out(`${ag}: tools ${top(s.tools)}`);
-    o.out(`${ag}: skills ${top(s.skills)}${ag === 'claude' ? ` | slash commands ${top(s.commands)}` : ''}`);
+    o.out(`${ag}: skills ${top(s.skills)}${ag === 'claude' ? ` | slash commands (${commandsFrom}) ${top(s.commands)}` : ''}`);
     o.out(`${ag}: subagents ${top(s.subagents)}`);
   }
   o.out('Turn sizes (files and lines each turn changed; git pulls and merges left out of the percentiles)');
