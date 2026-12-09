@@ -17,6 +17,7 @@ import { readJson } from '../core/jsonfile.ts';
 import { applySlice3, hasSlice3Content, isSlice3Piece, slice3Switch, SLICE3_PIECES } from '../slice3/pieces.ts';
 import { checkRepo, driftCount, writeRepo } from '../slice3/gen.ts';
 import { codexRunner, routeCommand } from '../slice3/route.ts';
+import type { CodexRunner } from '../slice3/route.ts';
 import { plansCommand } from '../plans/plans.ts';
 import { applySlice4, pipelineSwitch } from '../slice4/install.ts';
 import type { CcRunner } from '../slice4/build.ts';
@@ -161,8 +162,11 @@ Slice 3, review tools (run inside a git repository; findings as JSON with --json
   snowy scan hygiene [--json] [--base <ref>]   large files, merge markers, debug leftovers, .only
   snowy review cross [--json] [--base <ref>] [--driver claude|codex] [--max-lines N]
                      [--findings <file>] [--yes]
-                     the other agent reviews the diff, read-only; refuses over N changed
-                     lines (default 1000) unless --yes, because it costs money
+                     the other agent reviews the diff, read-only, at the difficulty-5 model and
+                     effort of \`snowy route\`; refuses over N changed lines (default 1000)
+                     unless --yes, because it costs money
+  snowy review cross --turn <session>:<n> [--json] [--driver …] [--max-lines N] [--yes]
+                     the same for one agent turn: the diff between its snapshots
   snowy review gate [--json] [--findings <file>] [--base <ref>]
                      exit 0 pass, 1 blocked; says why each blocker blocks
   snowy review waive <finding-id> --reason "<text>" [--days 30]
@@ -207,11 +211,13 @@ export type MainOpts = {
   herdrCaller?: HerdrCaller | null;
   /** \`snowy switch sidebar\`: \`herdr config check\` (null = skip) and herdr-radar's daemon liveness; default: real only in the real home */
   sidebar?: { check?: ConfigCheck | null; alive?: (pid: number) => boolean };
+  /** \`snowy review cross\`: how \`codex debug models\` runs to pick the reviewer's model; null = never. Default: real only in the real home */
+  codexModels?: CodexRunner | null;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane', '--turn']);
 const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--recalibrate', '--apply']);
 
 function parse(argv: string[]): Parsed {
@@ -490,6 +496,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           now: ctx.now ? ctx.now() : new Date(),
           tools: toolsFor(paths, env.PATH, opts.scanTools),
           days: argv.some((a) => a === '--days' || a.startsWith('--days=')) ? p.days : undefined,
+          codex: opts.codexModels !== undefined ? opts.codexModels : paths.isRealHome ? codexRunner(env) : null,
         };
         // await, so a rejection lands in the catch below (exit 1)
         return await (cmd === 'scan' ? scanMain(o, p.args.slice(1), p.flags, p.values, rc) : reviewMain(o, p.args.slice(1), p.flags, p.values, rc));
