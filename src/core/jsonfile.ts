@@ -37,6 +37,22 @@ export function readTextOrNull(file: string): string | null {
   }
 }
 
+/** The values of a .jsonl file, one per line (blank and torn lines skipped), or null when it can't be read. */
+export function readJsonl(file: string): any[] | null {
+  const text = readTextOrNull(file);
+  if (text === null) return null;
+  const out: any[] = [];
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    try {
+      out.push(JSON.parse(line));
+    } catch {
+      /* a torn line */
+    }
+  }
+  return out;
+}
+
 export function fileSha(file: string): string | null {
   try {
     return sha256(fs.readFileSync(file));

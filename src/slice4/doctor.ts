@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { readJson, readTextOrNull } from '../core/jsonfile.ts';
+import { readJson, readJsonl, readTextOrNull } from '../core/jsonfile.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../pipeline/claude.ts';
 import { CODEX_EVENTS } from '../pipeline/codex.ts';
 import { eventsDir, readPipelineConfig } from '../daemon/config.ts';
@@ -94,21 +94,10 @@ function logLatency(paths: Paths, days: number, today: Date): PipelineStatus['la
   let files = 0;
   for (let i = 0; i < days; i++) {
     const f = path.join(eventsDir(paths), `${localDate(new Date(today.getTime() - i * 86_400_000))}.jsonl`);
-    let text: string;
-    try {
-      text = fs.readFileSync(f, 'utf8');
-    } catch {
-      continue;
-    }
+    const events = readJsonl(f);
+    if (!events) continue;
     files++;
-    for (const line of text.split('\n')) {
-      if (!line) continue;
-      let e: any;
-      try {
-        e = JSON.parse(line);
-      } catch {
-        continue;
-      }
+    for (const e of events) {
       const r = e?.timing?.reply_ms;
       if (typeof r !== 'number') continue;
       let ms = r;

@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { writeJsonAtomic } from '../core/jsonfile.ts';
+import { readJsonl, writeJsonAtomic } from '../core/jsonfile.ts';
 import type { Lineage, SessionNode, SessionStatus } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
 import type { CodexMeta } from './sessions-graph.ts';
@@ -61,21 +61,8 @@ export type CodexIndexEntry = { id: string; title: string | null; updated: strin
 
 /** session_index.jsonl: the latest line per id, updated at or after sinceMs. */
 function readCodexIndex(codexDir: string, sinceMs: number): CodexIndexEntry[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(path.join(codexDir, 'session_index.jsonl'), 'utf8');
-  } catch {
-    return [];
-  }
   const by = new Map<string, CodexIndexEntry>();
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    let o: any;
-    try {
-      o = JSON.parse(line);
-    } catch {
-      continue;
-    }
+  for (const o of readJsonl(path.join(codexDir, 'session_index.jsonl')) ?? []) {
     const updated = iso(o?.updated_at);
     if (!isId(o?.id) || !updated) continue;
     const prev = by.get(o.id);

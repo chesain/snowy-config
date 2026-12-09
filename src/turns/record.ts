@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
-import { atomicWrite } from '../core/jsonfile.ts';
+import { atomicWrite, readJsonl } from '../core/jsonfile.ts';
 import type { Level } from './config.ts';
 
 export type By = string; // agent | bash | user | unknown | subagent:<type> | session:<id>
@@ -202,19 +202,5 @@ export function appendSnapLog(paths: Paths, e: SnapLog): void {
 }
 
 export function readSnapLog(paths: Paths): SnapLog[] {
-  try {
-    return fs
-      .readFileSync(snapLogFile(paths), 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .flatMap((l) => {
-        try {
-          return [JSON.parse(l)];
-        } catch {
-          return [];
-        }
-      });
-  } catch {
-    return [];
-  }
+  return readJsonl(snapLogFile(paths)) ?? [];
 }
