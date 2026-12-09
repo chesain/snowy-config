@@ -18,6 +18,9 @@ import type { Slice2Status } from '../slice2/doctor.ts';
 import type { HerdrRunner } from '../slice2/herdr.ts';
 import { formatSlice3, slice3Status } from '../slice3/doctor.ts';
 import type { Slice3Status } from '../slice3/doctor.ts';
+import { formatReviewTools, reviewToolsStatus } from '../review/doctor.ts';
+import type { ReviewToolsStatus } from '../review/doctor.ts';
+import type { ScanTools } from '../scan/tools.ts';
 
 export type CostRow = { event: string; hook: string; count: number; median: number | null; p90: number | null; errors: number; cancelled: number };
 
@@ -32,6 +35,7 @@ export type DoctorReport = {
   envMask: EnvMaskStatus;
   slice2: Slice2Status;
   slice3: Slice3Status;
+  reviewTools: ReviewToolsStatus;
   journal: { records: number; active: number };
 };
 
@@ -150,7 +154,7 @@ function managedFlags(p: string): DoctorReport['managed'] {
   return r;
 }
 
-export async function runDoctor(paths: Paths, opts: { days: number; now: Date; envPath?: string; herdr?: HerdrRunner | null }): Promise<DoctorReport> {
+export async function runDoctor(paths: Paths, opts: { days: number; now: Date; envPath?: string; herdr?: HerdrRunner | null; reviewTools?: ScanTools | null }): Promise<DoctorReport> {
   const settingsInfo: DoctorReport['settings'] = { path: paths.claudeSettings, exists: false, valid: false, roundTrips: null };
   let data: any = {};
   try {
@@ -205,6 +209,7 @@ export async function runDoctor(paths: Paths, opts: { days: number; now: Date; e
     envMask: envMaskStatus(paths, data, opts.envPath),
     slice2: slice2Status(paths, data, opts.herdr ?? null),
     slice3: slice3Status(paths, data),
+    reviewTools: await reviewToolsStatus(opts.reviewTools ?? null, paths.cacheDir, opts.now),
     journal: { records: records.length, active: active.length },
   };
 }
@@ -277,6 +282,7 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   out.push(...formatSlice2(r.slice2, paths));
   out.push('');
   out.push(...formatSlice3(r.slice3, paths));
+  out.push(...formatReviewTools(r.reviewTools));
   out.push('');
   out.push(`journal: ${r.journal.records} records, ${r.journal.active} changes in effect (${t(paths.journalFile)})`);
   return out;

@@ -1,0 +1,11 @@
+# pinned production requirements
+Django==4.2.0 \
+    --hash=sha256:ad33ed68db9398f5dfb33282704925bce044bef4261cd4fb59e4e7f9ae505a78 \
+    --hash=sha256:c36e2ab12824e2ac36afa8b2515a70c53c7742f0d6eaefa7311ec379558db997
+requests[socks]==2.31.0 ; python_version >= "3.8"
+PyYAML===5.3.1  # arbitrary equality
+flask>=2.0
+-e ./local-package
+-r other-requirements.txt
+mylib @ git+https://github.com/example/mylib.git@main
+numpy==1.26.*

@@ -1,0 +1,17 @@
+lockfileVersion: 5.4
+
+specifiers:
+  lodash: 4.17.20
+
+dependencies:
+  lodash: 4.17.20
+
+packages:
+
+  /lodash/4.17.20:
+    resolution: {integrity: sha512-PlhdFcillOINfeV7Ni6oF1TAEayyZBoZ8bcshTHqOYJYlrqzRK5hagpagky5o4HfCzzd1TRkXPMFq6cKk9rGmA==}
+    dev: false
+
+  /@babel/core/7.24.0_supports-color@8.1.1:
+    resolution: {integrity: sha512-fQfkg0Gjkza3nf0c7/w6Xf34BW4YvzNfACRLmmb7XRLa6XHdR+K9AlJlxneFfWYf6uhOzuzZVTjF/8KfndZANw==}
+    dev: true

@@ -15,6 +15,8 @@ export type Paths = {
   configDir: string;
   dataDir: string;
   stateDir: string;
+  /** $XDG_CACHE_HOME/snowy: KEV feed and OSV results for `snowy scan deps` */
+  cacheDir: string;
   journalFile: string;
   backupsDir: string;
   ownedFile: string;
@@ -109,6 +111,7 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
         : isRealHome
           ? path.join(tmp, `snowy-${uid}`)
           : path.join(home, '.local', 'run', 'snowy');
+  const cacheHome = xdg('XDG_CACHE_HOME', path.join(home, '.cache'));
   const dataDir = path.join(dataHome, 'snowy');
   const claudeDir = path.join(home, '.claude');
   // The managed policy file is a system path. In a sandboxed home it is looked up
@@ -123,6 +126,7 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     configDir: path.join(configHome, 'snowy'),
     dataDir,
     stateDir: path.join(stateHome, 'snowy'),
+    cacheDir: path.join(cacheHome, 'snowy'),
     journalFile: path.join(dataDir, 'journal.jsonl'),
     backupsDir: path.join(dataDir, 'backups'),
     ownedFile: path.join(dataDir, 'owned.json'),

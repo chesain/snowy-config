@@ -1,0 +1,173 @@
+{
+ "schema": {
+  "version": "preview"
+ },
+ "summary": {
+  "audited_packages": 6,
+  "vulnerabilities": 8,
+  "adverse_statuses": 0
+ },
+ "vulnerabilities": [
+  {
+   "dependency": {
+    "name": "pyyaml",
+    "version": "5.3.1"
+   },
+   "id": "PYSEC-2021-142",
+   "display_id": "PYSEC-2021-142",
+   "aliases": [
+    "CVE-2020-14343",
+    "GHSA-8q59-q68h-6hv4"
+   ],
+   "summary": null,
+   "description": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code e",
+   "link": "https://github.com/advisories/GHSA-8q59-q68h-6hv4",
+   "fix_versions": [
+    "5.4"
+   ],
+   "published": "2021-02-09T21:15:00Z",
+   "modified": "2023-11-08T04:02:26.414885Z"
+  },
+  {
+   "dependency": {
+    "name": "pyyaml",
+    "version": "5.3.1"
+   },
+   "id": "GHSA-8q59-q68h-6hv4",
+   "display_id": "PYSEC-2021-142",
+   "aliases": [
+    "CVE-2020-14343",
+    "PYSEC-2021-142"
+   ],
+   "summary": "Improper Input Validation in PyYAML",
+   "description": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code e",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2020-14343",
+   "fix_versions": [
+    "5.4"
+   ],
+   "published": "2021-03-25T21:26:26Z",
+   "modified": "2026-02-04T03:33:10.792778Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "PYSEC-2026-1872",
+   "display_id": "PYSEC-2026-1872",
+   "aliases": [
+    "CVE-2024-47081",
+    "GHSA-9hjg-9r4m-mvj7"
+   ],
+   "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+   "description": "### Impact\n\nDue to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties f",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2024-47081",
+   "fix_versions": [
+    "2.32.4"
+   ],
+   "published": "2026-07-07T16:02:54.151964Z",
+   "modified": "2026-07-07T17:47:00.332079836Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "GHSA-9hjg-9r4m-mvj7",
+   "display_id": "PYSEC-2026-1872",
+   "aliases": [
+    "CVE-2024-47081",
+    "PYSEC-2026-1872"
+   ],
+   "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+   "description": "### Impact\n\nDue to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties f",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2024-47081",
+   "fix_versions": [
+    "2.32.4"
+   ],
+   "published": "2025-06-09T19:06:08Z",
+   "modified": "2026-10-19T20:00:04.71611453Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "PYSEC-2026-1873",
+   "display_id": "PYSEC-2026-1873",
+   "aliases": [
+    "CVE-2024-35195",
+    "GHSA-9wx4-h78v-vm56"
+   ],
+   "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+   "description": "When using a `requests.Session`, if the first request to a given origin is made with `verify=False`, TLS certificate ver",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2024-35195",
+   "fix_versions": [
+    "2.32.0"
+   ],
+   "published": "2026-07-07T11:45:42.890131Z",
+   "modified": "2026-07-07T17:46:36.762141019Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "GHSA-9wx4-h78v-vm56",
+   "display_id": "PYSEC-2026-1873",
+   "aliases": [
+    "CVE-2024-35195",
+    "PYSEC-2026-1873"
+   ],
+   "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+   "description": "When using a `requests.Session`, if the first request to a given origin is made with `verify=False`, TLS certificate ver",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2024-35195",
+   "fix_versions": [
+    "2.32.0"
+   ],
+   "published": "2024-05-20T20:15:00Z",
+   "modified": "2026-09-10T03:50:13.740879755Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "GHSA-gc5v-m9x4-r6x2",
+   "display_id": "PYSEC-2026-2275",
+   "aliases": [
+    "CVE-2026-25645",
+    "PYSEC-2026-2275"
+   ],
+   "summary": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function",
+   "description": "### Impact\nThe `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting file",
+   "link": "https://nvd.nist.gov/vuln/detail/CVE-2026-25645",
+   "fix_versions": [
+    "2.33.0"
+   ],
+   "published": "2026-03-25T16:56:28Z",
+   "modified": "2026-09-10T03:50:39.207922076Z"
+  },
+  {
+   "dependency": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "id": "PYSEC-2026-2275",
+   "display_id": "PYSEC-2026-2275",
+   "aliases": [
+    "CVE-2026-25645",
+    "GHSA-gc5v-m9x4-r6x2"
+   ],
+   "summary": null,
+   "description": "Requests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract_zipped_paths()` utility function uses a",
+   "link": "https://github.com/psf/requests/releases/tag/v2.33.0",
+   "fix_versions": [
+    "2.33.0"
+   ],
+   "published": "2026-03-25T17:16:52.97Z",
+   "modified": "2026-07-13T07:15:43.96490219Z"
+  }
+ ],
+ "adverse_statuses": []
+}

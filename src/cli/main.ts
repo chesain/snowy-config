@@ -23,6 +23,9 @@ import { formatPipeline, pipelineStatus } from '../slice4/doctor.ts';
 import { formatBench, runBench } from '../slice4/bench.ts';
 import { daemonStart, daemonStatus, daemonStop } from '../daemon/control.ts';
 import { runDaemon } from '../daemon/run.ts';
+import { reviewMain, scanMain } from '../review/cmd.ts';
+import { toolsFor } from '../scan/tools.ts';
+import type { ScanTools } from '../scan/tools.ts';
 
 export const VERSION = '0.1.0';
 
@@ -80,6 +83,21 @@ Slice 4, event pipeline (shadow: snowy observes beside the existing hooks):
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
 
+Slice 3, review tools (run inside a git repository; findings as JSON with --json):
+  snowy scan deps [--json] [--base <ref>] [--offline]
+                     lockfiles → OSV → CISA KEV (plus npm audit / uv audit when present);
+                     only public-registry package names and versions are sent
+  snowy scan secrets [--json] [--base <ref>]   added lines vs vendored gitleaks rules, tracked .env
+  snowy scan hygiene [--json] [--base <ref>]   large files, merge markers, debug leftovers, .only
+  snowy review cross [--json] [--base <ref>] [--driver claude|codex] [--max-lines N]
+                     [--findings <file>] [--yes]
+                     the other agent reviews the diff, read-only; refuses over N changed
+                     lines (default 1000) unless --yes, because it costs money
+  snowy review gate [--json] [--findings <file>] [--base <ref>]
+                     exit 0 pass, 1 blocked; says why each blocker blocks
+  snowy review waive <finding-id> --reason "<text>" [--days 30]
+  snowy review waivers [--json]               waivers in .snowy/waivers.json, active and expired
+
 Every change is backed up and journaled in $XDG_DATA_HOME/snowy (default
 ~/.local/share/snowy). --dry-run writes nothing. SNOWY_HOME replaces the home
 folder for trial runs; then the Trash is $SNOWY_HOME/.Trash, and neither Finder
@@ -99,12 +117,14 @@ export type MainOpts = {
   cwd?: string;
   /** how cc runs for the hook client; null = never (use the sh fallback) */
   cc?: CcRunner | null;
+  /** PATH lookup, process runner and HTTP for scans and reviews; default: real ones only in the real home */
+  scanTools?: ScanTools | null;
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string };
 
-const VALUE_FLAGS = new Set(['--reveal', '--file', '--title']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet']);
+const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -180,7 +200,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         } catch {
           /* doctor reports the problem */
         }
-        const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr });
+        const report = await runDoctor(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date(), envPath: (opts.env ?? process.env).PATH, herdr: ctx.herdr, reviewTools: toolsFor(paths, (opts.env ?? process.env).PATH, opts.scanTools) });
         const pipeline = await pipelineStatus(paths, { days: p.days, now: ctx.now ? ctx.now() : new Date() });
         if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline }, null, 2));
         else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths)]) o.out(line);
@@ -286,6 +306,20 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (a1 === 'stop') return daemonStop(paths, o, q);
         if (a1 === 'restart') return (await daemonStop(paths, o, q)) || daemonStart(paths, env, o, q);
         return daemonStart(paths, env, o, q);
+      }
+      case 'scan':
+      case 'review': {
+        const env = opts.env ?? process.env;
+        const rc = {
+          paths,
+          env,
+          cwd: opts.cwd ?? process.cwd(),
+          now: ctx.now ? ctx.now() : new Date(),
+          tools: toolsFor(paths, env.PATH, opts.scanTools),
+          days: argv.some((a) => a === '--days' || a.startsWith('--days=')) ? p.days : undefined,
+        };
+        // await, so a rejection lands in the catch below (exit 1)
+        return await (cmd === 'scan' ? scanMain(o, p.args.slice(1), p.flags, p.values, rc) : reviewMain(o, p.args.slice(1), p.flags, p.values, rc));
       }
       default:
         return usage(o, `unknown command ${cmd}`);
