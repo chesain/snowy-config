@@ -6,7 +6,8 @@
 //                and [permissions.snowy] (extends :workspace, denies the agents' login files)
 //   codex-env    the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
 //                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
-//   codex-trust  drops the [projects."<path>"] trust entries in content/codex/untrust.txt
+//   codex-trust  drops the [projects."<path>"] trust entries in content/codex/untrust.txt (plus the
+//                overlay's, in both homes) and every entry whose folder no longer exists
 //   codex-stale  drops keys Codex no longer reads (features.js_repl) and hook trust whose hooks
 //                file is gone ([hooks.state."…"])
 //   codex-ui     a marked block in [tui]: status_line and notifications
@@ -79,14 +80,14 @@ registerUndo('codex11-cut', {
   },
 });
 
-function cutOn(ctx: Ctx, piece: Slice11Piece, h: Home, pick: (text: string) => { tables: Section[]; keys: { line: number; label: string }[] }, dryRun: boolean): void {
+function cutOn(ctx: Ctx, piece: Slice11Piece, h: Home, pick: (text: string) => { tables: Section[]; keys: { line: number; label: string }[]; notes?: string[] }, dryRun: boolean): void {
   editText(
     ctx,
     h.config,
     piece,
     (t) => {
       if (t === null) return null;
-      const { tables, keys } = pick(t);
+      const { tables, keys, notes = [] } = pick(t);
       if (!tables.length && !keys.length) return null;
       const r = cutLines(t, tables, keys);
       const home = ctx.paths.home;
@@ -95,16 +96,28 @@ function cutOn(ctx: Ctx, piece: Slice11Piece, h: Home, pick: (text: string) => {
         .join(', ')
         .replaceAll(`"${home}/`, '"~/')
         .replaceAll(`"${home}"`, '"~"');
-      return { text: r.text, details: { part: 'codex11-cut', piece, home: h.kind, cuts: r.cuts, what: `${piece}: removed ${labels} (${h.kind} home)` }, summary: [`${piece}: remove from ${tilde(h.config, ctx.paths)}: ${labels}`] };
+      return { text: r.text, details: { part: 'codex11-cut', piece, home: h.kind, cuts: r.cuts, what: `${piece}: removed ${labels} (${h.kind} home)` }, summary: [`${piece}: remove from ${tilde(h.config, ctx.paths)}: ${labels}`, ...notes] };
     },
     dryRun,
   );
 }
 
-/** [projects."<path>"] tables whose path is in the untrust list (either spelling, `~` or absolute). */
+/** A trust entry whose folder no longer exists (an absolute or `~` path with nothing there). */
+export function trustGone(paths: Paths, p: string): boolean {
+  const abs = expand(p, paths);
+  return path.isAbsolute(abs) && !exists(abs);
+}
+
+/** [projects."<path>"] tables whose path is in the untrust list (either spelling, `~` or absolute), or whose folder is gone. */
 export function untrustTables(paths: Paths, h: Home, text: string): Section[] {
   const drop = new Set(list(paths, 'untrust.txt', h.kind).map((p) => path.resolve(expand(p, paths))));
-  return sections(text).secs.filter((s) => s.path.length === 2 && s.path[0] === 'projects' && drop.has(path.resolve(expand(s.path[1], paths))));
+  return sections(text).secs.filter((s) => s.path.length === 2 && s.path[0] === 'projects' && (drop.has(path.resolve(expand(s.path[1], paths))) || trustGone(paths, s.path[1])));
+}
+
+function trustPick(paths: Paths, h: Home, text: string): { tables: Section[]; keys: { line: number; label: string }[]; notes: string[] } {
+  const tables = untrustTables(paths, h, text);
+  const gone = tables.filter((s) => trustGone(paths, s.path[1])).map((s) => tilde(expand(s.path[1], paths), paths));
+  return { tables, keys: [], notes: gone.length ? [`  (folder gone: ${gone.join(', ')})`] : [] };
 }
 
 /** Trusted project paths that stay (for doctor and the report). */
@@ -288,7 +301,7 @@ const ON: Record<Slice11Piece, (ctx: Slice11Ctx, dryRun: boolean) => number | Pr
       const { block, keys, headed } = tuiBlockFor(ctx.paths, readTextOrNull(h.config) ?? '');
       return blockOn(ctx, 'codex-ui', h, block, headed ? { at: 'end' } : { at: 'after-header', header: 'tui' }, keys.map((k) => ['tui', ...k.split('.')]), dryRun);
     }),
-  'codex-trust': (ctx, dryRun) => eachHome(ctx, 'codex-trust', (h) => cutOn(ctx, 'codex-trust', h, (t) => ({ tables: untrustTables(ctx.paths, h, t), keys: [] }), dryRun)),
+  'codex-trust': (ctx, dryRun) => eachHome(ctx, 'codex-trust', (h) => cutOn(ctx, 'codex-trust', h, (t) => trustPick(ctx.paths, h, t), dryRun)),
   'codex-stale': (ctx, dryRun) => eachHome(ctx, 'codex-stale', (h) => cutOn(ctx, 'codex-stale', h, (t) => staleItems(ctx.paths, h, t), dryRun)),
   'codex-env': envOn,
   codexp: (ctx, dryRun) => {

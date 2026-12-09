@@ -2,6 +2,8 @@
 # named repos). Codex matches trust by the exact folder (or its git root), so these
 # entries only cover sessions started in that folder itself; they go because a session
 # there loads the folder's .codex/ layer (hooks, rules, config) as trusted.
-# Machine-specific entries go in the overlay (local/overlay/codex/untrust.txt).
+# No personal path goes here: machine-specific entries go in the overlay
+# (local/overlay/codex/untrust.txt), which applies to both homes. Entries whose folder no
+# longer exists are dropped too, in both homes, without being listed anywhere.
 ~
 ~/code
