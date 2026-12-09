@@ -121,7 +121,7 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 | `↑↓` / `jk`, `←→` | move, fold and unfold | — |
 | `Enter` | on a head row: focus the session's pane. On a turn node: open that turn's diff in VS Code | herdr `agent focus`; tmux `select-window` and `select-pane`; otherwise it prints `cd <cwd> && claude --resume <id>` / `codex resume <id>` |
 | `r` | review the latest turn in VS Code | a reveal request for the extension in `$XDG_STATE_HOME/snowy/vscode/requests/`; `code <worktree>` if no window has it ([05](05-turn-review.md)) |
-| `n` (later) | new worktree + session | `snowy new <task>`: `git worktree add` (or herdr `worktree.create`), then start the agent in a new pane |
+| `n` | new worktree + session | asks for a task name, then runs `snowy new <task>` in the selected session's checkout (else the tree's folder): `git worktree add -b <slug>` into herdr's worktrees folder, `herdr worktree open`, then `herdr agent start` in its pane. The footer shows the result |
 | `f` (later) | fork the selected session | `claude --resume <id> --fork-session` / `codex fork <id>` in a new pane; **snowy records the lineage** |
 | `!` | filter to "needs me" | statuses `needs_input`, `done` (unseen) and `error` |
 | `g` / `t` | graph view / tree view | — |
@@ -162,7 +162,7 @@ Forks and subagents differ in three independent ways: glyph (`⑂` vs `↳`), co
 
 `snowy switch tree on` turns the consumer on in `pipeline.json`; a running daemon loads it after `snowy daemon restart`.
 
-**Later:** `n`/`f` actions, background-agent merge, the VS Code tree, and a Pi provider if Pi is adopted (D13).
+**Later:** the `f` action, background-agent merge, the VS Code tree, and a Pi provider if Pi is adopted (D13).
 
 ## Sources (all checked 2026-12-08)
 

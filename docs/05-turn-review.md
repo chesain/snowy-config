@@ -137,6 +137,8 @@ Turn flags:
 | Touched files | A `FileDecorationProvider` badge on files changed by unreviewed turns: `T7`, then `12`, then `T` (VS Code allows 2 characters) |
 | Trust | `capabilities.untrustedWorkspaces: { supported: "limited" }` |
 
+**Claude "this turn" pane.** `/snowy:turn` (the snowy mod) opens a pane beside the chat with the session's turn: its files with +/− counts and the Changed / Why / Check lines, from `snowy turns last --session <id> --json`. While a turn runs it lists the files the edit tools touched; when it ends it shows snowy's record. With the daemon or turns off, it says so and does nothing else. In Codex, `$snowy:turn` shows the repo's newest Codex turn with `snowy turns list` and `show`.
+
 ## Pace guard
 
 | Level | Threshold per turn (files *or* changed lines) | Share of changing turns | Action |

@@ -1,6 +1,6 @@
 # snowy-config: summary
 
-Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08), plus 8c (sidebar markers) and tiered model routing (2026-12-09); Slices 9–12 are still design. Full inventory: `local/inventory.md` (private, gitignored).
+Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08), plus 8c (sidebar markers) and tiered model routing (2026-12-09). Slices 9–12 are built (2026-12-09) and wait to be applied; the clean-Mac bootstrap test is next. Full inventory: `local/inventory.md` (private, gitignored).
 
 ## What you have (2026-12-08)
 
@@ -37,7 +37,7 @@ Research and design are done, and **Slices 1–8 are built and applied** (2026-1
 
 ## Decisions (your answers, 2026-12-08)
 
-Answers are in **bold**. Slices 9–12 still wait for your go ([06](06-roadmap.md)).
+Answers are in **bold**. Slices 9–12 are built and wait to be applied ([06](06-roadmap.md)).
 
 1. Slice 1 ([roadmap](06-roadmap.md)): remove the dead ccdeck and cc-status hooks, add the credential-store deny rules for Claude, and move the ccdeck leftovers to the Trash. → **Done 2026-12-08** with `snowy install`, including the `.env` masking (D11); `snowy uninstall` undoes it.
 2. ccdeck leftovers, including a 43 MB log of raw prompts. → **Delete them.** They go to the macOS Trash, so Finder's "Put Back" can undo it until you empty the Trash.
@@ -46,7 +46,7 @@ Answers are in **bold**. Slices 9–12 still wait for your go ([06](06-roadmap.m
 5. Daemon start. → **On demand: the first session starts it, the next prompt restarts it if it ever crashes, and it exits after 2 h with no sessions.** No launchd service. **A crash alerts you** (notification plus a line in the agent) and offers a retry; it never blocks work.
 6. Turn snapshots. → **Hidden refs under `refs/snowy/*` in each repo, kept 30 days (7 after review). Each turn record keeps the first 80 characters of the prompt, on this machine only.** Plain-terms explainer in [05](05-turn-review.md).
 7. Pace guard and VS Code. → **Notice and warn on; the gate off. VS Code opens when needed, on by default:** as soon as a turn changes files and no window has the repo. A window you close isn't reopened during that agent session.
-8. Parallel sessions in one checkout. → **Allow them.** Overlapping turns are marked "mixed" and attributed file by file. `snowy new <task>` (a worktree per task) is suggested, never forced.
+8. Parallel sessions in one checkout. → **Allow them.** Overlapping turns are marked "mixed" and attributed file by file. A worktree per task is suggested, never forced: `snowy new <task>` (or the tree's `n`) makes one in a step.
 9. Instruction cleanup. → **Agreed.** Delete `~/AGENTS.md` and `~/postman` (Postman bootstrap leftovers that the Postman plugin already covers). Reword the herdr rule in `~/.claude/CLAUDE.md`: visible helper panes for long, independent parts; ordinary subagents for quick lookups.
 10. Skill and plugin pruning. → **Done 2026-12-08 (Slice 2): the 13 unused caveman-family skills and both Postman plugins (the duplicate, then the unused official one) are gone; `find-skills` followed on 2026-12-09. Kept: caveman, herdr, llm-artifact and the 6 workflow skills.** Attribution: **commit trailers stay; PR descriptions, comments and other descriptions get none** (`attribution.pr: ""` plus a CLAUDE.md block). The skill listing went from ~12.9k to ~8.5k tokens. The largest remaining sources are your claude.ai synced skills (~3.4k) and the org plugins (~1.8k). The synced skills are the last cut the < 6k target needs, and you'll look at them later; `skillOverrides: "name-only"` is the other option for them (it doesn't apply to plugin skills).
 11. Codex and `.env`. → **Masked `.env` in both agents** ([03 §Credentials](03-architecture.md#credentials-what-agents-can-read)): `snowy env` shows every key with secret values masked, `snowy env --reveal KEY` asks you first, and programs still read the real file. For Codex, a `snowy` permission profile denies only files no command needs (the agents' auth files and overlay-listed paths). Trust only named repos. A `codexp` command for the personal Codex home.

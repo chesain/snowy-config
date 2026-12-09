@@ -124,6 +124,10 @@ The skill exists only for the name: mod commands can't be namespaced (they run a
 - **Mid-turn, it waits.** Typed during a turn, `/snowy:ask` is queued until the turn ends, then answers on the side. ctrl+enter ("send now") runs it at once but interrupts the turn. For an answer mid-turn, use `/btw`.
 - **`--tools`:** no fork notice reaches the main conversation, then or at the next turn. The guard held: a forced Write was denied with "/snowy:ask runs read-only: …".
 
+### `/snowy:turn`
+
+What this turn changed, read-only. In Claude the snowy mod answers it with a pane beside the chat ([05](05-turn-review.md)); the skill exists for the name, as with `:ask`, and where the mod isn't loaded it replies with one line naming `snowy turns list` and `show`. In Codex, `$snowy:turn` runs those two commands for the repo's newest Codex turn.
+
 ## Worker agents
 
 Defined once in `content/agents/`. Claude gets them as plugin agents (`snowy:implementer`). Codex skips plugin agents, so it gets generated `~/.codex/agents/snowy-*.toml` files [CC-SUB][CX-SUB].

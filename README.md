@@ -14,7 +14,11 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 | `/snowy:*` workflow commands, dependency and secret scans, review gate (Slice 3) | ✅ works today |
 | One event pipeline, per-turn snapshots, review in VS Code, pace guard (Slices 4–6) | ✅ works today |
 | "Needs you" notifications, session graph in herdr, sidebar markers ⑂ ⋯ ● (Slices 7–8c; herdr 0.9.5 limits state reporting) | ✅ works today |
-| One source of truth, work overlay, Codex parity, bootstrap ([Slice 9 onwards](docs/06-roadmap.md)) | ⏭️ next |
+| One source of truth: `snowy sync` generates both agents' instructions and skill links from `content/`, third-party skills pinned in `snowy.lock` (Slice 9) | ✅ works today |
+| Work overlay: employer-specific settings in a private `local/overlay/`, owned by `snowy sync` with an empty diff, secrets kept in place (Slice 10) | ✅ works today |
+| Codex parity: the `snowy` permission profile, masked `.env`, named-repo trust and `codexp` for a personal Codex home (Slice 11) | ✅ works today |
+| `snowy stats`, a second opinion on one turn, skill trigger tests, `snowy new`, the Claude "this turn" pane (Slice 12) | ✅ works today |
+| `snowy install` on a clean Mac ([Slice 12](docs/06-roadmap.md)) | ⏭️ next |
 
 ## Workflow commands
 
@@ -29,6 +33,7 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 | `/snowy:validate` | Walks through each done criterion with you and records pass or fail |
 | `/snowy:push` | Commits, pushes and opens the PR |
 | `/snowy:ask` | Answers a side question in a pane; the answer stays out of the session |
+| `/snowy:turn` | Shows this turn's files and its Changed / Why / Check lines in a pane beside the chat |
 
 In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side questions.
 
@@ -42,6 +47,7 @@ npm --prefix vscode ci && npm --prefix vscode run package   # build the VS Code 
 bin/snowy doctor               # read-only health check
 bin/snowy install --dry-run    # preview every change
 bin/snowy install              # apply; each file is backed up first
+bin/snowy sync                 # re-apply content/ after you edit it (bin/snowy update pulls, then syncs)
 bin/snowy uninstall            # undo everything
 ```
 

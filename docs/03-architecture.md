@@ -100,7 +100,8 @@ snowy-config/
 | `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate`. `work-overlay` is the overlay step of `snowy sync`; `org-duplicates` (opt-in) turns off the org-synced copy of plugins also installed from their marketplace | yes, journaled |
 | `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
 | `snowy gen`, `plans`, `scan`, `review`, `route`, `evals` | Workflow-command support ([07](07-workflow-commands.md)); `route` is read-only and runs `codex debug models`; `evals --run` keeps its reports in `~/.local/state/snowy/evals/` | in repos only |
-| `snowy turns list\|show\|diff\|review\|ack`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)) | records, `refs/snowy/*` |
+| `snowy turns list\|show\|diff\|review\|ack\|last`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)); `last --session <id>` is what the Claude "this turn" pane reads | records, `refs/snowy/*` |
+| `snowy new <task> [--agent claude\|codex] [--base <ref>] [--no-agent] [--dry-run]` (Slice 12) | A branch and worktree named after the task, in herdr's worktrees folder; inside herdr also a pane with the agent started | the new worktree; herdr panes |
 | `snowy backup list\|restore <id>` | Inspect and restore any single change | yes |
 | `snowy tree`, `env`, `stats`; later `status` | Read-only UIs; `stats --recalibrate --apply` writes the pace thresholds, journaled | no |
 
@@ -249,16 +250,18 @@ The `/snowy:*` workflow commands ([07](07-workflow-commands.md)) are a requireme
 | 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. Listing is ~12.6k tokens, over budget. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 2 |
 | 4 | **Per-turn Changed / Why / Check summaries** | Feeds review and the VS Code tree | high | small | Slice 5 |
 | 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 7 |
-| 6 | **`snowy new <task>`**: worktree + session + pane in one step | 0 linked worktrees, yet up to 9 parallel sessions in one checkout make mixed turns | medium-high | small | Slice 9 |
+| 6 | **`snowy new <task>`**: worktree + session + pane in one step | 0 linked worktrees, yet up to 9 parallel sessions in one checkout make mixed turns | medium-high | small | Slice 12 (built 2026-12-09) |
 | 7 | **Hook health in `doctor`** | `contextctl` failed 73/73; 786 timeouts in a day went unnoticed | medium | small | Slice 1 |
 | 8 | **`snowy stats`**: usage and tokens across both agents (no cost: no dated price list to cite) | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 12 (built 2026-12-09) |
 | 9 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Slice 12 (built 2026-12-09: `snowy review cross --turn`) |
 | 10 | **New-machine bootstrap** (`snowy install` on a clean Mac) | Requirement 1 ("one standard setup everywhere") | medium | medium | Slice 12 |
 | 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 12 (built 2026-12-09: `content/evals/`, `snowy evals`) |
-| 12 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Slice 12 |
+| 12 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Slice 12 (built 2026-12-09: `/snowy:turn`) |
 | 13 | Decision log (`docs/decisions/` + agent instruction) | No evidence of need yet | low | small | Later |
 | 14 | CodeTour export of a turn | Low-maintenance extension | low | small | Later |
 | 15 | Pi as a third agent | Optional cheap or local second opinions | low | small (plus API cost) | Deferred (D13) |
+
+`snowy new <task>` makes the branch `<slug>` and the worktree `~/.herdr/worktrees/<repo>/<slug>` (herdr's `[worktrees] directory`, the folder its own new-worktree key uses; outside every repo, so `.gitignore` is never touched). Inside herdr it opens that worktree's workspace (`herdr worktree open`) and starts the agent in its pane (`herdr agent start`); outside it prints the `cd` and agent command. It refuses when the branch or folder exists; a dirty base is fine.
 
 Dropped on 2026-12-08:
 - **Handoff notes** between sessions or agents. You continue work with `/resume` (59× in 90 days), which restores the whole conversation, and FrontMan's handoffs were never shown to help.
