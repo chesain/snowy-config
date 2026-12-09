@@ -436,3 +436,11 @@ test('graph: the lane cap keeps the most urgent sessions as lanes and folds the 
   // a lone idle session keeps its lane: a fold row would save nothing
   assert.equal(planLanes(nest(mockupSnapshot()).repos[0].main!.sessions).folded.length, 0);
 });
+
+test('graph: with ! on and only (no repo) sessions matching, one blank row separates the header', () => {
+  const v = newView('graph');
+  v.needs = true;
+  const rows = plainText(render(crowdSnapshot(), v, { width: 66, home: HOME }));
+  assert.equal(rows[1].trim(), '');
+  assert.equal(rows[2].trim(), '(no repo)');
+});

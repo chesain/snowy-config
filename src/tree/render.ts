@@ -598,7 +598,9 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
     if (ri < n.repos.length - 1) rows.push(blank());
   });
   if (n.loose.length) {
-    rows.push(blank(), compose(W, [{ text: '(no repo)', role: 'dim' }]));
+    // the header already ends with a blank row; repos above need one more
+    if (n.repos.length) rows.push(blank());
+    rows.push(compose(W, [{ text: '(no repo)', role: 'dim' }]));
     drawLanes({ name: null, worktree: '', linked: false, ahead: null, behind: null, base: null, dirty: null, sessions: n.loose }, 'quiet:(no repo)');
   }
   if (!n.repos.length && !n.loose.length) rows.push(...emptyRows(t0, v, o));
