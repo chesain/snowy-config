@@ -1,0 +1,10 @@
+#!/bin/sh
+# snowy: codexp runs Codex with the personal home. Written by `snowy switch codexp on`;
+# `snowy switch codexp off` removes it. No shell rc edits: CODEX_HOME is set for this run only.
+CODEX_HOME='@HOME@/.codex-personal'
+export CODEX_HOME
+if [ ! -d "$CODEX_HOME" ]; then
+  echo "codexp: $CODEX_HOME does not exist (Codex needs the folder to exist)" >&2
+  exit 1
+fi
+exec codex "$@"

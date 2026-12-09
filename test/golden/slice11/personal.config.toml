@@ -1,0 +1,29 @@
+# Synthetic personal Codex config for snowy's Slice 11 tests; every value is invented.
+cli_auth_credentials_store = "file"
+model = "gpt-6.2-sol"
+
+# snowy:begin codex-perms
+# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox, plus
+# deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.
+default_permissions = "snowy"
+
+[permissions.snowy]
+description = "Workspace sandbox; the agents' login files are unreadable (snowy)"
+extends = ":workspace"
+
+[permissions.snowy.filesystem]
+"~/.codex*/auth.json" = "deny"
+"~/.claude/.credentials*.json" = "deny"
+# snowy:end codex-perms
+
+[features]
+
+[projects."@HOME@/code/gamma"]
+trust_level = "trusted"
+
+# snowy:begin codex-ui
+# snowy's Codex status line and notifications. Owned by snowy: `snowy switch codex-ui off`.
+[tui]
+status_line = ["model-with-reasoning", "context-used", "git-branch", "permissions"]
+notifications = ["approval-requested", "plan-mode-prompt", "async-question"]
+# snowy:end codex-ui
