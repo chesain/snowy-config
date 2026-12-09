@@ -88,7 +88,12 @@ export class Daemon {
   /** Re-read the consumer switches (SIGHUP). */
   reload(): void {
     const cfg = readPipelineConfig(this.paths, this.opts.env ?? {});
-    for (const s of this.bus.slots) this.bus.setEnabled(s.c.name, cfg.consumers[s.c.name] ?? s.c.defaultOn ?? true);
+    for (const s of this.bus.slots) {
+      const on = cfg.consumers[s.c.name] ?? s.c.defaultOn ?? true;
+      // a consumer switched on after the daemon started has not had start() yet
+      if (on && !s.enabled && this.tcp) void Promise.resolve(s.c.start?.({ paths: this.paths, now: this.now, log: this.log })).catch((e: any) => this.log(`consumer ${s.c.name}: start failed: ${e?.message ?? e}`));
+      this.bus.setEnabled(s.c.name, on);
+    }
     this.log('config reloaded');
   }
 
