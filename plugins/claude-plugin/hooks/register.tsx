@@ -11,10 +11,12 @@
 //                           call of that fork that isn't read-only or that starts another agent
 //
 // Every answer is also appended to $XDG_STATE_HOME/snowy/asks/<date>.md.
+// /snowy:turn, the "this turn" pane, is in turn.tsx.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { AskEntry } from '../types'
+import { registerTurn } from './turn'
 
 const COMMAND = 'snowy:ask'
 const PANE = 'snowy-ask'
@@ -123,6 +125,7 @@ async function answerWithTools($: $, entry: AskEntry): Promise<void> {
 }
 
 export const register: Register = (on) => {
+  registerTurn(on)
   on('command.run', { command: COMMAND }, async ($, e) => {
     const { tools, question } = parseArgs(e.args)
     if (!question) return { text: 'Usage: /snowy:ask [--tools] <question>', isTextDisplayOnly: true }
