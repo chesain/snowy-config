@@ -2,7 +2,7 @@
 
 ## Conclusions
 
-- **Shape.** snowy is **a TypeScript CLI + daemon**, a **~150-line C hook client**, content in neutral formats, generators that write each agent's native config, and optional surface adapters (herdr, VS Code, TUI, Claude mods).
+- **Shape.** snowy is **a TypeScript CLI + daemon**, a **~200-line C hook client**, content in neutral formats, generators that write each agent's native config, and optional surface adapters (herdr, VS Code, TUI, Claude mods).
 - **One event pipeline replaces three hook chains.**
   - Claude Code posts hook events straight to the daemon over `http` (no process spawn). Codex calls the C client.
   - The daemon normalizes every event to `snowy.event.v1` and fans it out to consumers.
@@ -49,9 +49,9 @@ There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `
             └──────────────┬──────────────┘
               snowy daemon (TS): normalize → snowy.event.v1 → bus
    ┌──────────┬───────────┬──────────┬─────────────┬───────────┬──────────────┐
- sessions    turns      notify     herdr        vscode-bridge  event log
- (Feature A) (Feature B) (macOS)   (tokens,     (files under   (redacted, rotating;
-                                   state)       XDG state)     test fixtures)
+ sessions    turns      notify     herdr        vscode,        event log
+ (Feature A) (Feature B) (macOS)   (state)      paceguard      (redacted, rotating;
+ (tokens)                                       (XDG state)    test fixtures)
    │            │                                   │
  snowy tree   refs/snowy/* in each repo        snowy VS Code extension (per window)
  (TUI, herdr pane)
@@ -59,7 +59,7 @@ There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `
 
 ## Repository layout
 
-Target layout. Slice 1's code lives in `src/{cli,core,env,slice1}` and moves into these folders as later slices land.
+Target layout. Today's code lives in `src/{cli,core,env,daemon,pipeline,consumers,git,turns,tree,plans,review,scan}`, plus one `src/sliceN/` folder per slice for its install pieces and doctor section.
 
 ```
 snowy-config/
@@ -69,7 +69,7 @@ snowy-config/
     cli/        install sync update doctor uninstall status stats switch backup turns tree
     daemon/     http (127.0.0.1) + unix socket server, normalizers, bus, per-worktree job queues
     pipeline/   snowy.event.v1 schema, claude.ts, codex.ts
-    consumers/  sessions.ts turns.ts notify.ts herdr.ts vscode.ts log.ts iterm2.ts(optional)
+    consumers/  sessions.ts turns.ts notify.ts herdr-state.ts vscode.ts paceguard.ts log.ts fixtures.ts
     gen/        claude.ts codex.ts  (instructions, skills, agents, hooks, mcp, permissions, status)
     journal/    backups, journal.jsonl, owned-keys manifest
     git/        snapshot.ts (temp index, write-tree, refs/snowy), diff.ts
@@ -88,46 +88,50 @@ snowy-config/
 
 | Command | Does | Writes outside the repo |
 |---|---|---|
-| `snowy install` | Checks prerequisites, builds `snowy-hook` with `cc`, creates XDG dirs, runs `sync`, then `doctor` | yes, journaled |
-| `snowy sync [--dry-run]` | Regenerates native config from `content/` + overlay, shows the diff, applies owned keys only | yes, journaled |
-| `snowy update` | `git pull --ff-only`, rebuild, `sync` | yes, journaled |
+| `snowy install [--dry-run]` | Applies every built slice in order (1–8); building `snowy-hook` with `cc` is part of Slice 4 | yes, journaled |
+| `snowy sync [--dry-run]` (Slice 9) | Regenerates native config from `content/` + overlay, shows the diff, applies owned keys only | yes, journaled |
+| `snowy update` (Slice 9) | `git pull --ff-only`, rebuild, `sync` | yes, journaled |
 | `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between generated and live files<br>• Codex hook trust<br>• git snapshot speed | no |
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
-| `snowy switch <feature> legacy\|shadow\|on\|off` | Migration toggles (below) | yes, journaled |
+| `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate` | yes, journaled |
+| `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
+| `snowy gen`, `plans`, `scan`, `review` | Workflow-command support ([07](07-workflow-commands.md)) | in repos only |
+| `snowy turns list\|show\|diff\|review\|ack`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)) | records, `refs/snowy/*` |
 | `snowy backup list\|restore <id>` | Inspect and restore any single change | yes |
-| `snowy status`, `stats`, `turns`, `tree` | Read-only UIs | no |
+| `snowy tree`, `env`; later `status`, `stats` | Read-only UIs | no |
 
 ## State (XDG; macOS defaults when the variables are unset)
 
 | Kind | Location | Contents |
 |---|---|---|
-| Config | `$XDG_CONFIG_HOME/snowy/config.toml` (`~/.config/snowy`) | switches, thresholds, enabled adapters, overlay path |
-| Data | `$XDG_DATA_HOME/snowy/` (`~/.local/share/snowy`) | `journal.jsonl`, `backups/<ts>/`, `owned.json`, `shadow/` repos for non-git folders |
-| State | `$XDG_STATE_HOME/snowy/` (`~/.local/state/snowy`) | `events/<date>.jsonl` (redacted), `sessions/`, `turns/<repoKey>/`, `vscode/windows/`, `spool/`, logs |
-| Runtime | `$XDG_RUNTIME_DIR/snowy/`, else `$TMPDIR/snowy-$UID/` | `snowy.sock`, `port`, `daemon.pid` |
-| Cache | `$XDG_CACHE_HOME/snowy/` | status line cache, git metadata cache |
+| Config | `$XDG_CONFIG_HOME/snowy/pipeline.json` (`~/.config/snowy`) | daemon port, consumer switches, turn thresholds, `vscode.auto_open`, `paceguard.gate`, `notify` settings |
+| Data | `$XDG_DATA_HOME/snowy/` (`~/.local/share/snowy`) | `journal.jsonl`, `backups/<ts>/`, `owned.json`, `vscode-extension.json`; later `shadow/` repos for non-git folders |
+| State | `$XDG_STATE_HOME/snowy/` (`~/.local/state/snowy`) | `events/<date>.jsonl` (redacted), `daemon.log`, `fixtures/`, `sessions/` (with `forks/`), `turns/<repoKey>/`, `turns-repos.json`, `turns-snapshots.jsonl`, `vscode/{windows,requests}/`, `herdr/state.json`, `notify/<date>.jsonl`, `asks/<date>.md` |
+| Runtime | `$SNOWY_RUNTIME_DIR`, else `$XDG_RUNTIME_DIR/snowy/`, else `$TMPDIR/snowy-$UID/` | `snowy.sock`, `port`, `daemon.pid`, `daemon.crashed` |
+| Cache | `$XDG_CACHE_HOME/snowy/` | CISA KEV feed and OSV results for `snowy scan deps` |
 | In each repo | `refs/snowy/t/<session8>/<n>/{start,stop}` | turn snapshots, pruned after 30 days ([05](05-turn-review.md)) |
+| | `.snowy/` (excluded in `.git/info/exclude`) | plans, reviews, waivers ([07](07-workflow-commands.md)) |
 
 ## Language and runtime
 
 | Part | Choice | Why |
 |---|---|---|
 | CLI, daemon, generators, TUI, VS Code extension, herdr plugin, Claude mods | **TypeScript on Node ≥ 22.18** (runs `.ts` directly) | It's the user's stack (FrontMan, agent-board, read-aloud mod, herdr-app mods). The VS Code extension and Claude mods must be TS/JS anyway, so the event, turn and session types are shared everywhere. Node's startup cost doesn't matter for a long-running daemon or a UI. |
-| Codex hook client | **C (~150 lines), built at install with the system `cc`** | Apple clang is present; Go, Rust and Zig aren't. A tiny binary starts in about 3 ms. A POSIX `sh` + `curl --unix-socket` fallback (~15 ms) covers machines without `cc`. |
-| Claude hook transport | **`http` hook → `http://127.0.0.1:<port>/v1/hook/claude/<event>`** | No spawn at all [CC-H]. Fails open on connection errors unless `onFailure: block`. `allowedHttpHookUrls: ["http://127.0.0.1:*"]` is set in snowy's user settings. |
-| Daemon start | **On demand.** Every Codex event, and Claude's `SessionStart` and `UserPromptSubmit`, go through `snowy-hook` as command hooks (~10 ms). The client starts the daemon (detached) if its socket is missing, then delivers the event. So the first session starts it, a crash is repaired by the next prompt without losing that turn's start snapshot, and it exits after 2 h idle with no live sessions. **A crash is never silent:** when the client finds a pid file with no live process, it alerts you (a notification, plus a one-line message in the agent: crash time, restart result, how many turns have no review record) and offers a retry (`snowy restart`, or simply the next prompt). Work is never blocked. | No OS service to install or remove (D5). |
+| Codex hook client | **C (~200 lines), built at install with the system `cc`** | Apple clang is present; Go, Rust and Zig aren't. A tiny binary starts in about 3 ms. A POSIX `sh` + `curl --unix-socket` fallback (31 ms p50, 44 ms p95) covers machines without `cc`. |
+| Claude hook transport | **`http` hook → `http://127.0.0.1:47615/v1/hook/claude/<event>`** | No spawn at all [CC-H]. Fails open on connection errors unless `onFailure: block`. `allowedHttpHookUrls: ["http://127.0.0.1:*"]` is set in snowy's user settings. The port is fixed (change it in `pipeline.json`, then `snowy switch pipeline on` again), because http hook URLs don't expand env vars. Terminal ids travel as headers through `allowedEnvVars`. |
+| Daemon start | **On demand.** Every Codex event, and Claude's `SessionStart` and `UserPromptSubmit`, go through `snowy-hook` as command hooks (~10 ms). The client starts the daemon (detached) if its socket is missing, then delivers the event. So the first session starts it, a crash is repaired by the next prompt without losing that turn's start snapshot, and it exits after 2 h idle with no live sessions. **A crash is never silent:** when the client finds a pid file with no live process, it alerts you (a notification, plus a one-line message in the agent: when it was last alive and whether the restart worked) and offers a retry (`snowy daemon start`, or simply the next prompt). Work is never blocked. | No OS service to install or remove (D5). |
 
 **Latency budget: p95 < 50 ms per hook as the agent sees it.**
 
 | Path | Budget | How it's met |
 |---|---|---|
 | Claude, observe-only events (`http`) | ≤ 5 ms | The daemon enqueues the work and replies `204` before doing it |
-| Claude `SessionStart` and `UserPromptSubmit` | ≤ 15 ms | The C client, as for Codex; it also restarts the daemon if needed |
-| Codex, observe-only | ≤ 15 ms | `zsh -c` (5.4 ms measured) + exec of the C client (~3 ms) + a socket write. `async: true` where Codex allows it. The command string stays byte-stable, so Codex trust never needs re-approving. |
+| Claude `SessionStart` and `UserPromptSubmit` | ≤ 15 ms | The C client, run in exec form (`command` + `args`, no shell); it also restarts the daemon if needed |
+| Codex, observe-only | ≤ 15 ms | Codex runs hooks through `$SHELL -lc` by default (to confirm live; a login zsh costs ~35–40 ms) + the C client (~3 ms) + a socket write. `PostToolUse` is `async: true`. The command string stays byte-stable, so Codex trust never needs re-approving. |
 | `PreToolUse` barrier | ≤ 5 ms normally, ≤ 2 s worst case | It waits only while that session's `turn.start` snapshot is still running |
-| Opt-in review gate (`UserPromptSubmit`) | ≤ 15 ms | The same command hook; the daemon reads an in-memory flag |
+| Pace guard (`UserPromptSubmit`) | ≤ 15 ms | The same command hook; the daemon reads this session's latest turn records (500 ms deadline, fails open) |
 
-Proof: the client stamps its own start time and the daemon logs receive and reply times. `snowy doctor --bench` replays 200 fixture events. Slice 4's acceptance requires measured p95 < 50 ms.
+Proof: the client stamps its own start time and the daemon logs receive and reply times. `snowy doctor --bench` replays 200 fixture events. Measured on this Mac: p95 0.8 ms for http, 3.3 ms for the C client, 8.4 ms for the client through `sh -c`.
 
 **Hardening of the localhost port:**
 - It binds only to `127.0.0.1`.
@@ -146,13 +150,15 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
   "native": "PreToolUse", "session": { "id": "…", "source": "startup|resume|fork|…", "transcript": "…" },
   "turn": { "n": 7, "id": "codex turn_id?" }, "subagent": { "id": "…", "type": "Explore" },
   "cwd": "…", "repo": { "root": "…", "worktree": "…", "branch": "…", "key": "…" },
-  "tool": { "name": "Edit", "class": "edit|bash|read|mcp|agent|other", "files": ["…"] },
+  "tool": { "name": "Edit", "class": "edit|bash|read|mcp|agent|other", "files": ["…"], "use_id": "…", "mcp_server": null },
   "term": { "herdr_pane": "w2:p1", "iterm_session": null, "tmux_pane": null, "tty": "…" },
-  "timing": { "client_start": "…", "recv": "…" } }
+  "timing": { "client_start": "…", "recv": "…", "reply_ms": 0 },
+  "detail": { "source": "startup" }, "text": { "prompt": { "sha": "…", "len": 42 } }, "unknown": [] }
 ```
 
 - **Normalizers** map each agent's events onto these names (the table in [01](01-portability.md)). Unknown events and fields are kept as `native` and counted. `doctor` flags them after an agent update.
-- **Ordering:** a per-session `seq` is forwarded to herdr's `seq` so stale writes are dropped. Each worktree has its own serial queue for git jobs.
+- **Ordering:** `seq` counts events per session. herdr's `seq` is a µs clock taken in processing order, because herdr keys it by pane and source and the envelope's `seq` restarts with each daemon and session. Each worktree has its own serial queue for git jobs.
+- **Sync replies:** consumers may answer a hook before the daemon replies (context, block, system message), within a deadline of at most 2 s. Merge rules and the per-agent mapping are in [`src/consumers/README.md`](../src/consumers/README.md).
 - **Backpressure:** each consumer has a bounded queue. A slow consumer drops events and counts the drops; it never blocks a hook.
 - **Redaction:** prompts, tool inputs and outputs never reach the event log, which keeps only hashes, file paths, tool names and counts. A per-agent recorder for raw fixtures is off by default and redacts before it writes.
 
@@ -160,12 +166,13 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 
 | Consumer | Replaces or adds | Output |
 |---|---|---|
-| `sessions` | (new) Feature A model | `sessions/*.json` plus an in-memory graph, served at `GET /v1/tree` and as an NDJSON stream |
+| `sessions` | (new) Feature A model | `sessions/*.json` plus an in-memory graph, served at `GET /v1/tree` and as an NDJSON stream. herdr sidebar tokens through `pane.report_metadata` (`snowy_kind`, `snowy_unrev`, `snowy_sort`) |
 | `turns` | (new) Feature B | `refs/snowy/*`, `turns/<repoKey>/*.json` |
-| `notify` | Today, alerts come from ccdeck, iTerm2 and herdr separately. This makes them one | One "needs input" notification per session state change, sent to herdr `notification.show` if available, else macOS. Rate-limited, and skipped when you're focused on that pane |
-| `herdr` | Adds to `herdr-agent-state.sh` without replacing it | `pane.report_metadata` tokens (`snowy_kind`, `snowy_unrev`, `snowy_files`, glyph and sort key). `pane.report_agent` for blocked/idle/working, which fixes "idle while subagents run". It always releases on `session.end` |
-| `iterm2` (off) | `cc-status` | Status via `it2` or OSC sequences, for when iTerm2 is the host again |
-| `log` | (new) | Redacted daily NDJSON, plus fixtures and stats |
+| `notify` | Today, alerts come from ccdeck, iTerm2 and herdr separately. This makes them one | One silent "needs input" notification per session state change, sent to herdr `notification.show` if available, else macOS. At most one per session per 30 s, skipped when you're focused on that pane, and left to herdr where herdr's `[ui.toast]` popups already show it |
+| `herdr` | Adds to `herdr-agent-state.sh` without replacing it | `pane.report_agent` (source `snowy`) for blocked/idle/working, which keeps a pane `working` while subagents run. herdr 0.9.5 ignores it on panes whose session identity herdr's own hook reported (every pane where that hook runs); snowy defers there and `doctor` lists them. Releases with `pane.release_agent` on `session.end`, switch-off and daemon stop; never `clear_agent_authority`, which would drop herdr's resume identity |
+| `vscode`, `paceguard` | (new) Feature B | Open VS Code for a turn no window shows; warn or gate the next prompt after a large unreviewed turn ([05](05-turn-review.md)) |
+| `iterm2` (later) | `cc-status` | Status via `it2` or OSC sequences, for when iTerm2 is the host again |
+| `log`, `fixtures` | (new) | Redacted daily NDJSON, kept 30 days; `fixtures` (off) records redacted native payloads for tests |
 
 ## Layering
 
@@ -200,7 +207,7 @@ Agents need project secrets to build and debug, but whatever a model reads lands
 
 ## Migration: snowy takes over piece by piece
 
-Each piece has a `legacy → shadow → on` switch, and each flip is a journaled change that `snowy switch <piece> legacy` reverts.
+Each piece moves `legacy → shadow → on`. Each step is a journaled `snowy switch <piece> on`, and `snowy switch <piece> off` reverts it.
 
 | # | Piece | Shadow means | "On" removes |
 |---|---|---|---|
@@ -216,7 +223,7 @@ Each piece has a `legacy → shadow → on` switch, and each flip is a journaled
 
 | Layer | Test |
 |---|---|
-| Normalizers | **Recorded payloads** from both agents as fixtures (`test/fixtures/<agent>-<version>/<event>.json`, redacted at capture), with a golden normalized output for each. A new agent version means recording again, and the diffs show schema drift. |
+| Normalizers | **Payload fixtures** for both agents (`test/fixtures/<agent>-<version>/<event>.json`), with a golden normalized output for each. Today's are synthetic, built from the documented schemas; the `fixtures` consumer records real ones, redacted at capture. A new agent version means recording again, and the diffs show schema drift. |
 | Generators | **Golden files.** `content/` plus a sample overlay must produce exactly `test/golden/{claude,codex}/…` (settings fragment, hooks.json, config.toml fragment, AGENTS.md, agent TOML, marketplaces). |
 | Journal | An install → uninstall round trip in a throwaway `HOME` must restore files byte for byte. A second round trip runs with user edits made in between: only owned keys are removed. |
 | Turn snapshots | Scripted temp repos covering an edit-tool change, a Bash edit, a user edit, a subagent, two parallel sessions, an interrupt, a non-git folder, LFS and big files, submodules, and a 30k-file timing check. The user's index and HEAD must be unchanged afterwards. |

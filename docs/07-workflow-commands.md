@@ -23,16 +23,18 @@
 
 ## Where plans live
 
-Each plan gets a hidden folder, `.snowy/plans/<slug>/`. snowy adds `.snowy/` to `.git/info/exclude`, so the repo's tracked files never change.
+Each plan gets a hidden folder, `.snowy/plans/<slug>/`, made by `snowy plans init`. snowy adds `.snowy/` to `.git/info/exclude` (the common git dir's, so linked worktrees share it), so the repo's tracked files never change.
 
 | File | Written by | Holds |
 |---|---|---|
 | `PLAN.md` | `:plan` | Goal, context, scope and non-goals, approach and alternatives, **acceptance criteria as `WHEN … THEN …` lines** (the definition of done), risks and rollback, test strategy, open questions, change log |
 | `TASKS.md` | `:tasks`, `:execute`, `:validate` | One block per task: criteria it covers, RED/GREEN test, verify command, difficulty, model and effort, status |
-| `REVIEW.md` | `:review` | Scanner and reviewer findings with severity and evidence, refutations, waivers, checklist results |
+| `REVIEW.md`, `review.json` | `:review` | Scanner and reviewer findings with severity and evidence, refutations, waivers, checklist results; the JSON is what the gate reads |
 | `UAT.md` | `:validate` | Each criterion: pass, fail or skip, with evidence, a note and the time |
-| `state.json` | all | Machine-readable progress and branch, so work resumes after a restart |
+| `state.json` | all | Machine-readable progress and branch, so work resumes after a restart (`version, slug, title, status, branch, base, phase, created, updated, tasks, review, uat, pr`) |
 | `.snowy/plans/INDEX.md` | `:plan` | Every plan with its status (draft, approved, in progress, done), branch and last update |
+| `.snowy/waivers.json` | `snowy review waive` | Waived finding ids, each with a reason, author and expiry |
+| `.snowy/private-scopes` | you | Package scopes (`@scope`, one per line) that `scan deps` never sends anywhere |
 
 ## Commands
 
@@ -81,16 +83,16 @@ The diff is the branch against its base by default, or the turns of the active p
 
 | # | Stage | What runs | Blocks |
 |---|---|---|---|
-| 1 | Dependencies | Lockfiles (npm, pnpm, yarn, uv, poetry, pinned requirements) → OSV.dev batch query → CVE ids → match against **CISA's Known Exploited Vulnerabilities** feed (CC0, cached daily). Plus `npm audit` and `uv audit` where their lockfile exists. Only public-registry package names leave the machine [OSV][KEV] | KEV hit = CRITICAL; CVSS ≥ 9 = CRITICAL; ≥ 7 = HIGH |
+| 1 | Dependencies | Lockfiles (npm, pnpm, yarn, uv, poetry, pinned requirements) → OSV.dev batch query → CVE ids → match against **CISA's Known Exploited Vulnerabilities** feed (CC0, cached daily). Plus `npm audit` and `uv audit` where their lockfile exists and every package in it is public. Only public-registry package names leave the machine; scopes listed in `.snowy/private-scopes` never do [OSV][KEV]. snowy scores CVSS 3.x vectors itself; v4-only advisories use their GHSA label | KEV hit = CRITICAL; CVSS ≥ 9 = CRITICAL; ≥ 7 = HIGH |
 | 2 | Secrets | Added lines and new files, against ~30 vendored high-signal rules from gitleaks (MIT, attributed); gitleaks or betterleaks if on PATH. A tracked `.env` is HIGH. Matches are never sent anywhere or printed whole [GL] | private key or provider token = HIGH |
-| 3 | Optional SAST | opengrep with snowy's own rules, if installed. Semgrep registry rules aren't vendored (their license forbids redistribution) and CodeQL isn't used on private code (license) [OG][SG][CQ] | rule severity |
+| 3 | Optional SAST | Not built yet; the review records it as skipped. Planned: opengrep with snowy's own rules, if installed. Semgrep registry rules aren't vendored (their license forbids redistribution) and CodeQL isn't used on private code (license) [OG][SG][CQ] | rule severity |
 | 4 | Hygiene | Files over 500 kB, merge markers, debug leftovers, `.only` | warns |
-| 5 | Cross-model review | The **other** agent reviews, read-only, against the diff and the stage 1–4 results. If Claude drove: `codex exec review --base <b> -c sandbox_mode="read-only" --output-schema …`. If Codex drove: `claude -p … --permission-mode dontAsk --output-format json --json-schema …`. Fallbacks: the Antigravity CLI (`agy -p --mode plan --sandbox`), then the same agent in a fresh context [CX-HELP][CC-HL][AGY]. The prompt covers the OWASP Top 10:2025 (A01 Broken Access Control … A10 Mishandling of Exceptional Conditions), injection, auth, XSS, unsafe deserialization and logic errors. It is adapted from Anthropic's MIT-licensed security-review prompt [OWASP][CSR] | via the gate |
+| 5 | Cross-model review | The **other** agent reviews, read-only, against the diff and the stage 1–4 results. If Claude drove: `codex exec review -c sandbox_mode="read-only" --ephemeral -o <file> -`, with snowy's prompt on stdin naming the merge base and carrying the diff; `codex exec review` can't take `--base` with a prompt and ignores `--output-schema`, so snowy parses its rendered findings. If Codex drove: `claude -p --permission-mode dontAsk --output-format json --json-schema … --setting-sources user --settings '{"disableAllHooks":true}' --strict-mcp-config --tools Read,Grep,Glob`: the branch under review is untrusted, so the reviewer reads only user settings and runs no hooks or MCP servers [CC-PERM]. Fallbacks: the Antigravity CLI (`agy -p --mode plan --sandbox`), then the same agent in a fresh context [CX-HELP][CC-HL][AGY]. The prompt covers the OWASP Top 10:2025 (A01 Broken Access Control … A10 Mishandling of Exceptional Conditions), injection, auth, XSS, unsafe deserialization and logic errors. It is adapted from Anthropic's MIT-licensed security-review prompt [OWASP][CSR] | via the gate |
 | 6 | Refute | Each would-block finding goes back to the authoring model: refute it with evidence, or concede. Refuted findings drop to MEDIUM | — |
-| 7 | Gate | A finding blocks only if it is CRITICAL or HIGH, sits in changed lines, has file:line, a CWE or OWASP id and an exploit path, and isn't waived. Pre-existing problems never block. Waivers need a reason and expire after 30 days | **yes** |
+| 7 | Gate | A finding blocks only if it is CRITICAL or HIGH, sits in changed lines, has file:line, a CWE or OWASP id and an exploit path, and isn't waived. Pre-existing problems never block. Waivers need a reason and expire after 30 days by default (`snowy review waive <id> --reason … [--days N]`, at most 365) | **yes** |
 | 8 | Checklist | Tests, lint and typecheck, docs touched when APIs or flags changed, migrations with a rollback note, no commit to a protected branch, plus the repo's own rules (CONTRIBUTING, CLAUDE.md, AGENTS.md) | failing tests block |
 
-Above 1,000 changed lines it asks before running stage 5, which is the costly one. Results go to `REVIEW.md`, or `.snowy/reviews/` when no plan is active.
+Above 1,000 changed lines it asks before running stage 5, which is the costly one (`snowy review cross` refuses unless `--yes`). Results go to `REVIEW.md`, or `.snowy/reviews/` when no plan is active.
 
 ### `/snowy:validate`
 
@@ -115,13 +117,13 @@ Claude's bundled `/ship` also commits, pushes and opens PRs [CC-SHIP]. `:push` s
 | | Claude Code | Codex |
 |---|---|---|
 | Built in | `/btw`: sees the whole conversation, adds nothing to it, but **has no tools** [CC-IM] | `/side`: inherits the conversation, **has tools**, keeps its own transcript [CX-CMD] |
-| snowy adds | `/snowy:ask <question>`. The plugin skill `ask` gives the name and the `/` menu entry. The plugin's mod catches the command before the skill runs: a `command.run` hook answers without calling `next`, as display-only text [CC-MODEV][CC-MODTYPES]. It answers from a fork of the conversation through the prompt cache (`$.model.fork`) and shows the answer in a pane beside the chat. `--tools` starts an in-process fork that has the conversation and tools (`$.agent.spawn`, `subagentType: "fork"`). The mod consumes its report (`agent.report`), so the report never reaches the main conversation, and a `tool.check` hook keeps it read-only. Answers are kept in a notes file. If mods are off, the skill only says to use `/btw` [CC-MOD] | The same skill (`$snowy:ask`) says to use `/side` |
+| snowy adds | `/snowy:ask [--tools] <question>`. The plugin skill `ask` gives the name and the `/` menu entry. The plugin's mod catches the command before the skill runs: a `command.run` hook answers without calling `next`, as display-only text [CC-MODEV][CC-MODTYPES]. It answers from a fork of the conversation through the prompt cache (`$.model.fork`) and shows the answer in a pane beside the chat. `--tools` starts an in-process fork that has the conversation and tools (`$.agent.spawn`, `subagentType: "fork"`). The mod consumes its report (`agent.report`), so the report never reaches the main conversation, and a `tool.check` hook keeps it read-only. Answers are kept in `~/.local/state/snowy/asks/<date>.md`. If mods are off, the skill only says to use `/btw` [CC-MOD] | The same skill (`$snowy:ask`) says to use `/side` |
 
 The skill exists only for the name: mod commands can't be namespaced (they run as `/<name>`) [CC-MOD], and a plain skill would put the question and answer into the conversation. To check in one short trial when building: whether the typed `/snowy:ask` line itself reaches the model (the answer doesn't), whether one typed mid-turn waits for the turn to end, and whether starting the `--tools` fork leaves a notice in the main conversation.
 
 ## Worker agents
 
-Defined once in `content/agents/`. Claude gets them as plugin agents (`snowy:implementer`). Codex skips plugin agents, so it gets generated `~/.codex/agents/*.toml` files [CC-SUB][CX-SUB].
+Defined once in `content/agents/`. Claude gets them as plugin agents (`snowy:implementer`). Codex skips plugin agents, so it gets generated `~/.codex/agents/snowy-*.toml` files [CC-SUB][CX-SUB].
 
 | Agent | Used by | Tools | Model and effort |
 |---|---|---|---|
@@ -152,13 +154,13 @@ Codebase exploration uses each agent's built-in explorer.
 | Piece | Claude Code | Codex |
 |---|---|---|
 | Commands | Plugin skills → `/snowy:plan` … | The same skill files → `$snowy:plan` … |
-| Agents | Plugin `agents/*.md` | Generated `~/.codex/agents/*.toml` |
+| Agents | Plugin `agents/*.md` | Generated `~/.codex/agents/snowy-*.toml` |
 | Per-task model and effort | Agent tool `model` (alias) + `effort` | `spawn_agent` `model` + `reasoning_effort` |
 | Interviews and UAT | `AskUserQuestion` | Numbered questions in chat |
 | Who drove? | `CLAUDECODE=1` is set | No documented marker, so the Codex copy of the skill has the driver written in |
 | `:ask` | Plugin skill (the name) + mod (the answer) | `/side` |
 
-Built as **Slice 3** ([roadmap](06-roadmap.md)): the skills, the four agents, `snowy scan deps|secrets`, the review gate, the `:ask` mod, and the plugin in this repo's own marketplace, with tests for the scanners and the gate.
+Built in **Slice 3** ([roadmap](06-roadmap.md), done 2026-12-08): the skills, the four agents, `snowy scan deps|secrets|hygiene`, `snowy review cross|gate|waive|waivers`, the `:ask` mod, and the plugin in this repo's own marketplace `snowy-config`, with tests for the scanners and the gate. One source in `content/skills/snowy-*/`, `content/agents/` and `content/routing.json`; `snowy gen` writes `plugins/claude-plugin/` and `plugins/codex-plugin/`.
 
 ## Prior art (ideas only; nothing is adopted)
 
@@ -169,15 +171,15 @@ Built as **Slice 3** ([roadmap](06-roadmap.md)): the skills, the four agents, `s
 | OpenSpec, Spec Kit, BMAD (MIT) | `WHEN … THEN` acceptance criteria, one folder per change, "built isn't done" until verified [OS][SK][BM] |
 | openai/codex-plugin-cc (Apache-2.0) | adversarial review with a steerable focus [CPC] |
 
-## Open questions (settled when building)
+## Open questions
 
-1. The three `/snowy:ask` checks above (typed line, mid-turn timing, fork notice). `/snowy:ask` itself works in Claude either way.
-2. Does `codex exec review` treat a custom prompt as extra instructions or as a replacement for its rubric?
+1. The three `/snowy:ask` checks above (typed line, mid-turn timing, fork notice) still need a live session. `/snowy:ask` itself works in Claude either way.
+2. Settled: in `codex exec review` a custom prompt replaces the review target instructions; the review rubric stays as the system prompt (codex-rs `rust-v0.174.0`: `exec/src/cli.rs`, `exec/src/lib.rs`, `core/src/tasks/review.rs`).
 3. The Antigravity CLI isn't installed. It's only a fallback reviewer and needs a Google sign-in, so it stays optional.
 
 ## Sources (all checked 2026-12-08)
 
-- [CC-SK] https://code.claude.com/docs/en/skills · [CC-SUB] https://code.claude.com/docs/en/sub-agents · [CC-TOOLS] https://code.claude.com/docs/en/tools-reference · [CC-IM] https://code.claude.com/docs/en/interactive-mode · [CC-SESS] https://code.claude.com/docs/en/sessions · [CC-CACHE] https://code.claude.com/docs/en/prompt-caching · [CC-HL] https://code.claude.com/docs/en/headless · [CC-MODEL] https://code.claude.com/docs/en/model-config · [CC-SHIP] https://code.claude.com/docs/en/ship-command · [CC-MOD] https://code.claude.com/docs/en/plugins/mods/api · [CC-MODEV] https://code.claude.com/docs/en/plugins/mods/events · [CC-MODTYPES] https://raw.githubusercontent.com/anthropics/claude-code/main/mods/types/claude-code.d.ts
+- [CC-SK] https://code.claude.com/docs/en/skills · [CC-PERM] https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder · [CC-SUB] https://code.claude.com/docs/en/sub-agents · [CC-TOOLS] https://code.claude.com/docs/en/tools-reference · [CC-IM] https://code.claude.com/docs/en/interactive-mode · [CC-SESS] https://code.claude.com/docs/en/sessions · [CC-CACHE] https://code.claude.com/docs/en/prompt-caching · [CC-HL] https://code.claude.com/docs/en/headless · [CC-MODEL] https://code.claude.com/docs/en/model-config · [CC-SHIP] https://code.claude.com/docs/en/ship-command · [CC-MOD] https://code.claude.com/docs/en/plugins/mods/api · [CC-MODEV] https://code.claude.com/docs/en/plugins/mods/events · [CC-MODTYPES] https://raw.githubusercontent.com/anthropics/claude-code/main/mods/types/claude-code.d.ts
 - [CX-SK] https://learn.chatgpt.com/docs/build-skills · [CX-MAN] https://learn.chatgpt.com/docs/codex-manual.md · [CX-CMD] https://learn.chatgpt.com/docs/developer-commands?surface=cli · [CX-SUB] https://learn.chatgpt.com/docs/agent-configuration/subagents · [CX-MODELS] https://learn.chatgpt.com/docs/models · [CX-HELP] local `codex exec review --help` (0.174.0) · [CX-SPAWN] https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs · [CX-RUI] …/core/src/tools/handlers/request_user_input.rs · [CX-PLAN] …/collaboration-mode-templates/templates/plan.md
 - [AGY] https://antigravity.google/docs/cli/headless/
 - [OWASP] https://top10.owasp.org/2025/ · [KEV] https://www.cisa.gov/known-exploited-vulnerabilities-catalog · [OSV] https://google.github.io/osv.dev/post-v1-querybatch/ · [GL] https://github.com/gitleaks/gitleaks · [OG] https://github.com/opengrep/opengrep · [SG] https://semgrep.dev/legal/rules-license · [CQ] https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md · [CSR] https://github.com/anthropics/claude-code-security-review
