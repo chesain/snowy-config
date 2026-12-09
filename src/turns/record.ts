@@ -51,7 +51,7 @@ export const repoTurnsDir = (paths: Paths, key: string): string => path.join(tur
 /** Repos snowy has snapshotted (gc --all and doctor visit them even when no record is left). */
 export const reposFile = (paths: Paths): string => path.join(paths.stateDir, 'turns-repos.json');
 /** One line per snapshot: timing, partial, errors (doctor's p50/p95 and last error). */
-export const snapLogFile = (paths: Paths): string => path.join(paths.stateDir, 'turns-snapshots.jsonl');
+const snapLogFile = (paths: Paths): string => path.join(paths.stateDir, 'turns-snapshots.jsonl');
 
 export const safeName = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) || '_';
 

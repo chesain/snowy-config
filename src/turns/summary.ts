@@ -2,7 +2,7 @@
 // agent's closing "Changed / Why / Check" lines (the instruction block asks for them). Both
 // stay on this machine, in the record only; neither ever reaches the event log.
 
-export const PROMPT_CHARS = 80;
+const PROMPT_CHARS = 80;
 const FIELD_CHARS = 500;
 
 /** First 80 characters of the prompt, whitespace collapsed. */

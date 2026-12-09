@@ -31,7 +31,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   gate: { files: 25, lines: 2500 },
 };
 
-export const DEFAULT_TURNS: TurnsConfig = {
+const DEFAULT_TURNS: TurnsConfig = {
   thresholds: DEFAULT_THRESHOLDS,
   idleMinutes: 10,
   budgetMs: 2000,
@@ -48,7 +48,7 @@ function threshold(v: any, d: Threshold): Threshold {
 }
 
 /** The "turns" object in pipeline.json, merged over the defaults. Never throws. */
-export function turnsConfigFrom(t: any): TurnsConfig {
+function turnsConfigFrom(t: any): TurnsConfig {
   const d = DEFAULT_TURNS;
   if (!t || typeof t !== 'object') return { ...d, thresholds: { ...d.thresholds } };
   return {

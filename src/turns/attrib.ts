@@ -53,7 +53,7 @@ export function attribute(diff: DiffEntry[], ev: Evidence): TurnFile[] {
 const real = new Map<string, string>();
 
 /** realpath of the deepest existing ancestor plus the rest (/var and /private/var compare equal). */
-export function canonPath(p: string): string {
+function canonPath(p: string): string {
   const abs = path.resolve(p);
   let head = abs;
   const tail: string[] = [];

@@ -8,7 +8,7 @@ import { width } from './text.ts';
 export type Mode = 'color' | 'mono' | 'plain';
 
 /** Palette: Claude orange, Codex teal, fork magenta, branch blue; statuses yellow/red/green/grey. */
-export const PALETTE = {
+const PALETTE = {
   bg: '#171421',
   selected: '#49334C',
   text: '#F8EFF5',

@@ -19,7 +19,7 @@ export type Marks = { kind: 'logos' | 'glyphs'; why: string; glyph: (agent: stri
 export const radarSettingsFile = (paths: Paths): string => path.join(paths.herdrPluginConfigDir, RADAR_ID, 'config.toml');
 
 /** herdr-radar's `variant` (auto | font | text | none), null when it has no settings file, 'unreadable' on any other error. */
-export function radarVariant(paths: Paths): string | null {
+function radarVariant(paths: Paths): string | null {
   let text: string;
   try {
     text = fs.readFileSync(radarSettingsFile(paths), 'utf8');

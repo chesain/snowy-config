@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** At most this many bytes of a transcript are read for one turn (from the turn's start offset). */
-export const MAX_SLICE = 16 * 1024 * 1024;
+const MAX_SLICE = 16 * 1024 * 1024;
 
 export function fileSize(file: string | null): number {
   if (!file) return 0;

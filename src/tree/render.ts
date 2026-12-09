@@ -213,7 +213,7 @@ function emptyRows(t: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
 
 // ---------- tree view (compact) ----------
 
-export function renderTree(t: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
+function renderTree(t: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
   const W = o.width;
   const n = nest(t, { filter: filterOf(v), query: v.query });
   const rows: Row[] = [headerRow(t, v, o, n.repos)];
@@ -345,10 +345,10 @@ function pm(x: TurnInfo | undefined): string {
 /** Parallel session lanes a band draws at most; more fold into the band's fold row. */
 export const LANE_CAP = 4;
 /** Sessions with nothing to show fold into one row from this many on; a lone one keeps its lane (same height). */
-export const FOLD_MIN = 2;
+const FOLD_MIN = 2;
 
 /** Worth a lane of its own: working, needs input, done (unseen), error, or unreviewed turns. */
-export function showsLane(s: SessionNode): boolean {
+function showsLane(s: SessionNode): boolean {
   const st = rolledStatus(s);
   return st === 'working' || st === 'needs_input' || st === 'done' || st === 'error' || s.unreviewed > 0;
 }
@@ -395,7 +395,7 @@ export function planLanes(sessions: SessionView[]): { lanes: Lane[]; folded: Ses
   return { lanes, folded: all.filter((n) => !chosen.has(n)).map((n) => n.sv.s) };
 }
 
-export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
+function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
   const W = o.width;
   const wide = W >= 60;
   const n = nest(t0, { filter: filterOf(v), query: v.query });
