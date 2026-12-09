@@ -388,10 +388,21 @@ test('slice2: on a clean home every piece is a no-op except the settings and CLA
   const r = await run(home, ['apply', 'slice2'], { herdr: fakeHerdr(home).run });
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(JSON.parse(readSettings(home)), { attribution: { pr: '' } });
-  assert.match(r.err, /herdr paragraph was not found/);
+  // no CLAUDE.md mentions herdr on a clean home, so there is nothing to reword and nothing to warn about
+  assert.match(r.out, /^herdr-rule: ~\/\.claude\/CLAUDE\.md has no herdr paragraph; nothing to reword$/m);
+  assert.doesNotMatch(r.err, /herdr paragraph was not found/);
   await run(home, ['uninstall']);
-  assert.deepEqual(fs.readdirSync(home).filter((n) => n !== '.local'), ['.claude']);
-  assert.deepEqual(fs.readdirSync(path.join(home, '.claude')), []);
+  // ~/.claude was made for settings.json, so undo takes it away again (only snowy's data folder stays)
+  assert.deepEqual(fs.readdirSync(home), ['.local']);
+});
+
+test('slice2: herdr-rule still warns when CLAUDE.md mentions herdr but not in the paragraph it rewords', async () => {
+  const home = tempDir('clean-');
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), '# Mine\n\nUse Herdr panes for helpers.\n');
+  const r = await run(home, ['switch', 'herdr-rule', 'on']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /^warning: herdr-rule: the herdr paragraph was not found verbatim in ~\/\.claude\/CLAUDE\.md; skipped/m);
 });
 
 test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragraph, leftovers, listing size', async () => {

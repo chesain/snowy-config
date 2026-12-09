@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
+import { FIX, ROOT, journalLines, makeHome, readSettings, run, settingsPath, snapshot, tempDir } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
 import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/slice4/install.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../src/pipeline/claude.ts';
@@ -251,4 +251,21 @@ test('owned-key helpers: identification, wildcard patterns, a warning for other 
   assert.match(warnings[0], /1 other http hook URL\(s\) in settings\.json would stop running/);
   assert.equal(CLAUDE_COMMAND_EVENTS.length + CLAUDE_HTTP_EVENTS.length, 14);
   assert.equal(CODEX_EVENTS.length, 12);
+});
+
+test('a build without cc (a fresh clone) falls back to sh and leaves no empty build/ behind', () => {
+  const repo = tempDir('repo-');
+  fs.mkdirSync(path.join(repo, 'shim'));
+  for (const f of ['snowy-hook.c', 'snowy-hook.sh']) fs.copyFileSync(path.join(ROOT, 'shim', f), path.join(repo, 'shim', f));
+  const paths = { ...resolvePaths({ SNOWY_HOME: makeHome() }), buildDir: path.join(repo, 'build') };
+  const noCc = (): never => {
+    throw Object.assign(new Error('spawn cc ENOENT'), { code: 'ENOENT' });
+  };
+  const b = buildClient(paths, noCc);
+  assert.deepEqual([b.kind, b.note], ['sh', 'cc is not installed']);
+  assert.deepEqual(fs.readdirSync(repo), ['shim'], 'build/ was made for the compile and taken away again');
+  // a build/ that was already there stays
+  fs.mkdirSync(paths.buildDir);
+  buildClient(paths, noCc);
+  assert.deepEqual(fs.readdirSync(paths.buildDir), []);
 });

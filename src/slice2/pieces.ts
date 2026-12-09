@@ -411,6 +411,11 @@ function herdrRuleOn(ctx: Ctx, dryRun: boolean): number {
     o.out(`herdr-rule: ${name} already has the new wording`);
     return 0;
   }
+  // a clean home: nothing about herdr to reword, so nothing to warn about
+  if (state === 'absent' && !/herdr/i.test(text ?? '')) {
+    o.out(`herdr-rule: ${name} has no herdr paragraph; nothing to reword`);
+    return 0;
+  }
   if (state === 'absent' || text!.split(HERDR_RULE_OLD).length !== 2) {
     o.err(`warning: herdr-rule: the herdr paragraph was not found verbatim ${state === 'absent' ? '' : 'exactly once '}in ${name}; skipped (reword it by hand if you still want to)`);
     return 0;

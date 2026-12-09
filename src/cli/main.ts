@@ -63,6 +63,7 @@ import type { EvalRunner } from '../review/evals.ts';
 import { NEW_AGENTS, newTask } from '../new/new.ts';
 import type { NewAgent } from '../new/new.ts';
 import { turnLastCommand } from '../turnpane/last.ts';
+import { dryRunNotes, dryState } from '../bootstrap/notes.ts';
 
 export const VERSION = '0.1.0';
 
@@ -487,7 +488,8 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         // install = apply every implemented slice, in order; each piece is a no-op where its target is absent
         if (p.args.length > 1) return usage(o, 'install takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
-        return (
+        const before = dry ? dryState(paths) : null;
+        const installed = (
           (applySlice1(ctx, dry) ||
           applySlice2(ctx, dry) ||
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
@@ -499,6 +501,8 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           (hasSlice11Content(ctx.paths.repoDir) ? await applySlice11({ ...ctx, env: opts.env ?? process.env }, dry) : 0) ||
           (hasSlice9Content(ctx.paths.repoDir) ? await applySlice9(ctx, dry) : 0)
         );
+        if (before) for (const note of dryRunNotes(paths, before)) o.err(note);
+        return installed;
       }
       case 'sync': {
         if (p.args.length > 1) return usage(o, 'usage: snowy sync [--dry-run] [--rebuild] [--replace a,b]');

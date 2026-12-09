@@ -248,6 +248,7 @@ export function otherOwners(paths: Paths): Map<string, string> {
     if (r.op !== 'edit' || r.target !== paths.claudeSettings) continue;
     const d = r.details ?? {};
     if (d.feature === 'env-mask' && d.part === 'settings') for (const x of d.ask?.added ?? []) m.set(ek({ key: 'permissions.ask', id: x }), 'env-mask');
+    if (d.feature === 'env-mask' && d.part === 'settings') for (const x of d.deny?.added ?? []) m.set(ek({ key: 'permissions.deny', id: x }), 'env-mask');
     if (d.part === 'org-duplicates') for (const s of d.set ?? []) m.set(ek({ key: 'enabledPlugins', id: s.id }), 'org-duplicates');
   }
   return m;
