@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
+import { readTextOrNull } from '../core/jsonfile.ts';
 import { tilde } from '../core/paths.ts';
 import { frontmatter } from '../slice2/doctor.ts';
 import { checkRepo, CLAUDE_PLUGIN_DIR, CODEX_PLUGIN_DIR, driftCount, MARKETPLACE, PLUGIN_ID } from './gen.ts';
@@ -30,14 +31,6 @@ function skillDirs(dir: string): string[] {
   }
 }
 
-function read(p: string): string | null {
-  try {
-    return fs.readFileSync(p, 'utf8');
-  } catch {
-    return null;
-  }
-}
-
 export function slice3Status(paths: Paths, settings: any): Slice3Status {
   const repo: Slice3Status['repo'] = { drift: null, claudeSkills: 0, claudeManual: 0, codexSkills: 0, codexExplicit: 0 };
   try {
@@ -48,19 +41,19 @@ export function slice3Status(paths: Paths, settings: any): Slice3Status {
   const cs = path.join(paths.repoDir, CLAUDE_PLUGIN_DIR, 'skills');
   for (const n of skillDirs(cs)) {
     repo.claudeSkills++;
-    if (frontmatter(read(path.join(cs, n, 'SKILL.md')) ?? '')['disable-model-invocation'] === 'true') repo.claudeManual++;
+    if (frontmatter(readTextOrNull(path.join(cs, n, 'SKILL.md')) ?? '')['disable-model-invocation'] === 'true') repo.claudeManual++;
   }
   const xs = path.join(paths.repoDir, CODEX_PLUGIN_DIR, 'skills');
   for (const n of skillDirs(xs)) {
     repo.codexSkills++;
-    if (/^\s*allow_implicit_invocation:\s*false\s*$/m.test(read(path.join(xs, n, 'agents', 'openai.yaml')) ?? '')) repo.codexExplicit++;
+    if (/^\s*allow_implicit_invocation:\s*false\s*$/m.test(readTextOrNull(path.join(xs, n, 'agents', 'openai.yaml')) ?? '')) repo.codexExplicit++;
   }
 
   const km = settings?.extraKnownMarketplaces?.[MARKETPLACE];
   const marketplace = km === undefined ? 'absent' : JSON.stringify(km) === JSON.stringify(claudeMarketplaceEntry(paths.repoDir)) ? 'ours' : 'other';
   const ev = settings?.enabledPlugins?.[PLUGIN_ID];
   let known: Slice3Status['claude']['known'] = 'unknown';
-  const kmText = read(paths.knownMarketplaces);
+  const kmText = readTextOrNull(paths.knownMarketplaces);
   if (kmText !== null) {
     try {
       known = Object.hasOwn(JSON.parse(kmText) ?? {}, MARKETPLACE) ? 'yes' : 'no';
@@ -71,7 +64,7 @@ export function slice3Status(paths: Paths, settings: any): Slice3Status {
 
   const codexHome = fs.existsSync(paths.codexDir);
   let config: Slice3Status['codex']['config'] = 'no-file';
-  const toml = read(paths.codexConfig);
+  const toml = readTextOrNull(paths.codexConfig);
   if (toml !== null) {
     const b = codexPluginBlock(paths.repoDir);
     const f = findBlock(toml, b);

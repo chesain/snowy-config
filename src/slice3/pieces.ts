@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tilde } from '../core/paths.ts';
-import { clone } from '../core/jsonfile.ts';
+import { clone, readTextOrNull } from '../core/jsonfile.ts';
 import { removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, registerUndo, switchOff, writeEdit } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
@@ -225,12 +225,7 @@ export function codexAgentStates(ctx: { paths: Ctx['paths'] }): { files: AgentFi
   const gen = genCodexAgents(paths.repoDir);
   const files = gen.map((g) => {
     const file = path.join(paths.codexAgentsDir, g.rel);
-    let cur: string | null = null;
-    try {
-      cur = fs.readFileSync(file, 'utf8');
-    } catch {
-      /* missing */
-    }
+    const cur = readTextOrNull(file);
     const state: AgentFileState['state'] = cur === null ? 'missing' : cur === g.text ? 'current' : cur.startsWith(CODEX_AGENT_MARK) ? 'drifted' : 'not-ours';
     return { name: g.rel, file, state };
   });

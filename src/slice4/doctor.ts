@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { readJson } from '../core/jsonfile.ts';
+import { readJson, readTextOrNull } from '../core/jsonfile.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../pipeline/claude.ts';
 import { CODEX_EVENTS } from '../pipeline/codex.ts';
 import { eventsDir, readPipelineConfig } from '../daemon/config.ts';
@@ -142,12 +142,7 @@ export async function pipelineStatus(paths: Paths, opts: { days?: number; now?: 
     } catch {
       /* in w.error */
     }
-    let toml = '';
-    try {
-      toml = fs.readFileSync(paths.codexConfig, 'utf8');
-    } catch {
-      /* none */
-    }
+    const toml = readTextOrNull(paths.codexConfig) ?? '';
     const featureOff = /^\s*\[features\][^[]*^\s*hooks\s*=\s*false/ms.test(toml);
     codex = { ...w, trust: codexTrust(paths, hooks), featureOff };
   }

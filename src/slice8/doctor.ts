@@ -1,8 +1,8 @@
 // The session-tree part of `snowy doctor` (Slice 8): the sessions consumer's switch and its state
 // in the running daemon, live sessions by agent, the herdr plugin link, herdr's config entries and
 // the sidebar token reports.
-import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
+import { readTextOrNull } from '../core/jsonfile.ts';
 import { tilde } from '../core/paths.ts';
 import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import { loadTree } from '../tree/data.ts';
@@ -32,12 +32,7 @@ export async function treeStatus(paths: Paths, now: Date): Promise<TreeStatus> {
   }
   const pl = snowyPluginState(paths);
   const file = herdrConfigPath(paths);
-  let text: string | null = null;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    /* absent */
-  }
+  const text = readTextOrNull(file);
   const conf = herdrConfigState(text);
   return {
     consumer: consumer as TreeStatus['consumer'],

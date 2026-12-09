@@ -3,6 +3,7 @@
 // size per known repo, and records awaiting review. Read-only; git runs with GIT_OPTIONAL_LOCKS=0.
 import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
+import { readTextOrNull } from '../core/jsonfile.ts';
 import { tilde } from '../core/paths.ts';
 import { markedBlockState } from '../slice1/envmask.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
@@ -26,14 +27,6 @@ export type TurnsStatusReport = {
   awaiting: number;
   gate: number;
 };
-
-function readText(f: string): string | null {
-  try {
-    return fs.readFileSync(f, 'utf8');
-  } catch {
-    return null;
-  }
-}
 
 export async function turnsStatus(paths: Paths, opts: { days: number; now: Date; git?: GitExec }): Promise<TurnsStatusReport> {
   const git = opts.git ?? gitExec();
@@ -73,8 +66,8 @@ export async function turnsStatus(paths: Paths, opts: { days: number; now: Date;
     switch: sw,
     daemon,
     blocks: {
-      claude: markedBlockState(readText(paths.claudeMd), TURNS_BLOCK),
-      codex: codexFile ? { file: codexFile.file, state: markedBlockState(readText(codexFile.file), TURNS_BLOCK), override: codexFile.override } : null,
+      claude: markedBlockState(readTextOrNull(paths.claudeMd), TURNS_BLOCK),
+      codex: codexFile ? { file: codexFile.file, state: markedBlockState(readTextOrNull(codexFile.file), TURNS_BLOCK), override: codexFile.override } : null,
     },
     snapshots: { days: opts.days, ...latency(ok.map((e) => e.ms)), partial: ok.filter((e) => e.partial).length, errors: errs.length, lastError: last ? { ts: last.ts, error: last.error! } : null },
     repos,

@@ -4,6 +4,7 @@
 // missing on live panes (an update may have renamed them: `off`, let it rewrite its block, `on`).
 import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
+import { readTextOrNull } from '../core/jsonfile.ts';
 import { tilde } from '../core/paths.ts';
 import { findBlock } from '../slice3/toml.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
@@ -46,12 +47,7 @@ export function radarTitleTokens(text: string): string[] {
 
 export async function sidebarStatus(paths: Paths, opts: { herdrCaller?: HerdrCaller | null; env?: NodeJS.ProcessEnv; alive?: (pid: number) => boolean } = {}): Promise<SidebarStatus> {
   const file = herdrConfigPath(paths);
-  let text: string | null = null;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    /* absent */
-  }
+  const text = readTextOrNull(file);
   const owner = sidebarOwner(text);
   const radar = radarState(paths, opts.alive);
   const m = treeMarks(paths);

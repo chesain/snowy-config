@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { fileSha, sha256 } from '../core/jsonfile.ts';
+import { fileSha, readTextOrNull, sha256 } from '../core/jsonfile.ts';
 import { diskUsage, human } from '../slice1/ccdeck.ts';
 import { markedBlockState } from '../slice1/envmask.ts';
 import { callHerdr } from './herdr.ts';
@@ -61,12 +61,8 @@ export function frontmatter(text: string): Record<string, string> {
 
 /** Characters Claude lists for one skill or command: name + description (+ when_to_use). */
 function listedChars(file: string, fallbackName: string): number | null {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
+  const text = readTextOrNull(file);
+  if (text === null) return null;
   const fm = frontmatter(text);
   return (fm.name || fallbackName).length + (fm.description ?? '').length + (fm.when_to_use ?? '').length;
 }
@@ -263,12 +259,7 @@ export function slice2Status(paths: Paths, settings: any, herdr: HerdrRunner | n
     pluginsError = e.message;
   }
 
-  let claudeMd: string | null = null;
-  try {
-    claudeMd = fs.readFileSync(paths.claudeMd, 'utf8');
-  } catch {
-    /* absent */
-  }
+  const claudeMd = readTextOrNull(paths.claudeMd);
   const attr = settings?.attribution;
   const hp = herdrPluginState(paths);
   return {

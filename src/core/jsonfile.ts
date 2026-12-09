@@ -28,6 +28,15 @@ export function writeJsonAtomic(file: string, data: unknown): void {
   fs.renameSync(tmp, file);
 }
 
+/** A file's text, or null when it can't be read (missing, a folder, no permission). */
+export function readTextOrNull(file: string): string | null {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
 export function fileSha(file: string): string | null {
   try {
     return sha256(fs.readFileSync(file));
