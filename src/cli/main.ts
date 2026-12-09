@@ -44,6 +44,8 @@ import { reviewOpen } from '../slice6/review.ts';
 import { applySlice7, isSlice7Piece, slice7Switch } from '../slice7/install.ts';
 import { formatSlice7, slice7Status } from '../slice7/doctor.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
+import { applySlice11, hasSlice11Content, isSlice11Piece, slice11Switch, SLICE11_PIECES } from '../slice11/pieces.ts';
+import { formatSlice11, slice11Doctor } from '../slice11/doctor.ts';
 
 export const VERSION = '0.1.0';
 
@@ -148,6 +150,18 @@ Slice 8, session tree:
                                               subagents, ●N unreviewed turns, ⑂ fork): herdr-radar's
                                               sidebar block becomes snowy's, checked, then reloaded
                                               (rolled back unless herdr says applied); needs herdr-radar
+
+Slice 11, Codex parity and the personal home (each piece covers both Codex homes, $CODEX_HOME
+(default ~/.codex) and ~/.codex-personal; snowy switch <piece> on|off [--dry-run]):
+  codex-perms        default_permissions = "snowy" and [permissions.snowy] in config.toml: the
+                     :workspace sandbox with the agents' login files unreadable (content/codex/deny.txt)
+  codex-env          the envguard consumer (Codex PreToolUse: direct .env reads point to \`snowy env\`)
+                     and rules/snowy.rules (a prompt rule before a full value is revealed)
+  codex-trust        drop the [projects] trust entries in content/codex/untrust.txt (~ and ~/code)
+  codex-stale        drop keys Codex no longer reads (features.js_repl) and stale [hooks.state] trust
+  codex-ui           [tui] status_line and notifications from content/codex/tui.toml
+  codexp             ~/.local/bin/codexp: codex with CODEX_HOME=~/.codex-personal
+  snowy apply slice11 [--dry-run]             every piece above, in that order
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -282,8 +296,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const slice6 = await slice6Status(paths, ctx.now ? ctx.now() : new Date());
         const slice7 = await slice7Status(paths, ctx.now ? ctx.now() : new Date());
         const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive });
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths)]) o.out(line);
+        const slice11 = await slice11Doctor(paths);
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar, slice11 }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths), ...formatSlice11(slice11, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
@@ -311,12 +326,16 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await turnsSwitch(ctx, a2 === 'on', dry);
         }
+        if (isSlice11Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await slice11Switch({ ...ctx, env: opts.env ?? process.env }, a1, a2 === 'on', dry);
+        }
         if (isSlice7Piece(a1) && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', ...SLICE11_PIECES].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
@@ -331,6 +350,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (a1 === 'slice8' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry);
+        }
+        if (a1 === 'slice11' && a2 === undefined) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await applySlice11({ ...ctx, env: opts.env ?? process.env }, dry);
         }
         if (a1 === 'slice4' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
@@ -348,7 +371,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry);
         }
-        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice6|slice7|slice8 [--dry-run]');
+        if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice6|slice7|slice8|slice11 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
         return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
@@ -365,7 +388,8 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           (await applySlice5(ctx, dry)) ||
           (await applySlice6({ ...ctx, code: opts.code }, dry)) ||
           (await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry)) ||
-          (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry))
+          (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry)) ||
+          (hasSlice11Content(ctx.paths.repoDir) ? await applySlice11({ ...ctx, env: opts.env ?? process.env }, dry) : 0)
         );
       }
       case 'plans': {
