@@ -114,8 +114,8 @@ Every acceptance criterion is one `WHEN … THEN …` line with an id (`AC1`, `A
 Have the plan reviewed for ambiguity, untestable criteria, missing edge cases, scope creep and risk gaps. Prefer the other agent family, run headless and read-only:
 
 - If `codex` is on `PATH`, run:
-  `codex exec --sandbox read-only --ephemeral -m gpt-6.2-astra -c model_reasoning_effort="xhigh" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ~/.codex/agents/snowy-plan-reviewer.toml. Do not edit files."`
-- Otherwise start the `snowy:plan-reviewer` subagent with the Agent tool, `model: "fable"` and `effort: "xhigh"`, and give it the plan's path.
+  `codex exec --sandbox read-only --ephemeral -m "$(snowy route codex 5 --model)" -c model_reasoning_effort="max" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ~/.codex/agents/snowy-plan-reviewer.toml. Do not edit files."`
+- Otherwise start the `snowy:plan-reviewer` subagent with the Agent tool, `model: "fable"` and `effort: "max"`, and give it the plan's path. If a model can't be used (the call fails, or Claude Code says it ran the agent on another model), use the next one down the ladder, `fable` → `opus` → `sonnet`, at the same effort; the one that works is then the top model you can use.
 
 Apply the findings you agree with and show the user each revision as a diff. Explain any finding you reject. At most two review rounds; after the second, list what is still open under "Open questions".
 

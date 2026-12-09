@@ -2,8 +2,7 @@
 # edits here are overwritten the next time it is switched on.
 name = "snowy-plan-reviewer"
 description = "Reviews a snowy PLAN.md before work starts, read-only. Used by /snowy:plan."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
+model_reasoning_effort = "max"
 developer_instructions = '''
 Access: read-only. Never create, edit or delete files, and run no command that changes anything.
 

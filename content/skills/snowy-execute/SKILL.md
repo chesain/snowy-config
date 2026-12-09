@@ -18,6 +18,10 @@ Pick the first wave that still has tasks other than `done` (or the one `--wave` 
 Each task names its difficulty, model and effort. The routing table they come from (snowy's `content/routing.json`):
 
 {{routing}}
+{{#codex}}
+
+Run `snowy route codex` once now, and spawn every agent below with the slugs it prints: a family's model is the slug on that family's rows. Never pass a family name as a model.
+{{/codex}}
 
 ## 2. Each task
 
@@ -25,18 +29,18 @@ Mark it `in-progress` in `TASKS.md`. Then:
 
 1. **Implementer.** Start the `{{agent:implementer}}` agent with the task's model and effort:
 {{#claude}}
-   Agent tool, `subagent_type: "{{agent:implementer}}"`, `model: "<task model>"`, `effort: "<task effort>"`.
+   Agent tool, `subagent_type: "{{agent:implementer}}"`, `model: "<task model>"`, `effort: "<task effort>"`. The model is the alias the task names, and Claude Code resolves it.
 {{/claude}}
 {{#codex}}
-   `spawn_agent` with `agent_type: "{{agent:implementer}}"`, `model: "<task model>"`, `reasoning_effort: "<task effort>"`. Then `wait_agent` for it.
+   `spawn_agent` with `agent_type: "{{agent:implementer}}"`, `model: "<today's slug for the task's family>"`, `reasoning_effort: "<task effort>"`. Then `wait_agent` for it.
 {{/codex}}
    Its prompt is the task block, the plan's criteria it covers, and the plan's path. It shows RED, then GREEN, then refactors with the tests green.
-2. **Reviewer.** Start the `{{agent:task-reviewer}}` agent in a fresh context, one level above the implementer: the next row up in the routing table (difficulty + 1, at most 5). Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
+2. **Reviewer.** Start the `{{agent:task-reviewer}}` agent in a fresh context, one level above the implementer: the model and effort of the next row up in the routing table (difficulty + 1, at most 5){{#codex}}, with that row's slug from `snowy route codex`{{/codex}}. Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
 3. **On a block, or after two failed GREEN attempts,** escalate one step and run the task again with a new implementer, giving it the reviewer's findings:
 
 {{escalation}}
 
-   At the top of the ladder, stop and ask the user what to do.
+   **A model you can't use.** {{unavailable}} Record it in the task's `history` lines.
 4. **Done.** On `VERDICT: pass`, mark the task `done` and append a `history` line: `- <date> pass at <model>/<effort> after <n> attempts`. Update `tasks.done` in `state.json`.
 
 Never set a model or effort on yourself, only on the agents you start: switching the session's model makes the next request re-read the whole conversation uncached.

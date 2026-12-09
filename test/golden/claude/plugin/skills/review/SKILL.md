@@ -79,7 +79,7 @@ If more than 1,000 lines changed, ask the user before this stage: it is the cost
 Run `snowy review cross --json --base <base> --driver claude`. It runs the other agent family (codex) headless and read-only with snowy's security prompt (OWASP Top 10:2025, injection, auth, XSS, unsafe deserialization, logic errors) and prints its findings.
 
 If it can't run (the other agent isn't installed or signed in), fall back to the same agent in a fresh context:
-the `snowy:security-reviewer` subagent with the Agent tool, `model: "fable"`, `effort: "xhigh"`. Give it the base, the changed files and the findings of stages 1-4.
+the `snowy:security-reviewer` subagent with the Agent tool, `model: "fable"`, `effort: "max"`. Give it the base, the changed files and the findings of stages 1-4. If a model can't be used (the call fails, or Claude Code says it ran the agent on another model), use the next one down the ladder, `fable` → `opus` → `sonnet`, at the same effort; the one that works is then the top model you can use.
 Its answer is a JSON array in the same format.
 
 ## 6. Refute

@@ -56,30 +56,34 @@ Pick the first wave that still has tasks other than `done` (or the one `--wave` 
 
 Each task names its difficulty, model and effort. The routing table they come from (snowy's `content/routing.json`):
 
-| Difficulty | Task shape | Model (`model`) | Effort (`reasoning_effort`) |
+| Difficulty | Task shape | Model family (`snowy route codex` gives today's model) | Effort (`reasoning_effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `gpt-6.2-astra` | `xhigh` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `gpt-6.2-astra` | `medium` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `gpt-6.2-sol` | `medium` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `gpt-6-luna` | `high` |
-| 1 lookup | Search, summarize, inventory | `gpt-6-luna` | `medium` |
+| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `astra` | `max` |
+| 4 hard | Multi-file feature, subtle bug, unclear test seam | `astra` | `max` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `astra` | `xhigh` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `sol` | `xhigh` |
+| 1 lookup | Search, summarize, inventory | `sol` | `xhigh` |
+
+Each model is a family. `snowy route codex` prints today's model for every difficulty: the newest `gpt-<version>-<family>` that Codex lists.
+
+Run `snowy route codex` once now, and spawn every agent below with the slugs it prints: a family's model is the slug on that family's rows. Never pass a family name as a model.
 
 ## 2. Each task
 
 Mark it `in-progress` in `TASKS.md`. Then:
 
 1. **Implementer.** Start the `snowy-implementer` agent with the task's model and effort:
-   `spawn_agent` with `agent_type: "snowy-implementer"`, `model: "<task model>"`, `reasoning_effort: "<task effort>"`. Then `wait_agent` for it.
+   `spawn_agent` with `agent_type: "snowy-implementer"`, `model: "<today's slug for the task's family>"`, `reasoning_effort: "<task effort>"`. Then `wait_agent` for it.
    Its prompt is the task block, the plan's criteria it covers, and the plan's path. It shows RED, then GREEN, then refactors with the tests green.
-2. **Reviewer.** Start the `snowy-task-reviewer` agent in a fresh context, one level above the implementer: the next row up in the routing table (difficulty + 1, at most 5). Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
+2. **Reviewer.** Start the `snowy-task-reviewer` agent in a fresh context, one level above the implementer: the model and effort of the next row up in the routing table (difficulty + 1, at most 5), with that row's slug from `snowy route codex`. Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
 3. **On a block, or after two failed GREEN attempts,** escalate one step and run the task again with a new implementer, giving it the reviewer's findings:
 
-   - Raise the effort one step: `low` → `medium` → `high` → `xhigh`.
-   - At `xhigh`, move to the next model up instead, at the effort its routing row gives: `gpt-6-luna` → `gpt-6.2-sol` → `gpt-6.2-astra`.
-   - On the top model at `xhigh`, `max` is the one last try.
+   - Raise the effort one step at a time, up to `max`: `low` → `medium` → `high` → `xhigh` → `max`.
+   - At `max`, move to the next family up, at `max`, on the model `snowy route codex` gave for it: `sol` → `astra`.
+   - On the top family you can use, at `max`, stop and ask the user what to do. There is no separate last resort.
    - Record each step in the task's `history` lines.
 
-   At the top of the ladder, stop and ask the user what to do.
+   **A model you can't use.** `snowy route codex` returns only models that Codex lists. If a spawn is still refused for its model, use the next family down, `astra` → `sol`, at the same effort. Record it in the task's `history` lines.
 4. **Done.** On `VERDICT: pass`, mark the task `done` and append a `history` line: `- <date> pass at <model>/<effort> after <n> attempts`. Update `tasks.done` in `state.json`.
 
 Never set a model or effort on yourself, only on the agents you start: switching the session's model makes the next request re-read the whole conversation uncached.

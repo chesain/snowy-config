@@ -64,15 +64,17 @@ Wave 1 holds tasks that depend on nothing. Each later wave holds tasks whose dep
 
 Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk (security, data, migrations, concurrency), size and how hard it is to test. Then take its model and effort from this table (generated from snowy's `content/routing.json`):
 
-| Difficulty | Task shape | Model (`model`) | Effort (`reasoning_effort`) |
+| Difficulty | Task shape | Model family (`snowy route codex` gives today's model) | Effort (`reasoning_effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `gpt-6.2-astra` | `xhigh` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `gpt-6.2-astra` | `medium` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `gpt-6.2-sol` | `medium` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `gpt-6-luna` | `high` |
-| 1 lookup | Search, summarize, inventory | `gpt-6-luna` | `medium` |
+| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `astra` | `max` |
+| 4 hard | Multi-file feature, subtle bug, unclear test seam | `astra` | `max` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `astra` | `xhigh` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `sol` | `xhigh` |
+| 1 lookup | Search, summarize, inventory | `sol` | `xhigh` |
 
-Write the model and effort for this agent (codex). Never put `max` in a task; it is only the last escalation step in `$snowy:execute`.
+Each model is a family. `snowy route codex` prints today's model for every difficulty: the newest `gpt-<version>-<family>` that Codex lists.
+
+Write the model and effort for this agent (codex). The model is the tier name: the Codex family (`astra`), never a slug; `$snowy:execute` turns the family into today's model when it starts the task.
 
 **Calibrate:** read the `history` lines of earlier `TASKS.md` files in `.snowy/plans/*/` if there are any. When tasks of one difficulty passed first time three times in a row, suggest one level lower for similar tasks, and say so.
 
@@ -83,7 +85,7 @@ Write `.snowy/plans/<slug>/TASKS.md`, one block per task:
 ```markdown
 # Tasks: <plan title>
 
-### T3 · Reject expired tokens                          wave 2 · difficulty 4 · codex gpt-6.2-astra/medium
+### T3 · Reject expired tokens                          wave 2 · difficulty 4 · codex astra/max
 Covers: AC2 "WHEN a token's exp is past THEN the API returns 401"
 Depends: T1
 Files:  src/auth/verify.ts, test/auth/verify.test.ts

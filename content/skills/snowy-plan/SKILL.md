@@ -79,13 +79,13 @@ Have the plan reviewed for ambiguity, untestable criteria, missing edge cases, s
 
 {{#claude}}
 - If `codex` is on `PATH`, run:
-  `codex exec --sandbox read-only --ephemeral -m {{othermodel:5}} -c model_reasoning_effort="{{othereffort:5}}" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ~/.codex/agents/snowy-plan-reviewer.toml. Do not edit files."`
-- Otherwise start the `{{agent:plan-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"` and `effort: "{{effort:5}}"`, and give it the plan's path.
+  `codex exec --sandbox read-only --ephemeral -m {{othershellmodel:5}} -c model_reasoning_effort="{{othereffort:5}}" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ~/.codex/agents/snowy-plan-reviewer.toml. Do not edit files."`
+- Otherwise start the `{{agent:plan-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"` and `effort: "{{effort:5}}"`, and give it the plan's path. {{unavailable}}
 {{/claude}}
 {{#codex}}
 - If `claude` is on `PATH`, run:
-  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model {{othermodel:5}} --effort {{othereffort:5}} --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
-- Otherwise spawn the `{{agent:plan-reviewer}}` agent with `spawn_agent` (`agent_type: "{{agent:plan-reviewer}}"`, `model: "{{model:5}}"`, `reasoning_effort: "{{effort:5}}"`) and give it the plan's path.
+  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model {{othershellmodel:5}} --effort {{othereffort:5}} --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
+- Otherwise run `snowy route codex 5 --model`, then spawn the `{{agent:plan-reviewer}}` agent with `spawn_agent` (`agent_type: "{{agent:plan-reviewer}}"`, `model: "<the slug it printed>"`, `reasoning_effort: "{{effort:5}}"`) and give it the plan's path. {{unavailable}}
 {{/codex}}
 
 Apply the findings you agree with and show the user each revision as a diff. Explain any finding you reject. At most two review rounds; after the second, list what is still open under "Open questions".

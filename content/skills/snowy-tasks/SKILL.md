@@ -26,7 +26,7 @@ Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk 
 
 {{routing}}
 
-Write the model and effort for this agent ({{driver}}). Never put `max` in a task; it is only the last escalation step in `{{cmd:execute}}`.
+Write the model and effort for this agent ({{driver}}). The model is the tier name: {{#claude}}the Claude alias (`opus`), never a full model id{{/claude}}{{#codex}}the Codex family (`astra`), never a slug; `{{cmd:execute}}` turns the family into today's model when it starts the task{{/codex}}.
 
 **Calibrate:** read the `history` lines of earlier `TASKS.md` files in `.snowy/plans/*/` if there are any. When tasks of one difficulty passed first time three times in a row, suggest one level lower for similar tasks, and say so.
 

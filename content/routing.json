@@ -1,52 +1,52 @@
 {
-  "$comment": "The one routing table for /snowy:tasks and /snowy:execute (docs/07 §Routing). `snowy gen` embeds it in the generated skills. Model names checked 2026-12-08: Claude aliases from `claude --help` and the model-config docs, Codex slugs from `codex debug models` (0.174.0). A new model is a one-line change here, then `snowy gen`.",
+  "$comment": "The one routing table for /snowy:tasks and /snowy:execute (docs/07 §Routing). `snowy gen` embeds it in the generated skills. Claude models are aliases, which Claude Code resolves to the newest model of the family (https://code.claude.com/docs/en/model-config). Codex has no aliases, so its models are families: `snowy route codex` resolves each to the newest `gpt-<version>-<family>` that `codex debug models` lists, at the time of use. `lastKnown` is the slug used only when that fails (checked 2026-12-09, Codex 0.174.0). Ladders run lowest first; Haiku, the luna family and Codex's `ultra` effort (which delegates) are left out on purpose.",
   "levels": [
     {
       "difficulty": 5,
       "label": "critical",
       "shape": "Security-sensitive code, cross-module design, concurrency, data migration",
-      "claude": { "model": "fable", "effort": "xhigh" },
-      "codex": { "model": "gpt-6.2-astra", "effort": "xhigh" }
+      "claude": { "model": "fable", "effort": "max" },
+      "codex": { "model": "astra", "effort": "max" }
     },
     {
       "difficulty": 4,
       "label": "hard",
       "shape": "Multi-file feature, subtle bug, unclear test seam",
-      "claude": { "model": "opus", "effort": "high" },
-      "codex": { "model": "gpt-6.2-astra", "effort": "medium" }
+      "claude": { "model": "opus", "effort": "max" },
+      "codex": { "model": "astra", "effort": "max" }
     },
     {
       "difficulty": 3,
       "label": "standard",
       "shape": "Clear scope, 1-3 files, obvious tests",
-      "claude": { "model": "opus", "effort": "medium" },
-      "codex": { "model": "gpt-6.2-sol", "effort": "medium" }
+      "claude": { "model": "opus", "effort": "xhigh" },
+      "codex": { "model": "astra", "effort": "xhigh" }
     },
     {
       "difficulty": 2,
       "label": "easy",
       "shape": "Mechanical edits, config, docs, test scaffolds",
-      "claude": { "model": "sonnet", "effort": "low" },
-      "codex": { "model": "gpt-6-luna", "effort": "high" }
+      "claude": { "model": "sonnet", "effort": "xhigh" },
+      "codex": { "model": "sol", "effort": "xhigh" }
     },
     {
       "difficulty": 1,
       "label": "lookup",
       "shape": "Search, summarize, inventory",
-      "claude": { "model": "haiku", "effort": "low" },
-      "codex": { "model": "gpt-6-luna", "effort": "medium" }
+      "claude": { "model": "sonnet", "effort": "xhigh" },
+      "codex": { "model": "sol", "effort": "xhigh" }
     }
   ],
   "efforts": {
-    "claude": ["low", "medium", "high", "xhigh"],
-    "codex": ["low", "medium", "high", "xhigh"]
-  },
-  "lastResort": {
-    "claude": "max",
-    "codex": "max"
+    "claude": ["low", "medium", "high", "xhigh", "max"],
+    "codex": ["low", "medium", "high", "xhigh", "max"]
   },
   "models": {
-    "claude": ["haiku", "sonnet", "opus", "fable"],
-    "codex": ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"]
+    "claude": ["sonnet", "opus", "fable"],
+    "codex": ["sol", "astra"]
+  },
+  "lastKnown": {
+    "sol": "gpt-6.2-sol",
+    "astra": "gpt-6.2-astra"
   }
 }
