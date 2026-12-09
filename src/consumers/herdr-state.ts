@@ -67,8 +67,12 @@ export type HerdrStateOpts = {
 export type HerdrStateConsumer = Consumer & {
   graph: SessionGraph;
   panes: () => PaneRec[];
-  /** compare every pane with what herdr was told and send the differences; force re-sends held panes */
-  sync: (force?: boolean) => Promise<void>;
+  /**
+   * compare every pane with what herdr was told and send the differences; force re-sends held panes.
+   * Not called `sync`: the bus reads a consumer's `sync` as its hook-reply settings, and a function there
+   * made every hook event wait for a reply that failed ("slot.c.sync.reply is not a function").
+   */
+  resync: (force?: boolean) => Promise<void>;
   releaseAll: () => Promise<number>;
   save: () => void;
   stats: () => any;
@@ -224,7 +228,8 @@ export function herdrStateConsumer(opts: HerdrStateOpts = {}): HerdrStateConsume
 
   /** Syncs run one at a time, in order. */
   const sync = (force = false): Promise<void> => {
-    const next = chain.then(() => doSync(force)).catch((e: any) => {
+    // a restarted herdr (a new socket file) holds no report: mark every pane stale before deciding what to send
+    const next = chain.then(() => (caller?.check?.(), doSync(force))).catch((e: any) => {
       st.errors++;
       st.lastError = String(e?.message ?? e);
       ctx?.log(`herdr: sync: ${st.lastError}`);
@@ -251,7 +256,7 @@ export function herdrStateConsumer(opts: HerdrStateOpts = {}): HerdrStateConsume
       return graph;
     },
     panes: () => [...recs.values()],
-    sync,
+    resync: sync,
     releaseAll,
     save,
     stats: () => ({ ...st, panes: recs.size, reported: [...recs.values()].filter((r) => r.mode === 'reported').length, herdr: caller instanceof HerdrTokenClient ? { socket: caller.socketPath, ...caller.stats, lastError: caller.lastError } : caller ? 'injected' : null }),

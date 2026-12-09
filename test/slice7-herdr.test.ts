@@ -9,6 +9,7 @@ import type { Delivered } from '../src/pipeline/event.ts';
 import type { Consumer } from '../src/daemon/bus.ts';
 import { HerdrTokenClient } from '../src/consumers/herdr-tokens.ts';
 import { SOURCE, herdrStateConsumer, readHerdrState } from '../src/consumers/herdr-state.ts';
+import { Bus } from '../src/daemon/bus.ts';
 import type { HerdrStateConsumer } from '../src/consumers/herdr-state.ts';
 import { herdrStateFile } from '../src/slice7/config.ts';
 import { resolvePaths } from '../src/core/paths.ts';
@@ -32,12 +33,21 @@ async function rig(opts: { home?: string; f?: FakeHerdr } = {}): Promise<Rig> {
   const k = clock();
   const { ctx, home } = consumerCtx(k, opts.home);
   await c.start!(ctx);
-  await c.sync();
+  await c.resync();
   const fd = new Feed();
   return { f, c, k, fd, home, client, stop: async () => void (await c.stop!(), client.close()) };
 }
 
 const state = (f: FakeHerdr, pane: string): string | undefined => f.authority.get(pane)?.state;
+
+test('the bus never treats the herdr consumer as a hook-reply consumer (regression, 2026-12-09)', () => {
+  // a `sync` method on the consumer read as reply settings made every hook event wait for a failing reply
+  const c = herdrStateConsumer({ herdr: null, timers: false });
+  assert.equal((c as any).sync, undefined);
+  const bus = new Bus();
+  bus.add(c, true);
+  assert.equal(bus.wantsSync({ v: 1, agent: 'claude', event: 'turn.start', native: 'UserPromptSubmit' } as any), false);
+});
 
 test('claude: working → a subagent outlives the turn → still working until it stops; nothing at session start', async () => {
   const { f, c, fd, stop } = await rig();
@@ -199,10 +209,9 @@ test('herdr restart: held panes are sent again; daemon stop releases; panes with
     assert.equal(f.got.length, 0);
     await feed(c, [fd.ev('claude', 'SessionStart', { session_id: CL, source: 'startup' }, A), fd.ev('claude', 'UserPromptSubmit', { session_id: CL, prompt: 'p' }, A)]);
     assert.equal(state(f, 'w1:p1'), 'working');
-    f.restart();
-    await new Promise((r) => setTimeout(r, 20));
+    await f.restart();
     assert.equal(f.authority.size, 0, 'herdr forgot the report');
-    await c.sync();
+    await c.resync();
     assert.equal(state(f, 'w1:p1'), 'working', 'sent again after the reconnect');
     // a pane that is gone answers pane_not_found: dropped, no retries
     f.panes.delete('w1:p1');
@@ -249,7 +258,7 @@ test('the daemon switch: off sends nothing; a reload on reports; a reload off ha
     assert.equal(notes.length, 0, 'switched off: no notification');
     fs.writeFileSync(d.paths.pipelineConfig, JSON.stringify({ consumers: { herdr: true, notify: true } }));
     d.daemon.reload();
-    await herdr.sync();
+    await herdr.resync();
     await d.post('claude', 'PostToolUse', body({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: {}, tool_response: {} }), hdr);
     await d.post('claude', 'PermissionRequest', body({ hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'y' } }), hdr);
     await d.daemon.bus.idle();
@@ -260,7 +269,7 @@ test('the daemon switch: off sends nothing; a reload on reports; a reload off ha
     fs.writeFileSync(d.paths.pipelineConfig, JSON.stringify({ consumers: { herdr: false, notify: false } }));
     d.daemon.reload();
     await new Promise((r) => setTimeout(r, 50));
-    await herdr.sync();
+    await herdr.resync();
     assert.equal(f.authority.size, 0, 'off released the pane');
     const n = f.got.length;
     await d.post('claude', 'PostToolUse', body({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: {}, tool_response: {} }), hdr);

@@ -24,8 +24,10 @@ export type Tokens = Record<(typeof TOKEN_NAMES)[number], string | null>;
 export type TokenSink = {
   report: (pane: string, tokens: Tokens) => Promise<boolean>;
   close?: () => void;
-  /** called when herdr's connection drops: herdr does not keep reported tokens across a server restart */
+  /** called when herdr restarted: herdr does not keep reported tokens across a server restart */
   onReset?: (fn: () => void) => void;
+  /** a cheap look for a restarted herdr before a sync (fires the onReset callbacks) */
+  check?: () => void;
 };
 
 /** herdr's socket for this snowy home: $HERDR_SOCKET_PATH in the real home, else ~/.config/herdr/herdr.sock. */
@@ -44,8 +46,6 @@ export function seqClock(now: () => number = Date.now): () => number {
   };
 }
 
-type Pending = { resolve: (msg: any) => void; timer: NodeJS.Timeout };
-
 /** One herdr reply: ok with its result, or not ok (no socket, an error reply, no reply in time). */
 export type HerdrReply = { ok: boolean; result?: any; error?: string; unavailable?: boolean };
 
@@ -54,17 +54,25 @@ export type HerdrCaller = {
   call: (method: string, params: Record<string, unknown>) => Promise<HerdrReply>;
   close?: () => void;
   onReset?: (fn: () => void) => void;
+  /** a cheap look for a restarted herdr (fires the onReset callbacks) */
+  check?: () => void;
 };
 
-/** A small persistent NDJSON client. Fails soft: no socket, no tokens; it retries after retryMs. */
+/**
+ * A small NDJSON client. herdr 0.9.5 answers one request per connection and then closes it (checked
+ * live 2026-12-09: a second request on the same connection gets no reply and a broken pipe), so each
+ * call opens its own connection, and calls go one at a time. Fails soft: no socket, no tokens; it
+ * retries after retryMs. herdr keeps no reported token across its own restart, so onReset fires when
+ * herdr comes back after being unreachable, or when its socket file is a new one (a restarted server).
+ */
 export class HerdrTokenClient implements TokenSink, HerdrCaller {
   socketPath: string;
-  private sock: net.Socket | null = null;
-  private connecting: Promise<net.Socket | null> | null = null;
-  private pending = new Map<string, Pending>();
-  private buf = '';
   private n = 0;
   private downUntil = 0;
+  private wasDown = false;
+  private server: string | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+  private open = new Set<net.Socket>();
   private seq: () => number;
   retryMs: number;
   timeoutMs: number;
@@ -79,75 +87,6 @@ export class HerdrTokenClient implements TokenSink, HerdrCaller {
     this.seq = opts.seq ?? seqClock();
   }
 
-  private connect(): Promise<net.Socket | null> {
-    if (this.sock && !this.sock.destroyed) return Promise.resolve(this.sock);
-    if (Date.now() < this.downUntil) return Promise.resolve(null);
-    if (this.connecting) return this.connecting;
-    // checked before the promise exists: clearing `connecting` inside a synchronous executor
-    // would run before the assignment below and leave a settled null promise cached forever
-    if (!fs.existsSync(this.socketPath)) {
-      this.downUntil = Date.now() + this.retryMs;
-      this.lastError = 'no herdr socket';
-      return Promise.resolve(null);
-    }
-    this.connecting = new Promise((resolve) => {
-      const s = net.connect(this.socketPath);
-      const fail = (e: any): void => {
-        this.lastError = e?.code ?? String(e?.message ?? e);
-        this.downUntil = Date.now() + this.retryMs;
-        s.destroy();
-        this.connecting = null;
-        resolve(null);
-      };
-      s.setTimeout(this.timeoutMs, () => fail(new Error('connect timeout')));
-      s.once('error', fail);
-      s.once('connect', () => {
-        s.setTimeout(0);
-        s.removeListener('error', fail);
-        s.on('error', (e: any) => {
-          this.lastError = e?.code ?? String(e?.message ?? e);
-        });
-        s.on('close', () => {
-          for (const [, p] of this.pending) {
-            clearTimeout(p.timer);
-            p.resolve(null);
-          }
-          this.pending.clear();
-          this.sock = null;
-          for (const fn of this.resets) fn();
-        });
-        s.setEncoding('utf8');
-        s.on('data', (c: string) => this.onData(c));
-        s.unref();
-        this.sock = s;
-        this.connecting = null;
-        resolve(s);
-      });
-    });
-    return this.connecting;
-  }
-
-  private onData(c: string): void {
-    this.buf += c;
-    let i: number;
-    while ((i = this.buf.indexOf('\n')) >= 0) {
-      const line = this.buf.slice(0, i);
-      this.buf = this.buf.slice(i + 1);
-      let msg: any;
-      try {
-        msg = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      const p = this.pending.get(String(msg?.id));
-      if (!p) continue;
-      this.pending.delete(String(msg.id));
-      clearTimeout(p.timer);
-      if (msg.error) this.lastError = `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim();
-      p.resolve(msg);
-    }
-  }
-
   /** The request a report sends (exported shape for tests). */
   request(id: string, pane: string, tokens: Tokens): any {
     return { id, method: 'pane.report_metadata', params: { pane_id: pane, source: TOKEN_SOURCE, tokens, seq: this.seq() } };
@@ -158,29 +97,97 @@ export class HerdrTokenClient implements TokenSink, HerdrCaller {
     return r.ok;
   }
 
-  /** Any method: one NDJSON request on the shared connection. Fails soft like report(). */
-  async call(method: string, params: Record<string, unknown>): Promise<HerdrReply> {
-    const s = await this.connect();
-    if (!s) {
+  /** Any method: one request on its own connection, after the calls before it. Fails soft like report(). */
+  call(method: string, params: Record<string, unknown>): Promise<HerdrReply> {
+    const run = this.queue.then(() => this.once(method, params));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private down(why: string): HerdrReply {
+    this.lastError = why;
+    this.downUntil = Date.now() + this.retryMs;
+    this.wasDown = true;
+    this.stats.unavailable++;
+    return { ok: false, unavailable: true, error: why };
+  }
+
+  /** herdr's server, told apart by its socket file; null when there is none. */
+  private serverId(): string | null {
+    try {
+      const st = fs.statSync(this.socketPath);
+      return `${st.dev}:${st.ino}:${st.birthtimeMs}`;
+    } catch {
+      return null;
+    }
+  }
+
+  private async once(method: string, params: Record<string, unknown>): Promise<HerdrReply> {
+    if (Date.now() < this.downUntil) {
       this.stats.unavailable++;
       return { ok: false, unavailable: true, error: this.lastError ?? 'no herdr socket' };
     }
+    const server = this.serverId();
+    if (server === null) return this.down('no herdr socket');
     const id = `snowy-${process.pid}-${++this.n}`;
-    this.stats.sent++;
-    const msg = await new Promise<any>((resolve) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        this.lastError = 'no reply';
-        resolve(null);
-      }, this.timeoutMs);
-      this.pending.set(id, { resolve, timer });
-      s.write(JSON.stringify({ id, method, params }) + '\n');
+    const r = await new Promise<{ msg: any; connected: boolean; why: string }>((resolve) => {
+      const s = net.connect(this.socketPath);
+      this.open.add(s);
+      let connected = false;
+      let done = false;
+      let buf = '';
+      const finish = (msg: any, why: string): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.open.delete(s);
+        s.destroy();
+        resolve({ msg, connected, why });
+      };
+      const timer = setTimeout(() => finish(null, connected ? 'no reply' : 'connect timeout'), this.timeoutMs);
+      s.setEncoding('utf8');
+      s.unref();
+      s.once('connect', () => {
+        connected = true;
+        s.write(JSON.stringify({ id, method, params }) + '\n');
+      });
+      s.on('data', (c: string) => {
+        buf += c;
+        let i: number;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i);
+          buf = buf.slice(i + 1);
+          let m: any;
+          try {
+            m = JSON.parse(line);
+          } catch {
+            continue;
+          }
+          if (String(m?.id) === id) return finish(m, '');
+        }
+      });
+      s.on('error', (e: any) => finish(null, e?.code ?? String(e?.message ?? e)));
+      s.on('close', () => finish(null, connected ? 'closed without a reply' : 'connect failed'));
     });
+    if (!r.connected) return this.down(r.why);
+    // herdr is up: after an outage, or with a new socket file (herdr restarted), it holds none of our reports
+    const restarted = this.wasDown || (this.server !== null && this.server !== server);
+    this.server = server;
+    this.wasDown = false;
+    if (restarted) for (const fn of this.resets) fn();
+    this.stats.sent++;
+    const msg = r.msg;
     const ok = !!msg && !msg.error && msg.result !== undefined;
     if (ok) this.stats.ok++;
     else this.stats.failed++;
-    if (!msg) return { ok: false, error: this.lastError ?? 'no reply' };
-    if (msg.error) return { ok: false, error: `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim() };
+    if (!msg) {
+      this.lastError = r.why;
+      return { ok: false, error: r.why };
+    }
+    if (msg.error) {
+      this.lastError = `${msg.error.code ?? 'error'}: ${msg.error.message ?? ''}`.trim();
+      return { ok: false, error: this.lastError };
+    }
     return { ok, result: msg.result };
   }
 
@@ -188,9 +195,17 @@ export class HerdrTokenClient implements TokenSink, HerdrCaller {
     this.resets.push(fn);
   }
 
+  /** A new socket file means a restarted herdr: fire the resets now, so the next sync sends everything. */
+  check(): void {
+    const id = this.serverId();
+    if (id === null || this.server === null || id === this.server) return;
+    this.server = id;
+    for (const fn of this.resets) fn();
+  }
+
   close(): void {
-    this.sock?.destroy();
-    this.sock = null;
+    for (const s of this.open) s.destroy();
+    this.open.clear();
   }
 }
 
@@ -207,6 +222,7 @@ export class TokenSync {
 
   /** desired: pane → tokens. Panes that had tokens and are no longer desired get every token cleared. */
   async sync(desired: Map<string, Tokens>): Promise<number> {
+    this.sink.check?.();
     let sent = 0;
     const jobs: Promise<void>[] = [];
     for (const [pane, tokens] of desired) {

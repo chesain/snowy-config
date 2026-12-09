@@ -1,6 +1,6 @@
 // Slice 8: herdr sidebar tokens. The NDJSON client against a fake herdr socket (never the real
 // one): the pane.report_metadata request shape, a monotonic time-based seq, accepted and refused
-// reports, no socket, a dropped connection, no reply; TokenSync sends only changes and clears
+// reports, one connection per request (as herdr 0.9.5 wants), no socket, a restarted herdr, no reply; TokenSync sends only changes and clears
 // panes whose session ended; the sessions consumer drives it from the graph.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,12 +17,14 @@ import type { ConsumerCtx } from '../src/daemon/bus.ts';
 import type { GitRunner } from '../src/pipeline/repo.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
-type Fake = { sock: string; got: any[]; server: net.Server; conns: Set<net.Socket>; mode: 'ok' | 'error' | 'silent'; close: () => Promise<void> };
+type Fake = { sock: string; got: any[]; server: net.Server; conns: Set<net.Socket>; accepted: number; mode: 'ok' | 'error' | 'silent'; close: () => Promise<void> };
 
-/** A fake herdr socket server: NDJSON in, `{id, result}` or `{id, error}` out. */
+/** A fake herdr socket server: NDJSON in, `{id, result}` or `{id, error}` out, then the connection
+ * closes, as herdr 0.9.5 does (one request per connection; checked live 2026-12-09). */
 async function fakeHerdr(sock = path.join(shortRuntime(), 'h.sock')): Promise<Fake> {
-  const f: Fake = { sock, got: [], server: null as any, conns: new Set(), mode: 'ok', close: async () => {} };
+  const f: Fake = { sock, got: [], server: null as any, conns: new Set(), accepted: 0, mode: 'ok', close: async () => {} };
   f.server = net.createServer((c) => {
+    f.accepted++;
     f.conns.add(c);
     c.on('close', () => f.conns.delete(c));
     c.setEncoding('utf8');
@@ -35,7 +37,8 @@ async function fakeHerdr(sock = path.join(shortRuntime(), 'h.sock')): Promise<Fa
         buf = buf.slice(i + 1);
         f.got.push(msg);
         if (f.mode === 'silent') continue;
-        c.write(JSON.stringify(f.mode === 'ok' ? { id: msg.id, result: { type: 'ok' } } : { id: msg.id, error: { code: 'pane_not_found', message: `no pane ${msg.params.pane_id}` } }) + '\n');
+        c.end(JSON.stringify(f.mode === 'ok' ? { id: msg.id, result: { type: 'ok' } } : { id: msg.id, error: { code: 'pane_not_found', message: `no pane ${msg.params.pane_id}` } }) + '\n');
+        return;
       }
     });
   });
@@ -73,14 +76,14 @@ test('the request is pane.report_metadata with source snowy, valid token names a
   assert.deepEqual([s1, s2, s3], [1_000_000, 1_000_001, 1_000_002]);
 });
 
-test('client: accepted and refused reports, stats, one connection for many reports', async () => {
+test('client: accepted and refused reports, stats, one connection per report', async () => {
   const f = await fakeHerdr();
   const c = new HerdrTokenClient(f.sock, { timeoutMs: 2000 });
   try {
     assert.equal(await c.report('w2:p1', TOK), true);
     assert.equal(await c.report('w2:p3', { snowy_kind: '◇', snowy_unrev: null, snowy_sort: '0002' }), true);
     assert.equal(f.got.length, 2);
-    assert.equal(f.conns.size, 1, 'a persistent connection');
+    assert.equal(f.accepted, 2, 'one connection per report: herdr 0.9.5 closes after each reply');
     assert.equal(f.got[0].method, 'pane.report_metadata');
     assert.deepEqual(f.got[1].params.tokens, { snowy_kind: '◇', snowy_unrev: null, snowy_sort: '0002' });
     assert.ok(f.got[1].params.seq > f.got[0].params.seq);
@@ -122,22 +125,47 @@ test('client: no socket fails soft, retries later; a dropped connection reconnec
   }
 });
 
-test('TokenSync over the real client: a dropped herdr connection makes it send every pane again', async () => {
-  const f = await fakeHerdr();
+test('TokenSync over the real client: herdr closing each connection is normal; a restarted herdr gets every pane again', async () => {
+  let f = await fakeHerdr();
   const c = new HerdrTokenClient(f.sock, { retryMs: 0, timeoutMs: 2000 });
   const ts = new TokenSync(c);
   const want = new Map<string, Tokens>([['w2:p1', TOK]]);
   try {
     assert.equal(await ts.sync(want), 1);
-    assert.equal(await ts.sync(want), 0);
-    for (const conn of f.conns) conn.destroy(); // herdr restarted: it no longer has the tokens
-    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(await ts.sync(want), 0, 'the closed connection is not a restart: nothing is sent again');
+    await f.close(); // herdr restarted: a new server on a new socket file, with no tokens
+    f = await fakeHerdr(f.sock);
     assert.equal(await ts.sync(want), 1);
-    assert.equal(f.got.length, 2);
-    assert.deepEqual(f.got[1].params.tokens, TOK);
+    assert.equal(f.got.length, 1);
+    assert.deepEqual(f.got[0].params.tokens, TOK);
+    assert.equal(await ts.sync(want), 0);
   } finally {
     c.close();
     await f.close();
+  }
+});
+
+test('herdr answers one request per connection: one sync reaches every pane (regression, 2026-12-09)', async () => {
+  const f = await fakeHerdr();
+  const c = new HerdrTokenClient(f.sock, { retryMs: 0, timeoutMs: 2000 });
+  const ts = new TokenSync(c);
+  const want = new Map<string, Tokens>(['w1:p1', 'w1:p2', 'w2:p1', 'w2:p5', 'w3:p1'].map((p) => [p, { ...TOK, snowy_busy: p === 'w2:p5' ? '⋯1' : null }]));
+  try {
+    assert.equal(await ts.sync(want), 5, 'every pane, not only the first on a shared connection');
+    assert.deepEqual(f.got.map((m) => m.params.pane_id).sort(), [...want.keys()].sort());
+    assert.deepEqual(c.stats, { sent: 5, ok: 5, failed: 0, unavailable: 0 });
+    assert.equal(await ts.sync(want), 0);
+    // herdr down, then back on the same socket file: everything is sent again
+    await f.close();
+    await new Promise((r) => setTimeout(r, 10));
+    const g = await fakeHerdr(f.sock);
+    try {
+      assert.equal(await ts.sync(want), 5);
+    } finally {
+      await g.close();
+    }
+  } finally {
+    c.close();
   }
 });
 

@@ -4,7 +4,8 @@
 //     source; dropped when its seq is not above the last one from that source for that pane
 //   - pane.release_agent: drops the source's authority, keeps a foreign identity
 //   - pane.get, session.snapshot (focused pane, agent statuses), notification.show (a reason)
-//   - restart(): closes every connection and forgets every report and seq, as a herdr restart does
+//   - restart(): a new server on a new socket file, with every report and seq forgotten, as a herdr restart does
+//   - one request per connection: it answers, then closes the connection, as herdr 0.9.5 does
 // Plus a consumer context in a throwaway home, and a recording notifier.
 import net from 'node:net';
 import path from 'node:path';
@@ -36,23 +37,24 @@ export class FakeHerdr {
 
   constructor(sock: string) {
     this.sock = sock;
-    this.server = net.createServer((c) => {
-      this.conns.add(c);
-      c.on('close', () => this.conns.delete(c));
-      c.setEncoding('utf8');
-      let buf = '';
-      c.on('data', (d: string) => {
-        buf += d;
-        let i: number;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const msg = JSON.parse(buf.slice(0, i));
-          buf = buf.slice(i + 1);
-          this.got.push(msg);
-          c.write(JSON.stringify(this.answer(msg)) + '\n');
-        }
-      });
-    });
+    this.server = net.createServer(this.onConn);
   }
+
+  private onConn = (c: net.Socket): void => {
+    this.conns.add(c);
+    c.on('close', () => this.conns.delete(c));
+    c.setEncoding('utf8');
+    let buf = '';
+    c.on('data', (d: string) => {
+      buf += d;
+      const i = buf.indexOf('\n');
+      if (i < 0) return;
+      const msg = JSON.parse(buf.slice(0, i));
+      buf = '';
+      this.got.push(msg);
+      c.end(JSON.stringify(this.answer(msg)) + '\n');
+    });
+  };
 
   static async start(): Promise<FakeHerdr> {
     const f = new FakeHerdr(path.join(shortRuntime(), 'h.sock'));
@@ -116,11 +118,13 @@ export class FakeHerdr {
     }
   }
 
-  /** a herdr restart: connections drop; reports and seqs are gone (identities come back from session.json) */
-  restart(): void {
-    for (const c of this.conns) c.destroy();
+  /** a herdr restart: connections drop, a new socket file; reports and seqs are gone (identities come back from session.json) */
+  async restart(): Promise<void> {
+    await this.close();
     this.authority.clear();
     this.seqs.clear();
+    this.server = net.createServer(this.onConn);
+    await new Promise<void>((r) => this.server.listen(this.sock, r));
   }
 
   close(): Promise<void> {
