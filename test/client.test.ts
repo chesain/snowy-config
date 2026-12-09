@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import type { Consumer } from '../src/daemon/bus.ts';
 import type { EventV1 } from '../src/pipeline/event.ts';
@@ -21,6 +22,9 @@ function fakeNotifier(): { cmd: string; log: string } {
   const log = path.join(dir, 'calls.log');
   const cmd = path.join(dir, 'notify');
   fs.writeFileSync(cmd, `#!/bin/sh\nprintf '%s|' "$@" >> '${log}'\necho >> '${log}'\n`, { mode: 0o755 });
+  // run it once: macOS checks a freshly written executable at its first exec, which can take seconds under load
+  spawnSync(cmd, ['warm-up']);
+  fs.rmSync(log, { force: true });
   return { cmd, log };
 }
 
@@ -143,7 +147,7 @@ for (const [label, bin] of CLIENTS) {
       delete env.SNOWY_NOTIFY_CMD;
       const r = await runClient(bin(), ['codex', 'Stop'], fixture('codex', 'Stop'), env);
       assert.equal(r.code, 0);
-      return waitFor(() => fs.existsSync(n.log), 500);
+      return waitFor(() => fs.existsSync(n.log), extra.HOME ? 1500 : 10_000);
     };
     assert.equal(await run({ HOME: '/Users/someone-else' }), false, 'SNOWY_HOME differs from HOME: no osascript');
     assert.equal(await run({}), true, 'SNOWY_HOME equals HOME: osascript (here a fake) runs');
