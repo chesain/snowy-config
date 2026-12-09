@@ -51,9 +51,6 @@
         "content/licenses/caveman/LICENSE-MIT"
       ]
     },
-    "llm-artifact": {
-      "source": "personal"
-    },
     "migration": {
       "source": "https://github.com/JuliusBrussee/caveman",
       "path": "skills/migration",

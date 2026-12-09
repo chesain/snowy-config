@@ -78,7 +78,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
   // up to date: sync --rebuild runs here
   {
     const repo = repoCopy();
-    const home = makeSlice9Home({ llmArtifactSame: true });
+    const home = makeSlice9Home();
     const f = fakeGit([A, A], { code: 0 });
     const r = await run(home, ['update'], { env: envR(home, repo), herdr: null, git: f.git, relaunch: async () => assert.fail('no relaunch when nothing was pulled') });
     assert.equal(r.code, 0, r.err);
@@ -90,7 +90,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
   // new commits: the pulled code runs `sync --rebuild`
   {
     const repo = repoCopy();
-    const home = makeSlice9Home({ llmArtifactSame: true });
+    const home = makeSlice9Home();
     const f = fakeGit([A, B], { code: 0 });
     const relaunched: string[][] = [];
     const r = await run(home, ['update'], {
@@ -110,7 +110,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
   // a pull that can't fast-forward: nothing is synced
   {
     const repo = repoCopy();
-    const home = makeSlice9Home({ llmArtifactSame: true });
+    const home = makeSlice9Home();
     const f = fakeGit([A, B], { code: 128, stderr: 'fatal: Not possible to fast-forward, aborting.' });
     const r = await run(home, ['update'], { env: envR(home, repo), herdr: null, git: f.git, relaunch: async () => assert.fail('no relaunch after a failed pull') });
     assert.equal(r.code, 1);
@@ -145,7 +145,7 @@ function fakeHerdr(version: string, skill: string): { run: HerdrRunner; calls: s
 
 test('slice9 update 3. snowy vendor herdr refreshes the vendored skill and its pin; doctor compares it', async () => {
   const repo = repoCopy();
-  const home = makeSlice9Home({ llmArtifactSame: true });
+  const home = makeSlice9Home();
   const md = path.join(repo, 'content', 'skills', 'herdr', 'SKILL.md');
   const vendored = fs.readFileSync(md, 'utf8');
   assert.equal((await run(home, ['switch', 'skill-links', 'on'], { env: envR(home, repo), herdr: null })).code, 0);
@@ -183,7 +183,7 @@ test('slice9 update 3. snowy vendor herdr refreshes the vendored skill and its p
 
 test("slice9 update 4. Slice 2's herdr-skill piece never writes through snowy's link into the repo", async () => {
   const repo = repoCopy();
-  const home = makeSlice9Home({ llmArtifactSame: true });
+  const home = makeSlice9Home();
   assert.equal((await run(home, ['switch', 'skill-links', 'on'], { env: envR(home, repo), herdr: null })).code, 0);
   const before = snapshot(repo);
   const h = fakeHerdr('0.9.6', '---\nname: herdr\ndescription: other\n---\n');
