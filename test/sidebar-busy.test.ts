@@ -33,6 +33,39 @@ const sink = (): Sink => {
   return { calls, report: async (pane, t) => (calls.push([pane, t]), true), last: (pane) => calls.filter((c) => c[0] === pane).at(-1)?.[1] };
 };
 
+test('a Claude subagent with no SubagentStop (a web-fetch stand-in) is settled from its finished meta file (regression, 2026-12-09)', async () => {
+  const home = tempDir('home-');
+  const paths = resolvePaths({ SNOWY_HOME: home });
+  const k = sink();
+  const c = sessionsConsumer({ timers: false, herdr: k, claudeAgents: null, git: async () => '' });
+  await c.start!({ paths, now: () => new Date('2026-12-08T10:30:00.000Z'), log: () => {} });
+  try {
+    const f = new Feed();
+    const feed = async (...xs: Parameters<Feed['ev']>[]): Promise<void> => {
+      for (const x of xs) for (const d of await f.ev(...x)) await c.handle(d);
+      await c.syncTokens();
+    };
+    const tr = path.join(tempDir('cl-'), `${CL}.jsonl`);
+    fs.writeFileSync(tr, '');
+    const subDir = path.join(tr.replace(/\.jsonl$/, ''), 'subagents');
+    fs.mkdirSync(subDir, { recursive: true });
+    const meta = (finished: boolean): void => fs.writeFileSync(path.join(subDir, 'agent-cc03.meta.json'), JSON.stringify({ agentType: 'web-fetch', spawnDepth: 1, finished }));
+    await feed(['claude', 'SessionStart', { session_id: CL, source: 'startup', transcript_path: tr }, { term: { herdr_pane: 'w9:p3' } }], ['claude', 'UserPromptSubmit', { session_id: CL, prompt: 'p', transcript_path: tr }]);
+    // only tool events: no SubagentStart, no SubagentStop
+    meta(false);
+    await feed(['claude', 'PreToolUse', { session_id: CL, agent_id: 'cc03', agent_type: 'web-fetch', tool_name: 'WebFetch', tool_input: {}, transcript_path: tr }]);
+    assert.equal(k.last('w9:p3')!.snowy_busy, '⋯1');
+    await feed(['claude', 'Stop', { session_id: CL, transcript_path: tr }]);
+    assert.equal(k.last('w9:p3')!.snowy_busy, '⋯1', 'its meta file says it is not finished: still running');
+    meta(true);
+    await feed(['claude', 'UserPromptSubmit', { session_id: CL, prompt: 'p', transcript_path: tr }], ['claude', 'Stop', { session_id: CL, transcript_path: tr }]);
+    assert.equal(k.last('w9:p3')!.snowy_busy, null, 'settled at the turn end');
+    assert.equal(c.tree().sessions[`claude:${CL}`].subagents[0].status, 'done');
+  } finally {
+    await c.stop!();
+  }
+});
+
 test('the consumer: ⋯N per herdr pane for Claude and Codex subagents, the 2-hour cutoff, cleared at session end', async () => {
   const home = tempDir('home-');
   const paths = resolvePaths({ SNOWY_HOME: home });

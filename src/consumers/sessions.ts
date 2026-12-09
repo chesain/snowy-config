@@ -187,6 +187,25 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     }
   };
 
+  /**
+   * Claude subagents that finished without a SubagentStop: a web-fetch stand-in sends no SubagentStart or
+   * SubagentStop, only tool events, so its row stays running (seen live 2026-12-09). Its meta file says
+   * `finished`, so a running row is settled from it: at the parent's turn end, on the 30 s sweep, at backfill.
+   */
+  const settleClaudeSubagents = (s: SessionNode, at: string): boolean => {
+    if (s.agent !== 'claude' || s.status === 'ended' || !s.transcript || !s.subagents.some((a) => a.status === 'running')) return false;
+    let n = false;
+    for (const m of readClaudeSubagents(s.transcript)) {
+      if (!m.finished) continue;
+      const a = s.subagents.find((x) => x.status === 'running' && (x.id === m.id || x.id === `agent-${m.id}`));
+      if (!a) continue;
+      a.status = 'done';
+      a.ended ??= at;
+      n = true;
+    }
+    return n;
+  };
+
   const desiredTokens = (): Map<string, Tokens> => {
     const t = tree();
     const order = treeOrder(t);
@@ -336,6 +355,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     // Claude subagents from their meta files, for live sessions snowy knows the transcript of
     for (const s of graph.sessions.values()) {
       if (s.agent !== 'claude' || s.status === 'ended' || !s.transcript) continue;
+      if (settleClaudeSubagents(s, now().toISOString())) touched.push(s.key);
       for (const m of readClaudeSubagents(s.transcript)) {
         if (s.subagents.some((a) => a.id === m.id || a.id === `agent-${m.id}`)) continue;
         s.subagents.push({ id: m.id, type: m.type, status: m.finished ? 'done' : 'running', parent_turn: s.turns, started: s.started, ended: null, depth: m.depth });
@@ -400,6 +420,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
         const t0 = setTimeout(() => void backfill().catch((e) => c.log(`sessions: backfill: ${e?.message ?? e}`)), 50);
         const t1 = setInterval(() => {
           for (const s of graph.sessions.values()) if (s.repo && s.status !== 'ended') void refreshGit(s.repo.worktree);
+          const settled = [...graph.sessions.values()].filter((s) => settleClaudeSubagents(s, now().toISOString())).map((s) => s.key);
+          if (settled.length) (graph.rev++, changed(settled));
           void pruneChecked().catch((e) => c.log(`sessions: prune: ${e?.message ?? e}`));
           // resends tokens herdr lost in a restart (TokenSync only sends what it has not sent)
           if (tokens) void syncTokens().catch((e) => c.log(`sessions: tokens: ${e?.message ?? e}`));
@@ -440,6 +462,10 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
         const sub = d.event.subagent?.id ?? al?.sub;
         const owner = al ? al.parent : sk;
         if (sub) (subSeen.get(owner) ?? subSeen.set(owner, new Map()).get(owner)!).set(sub, Date.parse(d.event.ts) || now().getTime());
+      }
+      if (d.event.agent === 'claude' && d.event.event === 'turn.end' && !d.event.subagent?.id) {
+        const s = graph.sessions.get(sessionKey('claude', d.event.session.id));
+        if (s && settleClaudeSubagents(s, d.event.ts)) graph.rev++;
       }
       if (graph.rev === before) return;
       const k = sessionKey(d.event.agent, d.event.session.id);
