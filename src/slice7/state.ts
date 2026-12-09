@@ -12,7 +12,7 @@ export const SUB_STALE_MS = 2 * 3600_000;
 export type Why = 'permission' | 'question' | 'input' | 'done';
 
 /** Why a needs_input session waits, from the graph's `waiting` (a permission request or a Claude notification type). */
-export function whyWaiting(waiting: string | null): Exclude<Why, 'done'> {
+function whyWaiting(waiting: string | null): Exclude<Why, 'done'> {
   if (waiting === 'permission' || waiting === 'permission_prompt') return 'permission';
   if (waiting === 'elicitation_dialog' || waiting === 'elicitation_url_dialog') return 'question';
   return 'input';

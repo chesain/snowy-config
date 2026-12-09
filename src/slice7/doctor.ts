@@ -19,7 +19,7 @@ export type Slice7Status = {
 };
 
 /** Notification decisions from the log since `since` (today's and yesterday's files). */
-export function readDecisions(paths: Paths, since: Date): Decision[] {
+function readDecisions(paths: Paths, since: Date): Decision[] {
   const dir = notifyLogDir(paths);
   const out: Decision[] = [];
   let files: string[] = [];

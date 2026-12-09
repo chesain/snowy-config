@@ -18,7 +18,7 @@ import { readHerdrState, releasePanes } from '../consumers/herdr-state.ts';
 import { herdrStateFile } from './config.ts';
 
 export type Piece = 'herdr' | 'notify';
-export const SLICE7_PIECES: Piece[] = ['herdr', 'notify'];
+const SLICE7_PIECES: Piece[] = ['herdr', 'notify'];
 export const isSlice7Piece = (p: string): p is Piece => (SLICE7_PIECES as string[]).includes(p);
 
 export type Slice7Ctx = Ctx & {
@@ -30,7 +30,7 @@ export type Slice7Ctx = Ctx & {
 const WHAT: Record<Piece, string> = { herdr: 'herdr state reporting', notify: 'needs-input notifications' };
 
 /** consumers.<name> = true in pipeline.json, remembering what was there. */
-export function consumerOnTransform(name: Piece, createdDirs: string[] = []): Transform {
+function consumerOnTransform(name: Piece, createdDirs: string[] = []): Transform {
   return (input) => {
     const data = clone(input) ?? {};
     if (typeof data !== 'object' || Array.isArray(data)) throw new Error('pipeline.json is not a JSON object; snowy will not touch it');
@@ -71,7 +71,7 @@ const callerFor = (ctx: Slice7Ctx): HerdrCaller | null =>
   ctx.herdrCaller !== undefined ? ctx.herdrCaller : ctx.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(ctx.paths, ctx.env ?? process.env)) : null;
 
 /** Release the panes snowy's state file says snowy reported, and mark them released there. */
-export async function releaseFromStateFile(ctx: Slice7Ctx, dryRun: boolean): Promise<number> {
+async function releaseFromStateFile(ctx: Slice7Ctx, dryRun: boolean): Promise<number> {
   const file = herdrStateFile(ctx.paths);
   const saved = readHerdrState(file);
   const held = (saved?.panes ?? []).filter((p) => p.mode === 'reported');
@@ -96,7 +96,7 @@ export async function releaseFromStateFile(ctx: Slice7Ctx, dryRun: boolean): Pro
   }
 }
 
-export async function pieceOn(ctx: Slice7Ctx, piece: Piece, dryRun: boolean): Promise<number> {
+async function pieceOn(ctx: Slice7Ctx, piece: Piece, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
   if (cfg.error) {

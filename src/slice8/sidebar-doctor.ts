@@ -32,7 +32,7 @@ export type SidebarStatus = {
 };
 
 /** The tokens on snowy's title rows other than snowy's own: what herdr-radar must keep publishing. */
-export function radarTitleTokens(text: string): string[] {
+function radarTitleTokens(text: string): string[] {
   const b = findBlock(text, SNOWY_BLOCK);
   if (b.state !== 'present') return [];
   try {

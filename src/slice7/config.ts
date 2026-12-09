@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 
 /** herdr's config file (the same path Slice 8 edits) */
-export const herdrConfigFile = (paths: Paths): string => path.join(paths.home, '.config', 'herdr', 'config.toml');
+const herdrConfigFile = (paths: Paths): string => path.join(paths.home, '.config', 'herdr', 'config.toml');
 export const herdrStateFile = (paths: Paths): string => path.join(paths.stateDir, 'herdr', 'state.json');
 export const notifyLogDir = (paths: Paths): string => path.join(paths.stateDir, 'notify');
 

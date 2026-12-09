@@ -31,7 +31,7 @@ export const mainTs = (paths: Paths): string => path.join(paths.repoDir, 'src', 
 
 // ---------- 1. the consumer switch ----------
 
-export function sessionsOnTransform(): Transform {
+function sessionsOnTransform(): Transform {
   return (input) => {
     const data = clone(input) ?? {};
     if (data.consumers !== undefined && (typeof data.consumers !== 'object' || Array.isArray(data.consumers) || data.consumers === null)) throw new Error('pipeline.json "consumers" is not an object; snowy will not touch it');
@@ -129,7 +129,7 @@ registerUndo('herdr-link', {
 
 // ---------- 3. herdr's config.toml ----------
 
-export function herdrConfigTransform(paths: Paths, node: string): (text: string | null) => { text: string; details: any; summary: string[] } | null {
+function herdrConfigTransform(paths: Paths, node: string): (text: string | null) => { text: string; details: any; summary: string[] } | null {
   return (text) => {
     if (text === null) return null;
     const ch = planHerdrConfig(text, snowyCommand(node, mainTs(paths), ['--summary']), snowyCommand(node, mainTs(paths), []));
@@ -174,7 +174,7 @@ function configOn(ctx: Slice8Ctx, dryRun: boolean): number {
 
 // ---------- the switch ----------
 
-export async function treeOn(ctx: Slice8Ctx, dryRun: boolean): Promise<number> {
+async function treeOn(ctx: Slice8Ctx, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
   if (cfg.error) {

@@ -238,7 +238,7 @@ export function emitKey(k: string): string {
 }
 
 /** A basic string: JSON's escapes are valid TOML escapes; DEL, private-use glyphs (icon-font logos) and invisible format characters are escaped too. */
-export function emitString(s: string): string {
+function emitString(s: string): string {
   return JSON.stringify(s).replace(/[\x7f\p{Co}\p{Cf}]/gu, (c) => {
     const n = c.codePointAt(0)!;
     return n > 0xffff ? `\\U${n.toString(16).toUpperCase().padStart(8, '0')}` : `\\u${n.toString(16).toUpperCase().padStart(4, '0')}`;

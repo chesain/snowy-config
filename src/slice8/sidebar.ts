@@ -48,7 +48,7 @@ const TABLES = [
   ['ui', 'sidebar', 'spaces'],
 ];
 /** herdr 0.9.5's rows_by_agent keys; any other key makes the whole file invalid (checked with `herdr config check`) */
-export const AGENT_KEYS = ['pi', 'claude', 'codex', 'gemini', 'cursor', 'devin', 'agy', 'cline', 'omp', 'mastracode', 'opencode', 'copilot', 'kimi', 'kiro', 'droid', 'amp', 'grok', 'hermes', 'kilo', 'qodercli', 'qwen', 'letta', 'maki', 'muse'];
+const AGENT_KEYS = ['pi', 'claude', 'codex', 'gemini', 'cursor', 'devin', 'agy', 'cline', 'omp', 'mastracode', 'opencode', 'copilot', 'kimi', 'kiro', 'droid', 'amp', 'grok', 'hermes', 'kilo', 'qodercli', 'qwen', 'letta', 'maki', 'muse'];
 const LIMIT = 16;
 const AGENT_BUILTINS = ['state_icon', 'state_text', 'machine', 'workspace', 'tab', 'pane', 'agent', 'terminal_title', 'terminal_title_stripped'];
 const SPACE_BUILTINS = ['state_icon', 'state_text', 'workspace', 'branch', 'git_status'];
@@ -60,8 +60,8 @@ const RULE_FIELDS = [...CONDS, 'ignore_case', 'fg', 'bold', 'dim', 'hide'];
 const HEX = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 const TOKEN = /^\$[A-Za-z0-9_-]{1,32}$/;
 
-export const layoutFile = (paths: Paths): string => path.join(paths.repoDir, 'content', 'herdr', 'sidebar.toml');
-export const overlayFile = (paths: Paths): string => path.join(paths.overlayDir, 'herdr', 'sidebar-rules.toml');
+const layoutFile = (paths: Paths): string => path.join(paths.repoDir, 'content', 'herdr', 'sidebar.toml');
+const overlayFile = (paths: Paths): string => path.join(paths.overlayDir, 'herdr', 'sidebar-rules.toml');
 export const sidebarStateFile = (paths: Paths): string => path.join(paths.stateDir, 'herdr', 'sidebar.json');
 
 // ---------- the layout, the overlay ----------
@@ -103,7 +103,7 @@ export function parseOverlay(text: string): Overlay {
 }
 
 /** content/herdr/sidebar.toml and the overlay (null when there is none). Throws `<file>: line N: …`. */
-export function loadInputs(paths: Paths): { layout: Layout; overlay: Overlay | null } {
+function loadInputs(paths: Paths): { layout: Layout; overlay: Overlay | null } {
   const read = <T>(file: string, parse: (s: string) => T, optional: boolean): T | null => {
     let text: string;
     try {
@@ -377,7 +377,7 @@ export const callerFor = (ctx: { paths: Paths; herdrCaller?: HerdrCaller | null;
 
 export type ReloadResult = { status: 'applied' | 'partial' | 'failed' | 'no answer'; diagnostics: string[] };
 
-export async function reloadConfig(caller: HerdrCaller): Promise<ReloadResult> {
+async function reloadConfig(caller: HerdrCaller): Promise<ReloadResult> {
   const r = await caller.call('server.reload_config', {});
   if (!r.ok) return { status: 'no answer', diagnostics: r.error ? [r.error] : [] };
   const st = r.result?.status;
@@ -421,7 +421,7 @@ async function rollback(ctx: SidebarCtx, rec: JournalRecord, old: string, caller
   o.err(`sidebar: reloaded the old config: ${again.status}`);
 }
 
-export async function sidebarOn(ctx: SidebarCtx, dryRun: boolean): Promise<number> {
+async function sidebarOn(ctx: SidebarCtx, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const file = herdrConfigPath(paths);
   const refuse = (why: string[]): number => {
