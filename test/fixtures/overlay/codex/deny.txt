@@ -1,0 +1,2 @@
+# test overlay: work home only
+~/notes/vault/**

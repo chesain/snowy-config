@@ -1,0 +1,12 @@
+# Synthetic personal Codex config for snowy's Slice 11 tests; every value is invented.
+cli_auth_credentials_store = "file"
+model = "gpt-6.2-sol"
+
+[features]
+js_repl = false
+
+[projects."@HOME@"]
+trust_level = "trusted"
+
+[projects."@HOME@/code/gamma"]
+trust_level = "trusted"
