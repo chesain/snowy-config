@@ -11,13 +11,13 @@ import { sha256 } from '../core/jsonfile.ts';
 /** Runs `cc <args>`; throws (err.code ENOENT when cc is missing). Injectable for tests. */
 export type CcRunner = (args: string[]) => void;
 
-export const realCc: CcRunner = (args) => {
+const realCc: CcRunner = (args) => {
   execFileSync('cc', args, { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 };
 
 export type Built = { kind: 'c' | 'sh'; file: string; sha: string; note?: string };
 
-export const shimDir = (paths: Paths): string => path.join(path.dirname(paths.buildDir), 'shim');
+const shimDir = (paths: Paths): string => path.join(path.dirname(paths.buildDir), 'shim');
 
 /**
  * The client to install. The binary knows the snowy launcher and the node it was built with,

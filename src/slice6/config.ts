@@ -11,7 +11,7 @@ export type PaceMode = 'off' | 'on' | 'gate';
 
 export type Slice6Config = { vscode: boolean; autoOpen: boolean; paceguard: boolean; gate: boolean; mode: PaceMode };
 
-export function slice6ConfigFrom(data: any): Slice6Config {
+function slice6ConfigFrom(data: any): Slice6Config {
   const c = data && typeof data === 'object' && data.consumers && typeof data.consumers === 'object' ? data.consumers : {};
   const vscode = c.vscode === true;
   const paceguard = c.paceguard === true;

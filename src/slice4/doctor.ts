@@ -87,7 +87,7 @@ function codexTrust(paths: Paths, hooks: any): { trusted: number; known: boolean
 }
 
 /** Daemon-side latency from the event log: client events from the client's start stamp to the reply, http events receive to reply. */
-export function logLatency(paths: Paths, days: number, today: Date): PipelineStatus['latency'] {
+function logLatency(paths: Paths, days: number, today: Date): PipelineStatus['latency'] {
   const client: number[] = [];
   const http: number[] = [];
   const by: Record<string, number[]> = {};

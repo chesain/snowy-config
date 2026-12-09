@@ -25,7 +25,7 @@ export type Slice6Report = {
 };
 
 /** The installed version of Snowy Turns from ~/.vscode/extensions/extensions.json (null when absent). */
-export function installedFromManifest(paths: Paths): string | null {
+function installedFromManifest(paths: Paths): string | null {
   try {
     const list = JSON.parse(fs.readFileSync(path.join(paths.home, '.vscode', 'extensions', 'extensions.json'), 'utf8'));
     const e = Array.isArray(list) ? list.find((x: any) => String(x?.identifier?.id ?? '').toLowerCase() === EXTENSION_ID) : null;

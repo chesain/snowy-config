@@ -25,10 +25,10 @@ import type { Built, CcRunner } from './build.ts';
 export const FEATURE = 'pipeline';
 export const URL_PATTERN = 'http://127.0.0.1:*';
 /** env vars Claude may put into the http hook headers (terminal ids for the session tree) */
-export const HEADER_ENV = ['HERDR_PANE_ID', 'TMUX_PANE', 'ITERM_SESSION_ID'];
+const HEADER_ENV = ['HERDR_PANE_ID', 'TMUX_PANE', 'ITERM_SESSION_ID'];
 /** Claude http hooks give up after this many seconds (Slice 5's PreToolUse barrier waits ≤ 2 s) */
-export const HTTP_TIMEOUT = 5;
-export const COMMAND_TIMEOUT = 10;
+const HTTP_TIMEOUT = 5;
+const COMMAND_TIMEOUT = 10;
 /** Codex clamps SessionEnd and Interrupt hooks to at most 3 s (codex-rs/hooks/src/engine/discovery.rs) */
 const CODEX_SHORT = new Set(['SessionEnd', 'Interrupt']);
 
@@ -36,7 +36,7 @@ export type Slice4Ctx = Ctx & { cc?: CcRunner | null; env?: NodeJS.ProcessEnv };
 
 // ---------- the handlers snowy owns ----------
 
-export function claudeHandler(event: string, port: number, hookBin: string): any {
+function claudeHandler(event: string, port: number, hookBin: string): any {
   if (CLAUDE_COMMAND_EVENTS.includes(event)) return { type: 'command', command: hookBin, args: ['claude', event], timeout: COMMAND_TIMEOUT };
   return {
     type: 'http',
@@ -204,7 +204,7 @@ registerUndo('claude-pipeline', {
   },
 });
 
-export function codexTransform(hookBin: string): Transform {
+function codexTransform(hookBin: string): Transform {
   return (input) => {
     const data = clone(input);
     if (data.hooks !== undefined && (typeof data.hooks !== 'object' || Array.isArray(data.hooks) || data.hooks === null)) throw new Error('hooks.json "hooks" is not an object; snowy will not touch it');
@@ -293,7 +293,7 @@ export function managedConflicts(paths: Paths, port: number): PolicyConflict[] {
 
 // ---------- the switch ----------
 
-export function pipelineOn(ctx: Slice4Ctx, dryRun: boolean): number {
+function pipelineOn(ctx: Slice4Ctx, dryRun: boolean): number {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
   if (cfg.error) {

@@ -103,7 +103,7 @@ function blockEdit(ctx: Ctx, file: string, dryRun: boolean): void {
   );
 }
 
-export async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
+async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
   if (cfg.error) {

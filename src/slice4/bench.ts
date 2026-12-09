@@ -20,13 +20,13 @@ import { latency } from '../core/stats.ts';
 import type { Latency } from '../core/stats.ts';
 
 export const BENCH_THRESHOLD_MS = 50;
-export const FIXTURE_DIRS = { claude: 'claude-2.1.339', codex: 'codex-0.174.0' } as const;
+const FIXTURE_DIRS = { claude: 'claude-2.1.339', codex: 'codex-0.174.0' } as const;
 
 export type BenchResult = { n: number; client: 'c' | 'sh'; rows: { path: string; lat: Latency }[]; p95: number; threshold: number; ok: boolean; daemonStartMs: number; failures: number };
 
 type Job = { agent: 'claude' | 'codex'; event: string; body: string; via: 'http' | 'client' | 'client+sh' };
 
-export function loadFixtures(fixturesRoot: string): Job[] {
+function loadFixtures(fixturesRoot: string): Job[] {
   const jobs: Job[] = [];
   for (const agent of ['claude', 'codex'] as const) {
     const dir = path.join(fixturesRoot, FIXTURE_DIRS[agent]);

@@ -24,22 +24,22 @@ import { reloadDaemon } from '../daemon/control.ts';
 import type { PaceMode } from './config.ts';
 
 export const EXTENSION_ID = 'snowy.snowy-turns';
-export const VSCODE_FEATURE = 'vscode';
-export const PACE_FEATURE = 'paceguard';
+const VSCODE_FEATURE = 'vscode';
+const PACE_FEATURE = 'paceguard';
 
 /** Runs `code <args>` and returns stdout; throws on failure (err.code ENOENT: not installed). */
 export type CodeCli = (args: string[]) => string;
 
 export type Slice6Ctx = Ctx & { code?: CodeCli | null };
 
-export function codeCliFor(paths: Paths, injected: CodeCli | null | undefined): CodeCli | null {
+function codeCliFor(paths: Paths, injected: CodeCli | null | undefined): CodeCli | null {
   if (injected !== undefined) return injected;
   if (!paths.isRealHome) return null;
   return (args) => execFileSync('code', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
 }
 
 export const markerFile = (paths: Paths): string => path.join(paths.dataDir, 'vscode-extension.json');
-export const extensionDir = (paths: Paths): string => path.join(paths.repoDir, 'vscode');
+const extensionDir = (paths: Paths): string => path.join(paths.repoDir, 'vscode');
 
 /** The extension's version (vscode/package.json) and where `npm run package` puts its .vsix. */
 export function vsixInfo(paths: Paths): { version: string | null; file: string | null } {
@@ -53,7 +53,7 @@ export function vsixInfo(paths: Paths): { version: string | null; file: string |
 }
 
 /** `code --list-extensions --show-versions` → the installed version of Snowy Turns, or null. */
-export function installedVersion(run: CodeCli): string | null {
+function installedVersion(run: CodeCli): string | null {
   for (const line of run(['--list-extensions', '--show-versions']).split('\n')) {
     const m = line.trim().match(/^([^@\s]+)@(\S+)$/);
     if (m && m[1].toLowerCase() === EXTENSION_ID) return m[2];
@@ -69,7 +69,7 @@ function checkObject(data: any, key: string): void {
 
 // ---------- pipeline.json: consumers.vscode ----------
 
-export function vscodeConsumerTransform(createdDirs: string[]): Transform {
+function vscodeConsumerTransform(createdDirs: string[]): Transform {
   return (input) => {
     if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input))) throw new Error('pipeline.json is not a JSON object; snowy will not touch it');
     const data = clone(input) ?? {};
@@ -101,7 +101,7 @@ registerUndo('vscode-consumer', {
 
 // ---------- pipeline.json: consumers.paceguard and paceguard.gate ----------
 
-export function paceTransform(mode: 'on' | 'gate', createdDirs: string[]): Transform {
+function paceTransform(mode: 'on' | 'gate', createdDirs: string[]): Transform {
   return (input) => {
     if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input))) throw new Error('pipeline.json is not a JSON object; snowy will not touch it');
     const data = clone(input) ?? {};
@@ -240,7 +240,7 @@ function installExtension(ctx: Slice6Ctx, dryRun: boolean, strict: boolean): num
   return 0;
 }
 
-export async function vscodeOn(ctx: Slice6Ctx, dryRun: boolean, strict = true): Promise<number> {
+async function vscodeOn(ctx: Slice6Ctx, dryRun: boolean, strict = true): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
   if (cfg.error) {
