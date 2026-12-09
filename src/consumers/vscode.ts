@@ -10,14 +10,12 @@
 // open it on request. `"vscode": { "auto_open": false }` in pipeline.json turns opening off.
 //
 // `code` runs only when SNOWY_HOME is the real home (or a runner is injected: tests).
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { ServerResponse } from 'node:http';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import type { Paths } from '../core/paths.ts';
-import { ulid } from '../pipeline/event.ts';
-import { liveWindows, requestsDir } from '../tree/actions.ts';
+import { liveWindows, requestsDir, writeRevealRequest } from '../tree/actions.ts';
 import { recordListeners } from '../turns/record.ts';
 import type { TurnRecord } from '../turns/record.ts';
 import { readSlice6Config } from '../slice6/config.ts';
@@ -39,19 +37,6 @@ export function windowCovers(paths: Paths, worktree: string, nowMs: number): boo
   return liveWindows(paths, nowMs).some((w) => w.folders.includes(worktree));
 }
 
-export type RevealFrom = 'snowy tree' | 'snowy daemon' | 'snowy turns';
-
-/** A reveal request in Slice 8's format (src/tree/actions.ts), written whole with a rename. */
-export function writeRevealRequest(paths: Paths, rec: Pick<TurnRecord, 'agent' | 'session' | 'turn' | 'repo'>, record: string | null, from: RevealFrom, now: Date): string {
-  const dir = requestsDir(paths);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const req = { v: 1, id: ulid(now.getTime()), ts: now.toISOString(), kind: 'turn', agent: rec.agent, session: rec.session, turn: rec.turn, repo: { key: rec.repo.key, root: rec.repo.root, worktree: rec.repo.worktree }, record, from };
-  const file = path.join(dir, `${req.id}.json`);
-  const tmp = path.join(dir, `.${req.id}.json.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify(req) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, file);
-  return file;
-}
 
 export type VscodeStatus = { records: number; opened: number; covered: number; closedByUser: number; disabled: number; noRunner: number; errors: number; sessions: number; lastOpen: { at: string; worktree: string } | null };
 

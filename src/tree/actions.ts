@@ -88,8 +88,20 @@ export type RevealRequest = {
   turn: number;
   repo: { key: string; root: string; worktree: string };
   record: string | null;
-  from: 'snowy tree';
+  from: 'snowy tree' | 'snowy daemon' | 'snowy turns';
 };
+
+/** Write a reveal request whole: a hidden temp file (the extension skips dot files), then a rename. */
+export function writeRevealRequest(paths: Paths, rec: Pick<RevealRequest, 'agent' | 'session' | 'turn' | 'repo'>, record: string | null, from: RevealRequest['from'], now: Date): string {
+  const dir = requestsDir(paths);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const req: RevealRequest = { v: 1, id: ulid(now.getTime()), ts: now.toISOString(), kind: 'turn', agent: rec.agent, session: rec.session, turn: rec.turn, repo: { key: rec.repo.key, root: rec.repo.root, worktree: rec.repo.worktree }, record, from };
+  const file = path.join(dir, `${req.id}.json`);
+  const tmp = path.join(dir, `.${req.id}.json.${process.pid}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(req) + '\n', { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return file;
+}
 
 /** A heartbeat without a usable pid counts as alive (its age still decides). */
 const windowAlive = (pid: unknown): boolean => !Number.isInteger(pid) || (pid as number) <= 0 || pidAlive(pid as number);
@@ -143,13 +155,7 @@ export function turnToReview(s: SessionNode): { n: number; record: TurnInfo | nu
 /** Write a reveal request, then open VS Code on the worktree when no live window covers it. */
 export function revealTurn(paths: Paths, s: SessionNode, n: number, record: TurnInfo | null, r: Runners, now: Date): ActionResult {
   if (!s.repo) return { ok: false, message: 'this session is not in a git repo; there is no diff to open' };
-  const dir = requestsDir(paths);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const req: RevealRequest = { v: 1, id: ulid(now.getTime()), ts: now.toISOString(), kind: 'turn', agent: s.agent, session: s.id, turn: n, repo: { key: s.repo.key, root: s.repo.root, worktree: s.repo.worktree }, record: record?.record ?? null, from: 'snowy tree' };
-  const file = path.join(dir, `${req.id}.json`);
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(req) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeRevealRequest(paths, { agent: s.agent, session: s.id, turn: n, repo: s.repo }, record?.record ?? null, 'snowy tree', now);
   const covered = liveWindows(paths, now.getTime()).some((w) => windowCovers(w.folders, s.repo!));
   if (covered) return { ok: true, message: `asked VS Code to open t${n}` };
   if (!r.code) return { ok: true, message: `reveal request written for t${n}; no VS Code window has this repo (open it with: code ${shq(s.repo.worktree)})` };

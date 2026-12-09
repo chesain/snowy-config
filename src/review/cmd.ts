@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Output } from '../core/redact.ts';
+import { usage } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
 import type { Finding } from './finding.ts';
 import { formatFindings, invalidFinding, sortFindings, withDefaults } from './finding.ts';
@@ -21,12 +22,6 @@ import { scanHygiene } from '../scan/hygiene.ts';
 import type { ScanTools } from '../scan/tools.ts';
 
 export type ReviewCtx = { paths: Paths; env: NodeJS.ProcessEnv; cwd: string; now: Date; tools: ScanTools; /** --days when given */ days?: number };
-
-function usage(o: Output, msg: string): number {
-  o.err(`snowy: ${msg}`);
-  o.err('Run `snowy --help` for usage.');
-  return 2;
-}
 
 function onlyFlags(o: Output, flags: Set<string>, ok: string[], what: string): boolean {
   for (const f of flags) {

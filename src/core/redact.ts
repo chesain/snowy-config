@@ -53,3 +53,10 @@ export function makeOutput(write: (s: string) => void, writeErr: (s: string) => 
     err: (s) => writeErr(scrub(s) + '\n'),
   };
 }
+
+/** A usage error: the message, a pointer to --help, exit code 2. */
+export function usage(o: Output, msg: string): number {
+  o.err(`snowy: ${msg}`);
+  o.err('Run `snowy --help` for usage.');
+  return 2;
+}

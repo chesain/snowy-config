@@ -11,7 +11,8 @@ import type { GitRunner } from '../pipeline/repo.ts';
 import { realGit } from '../pipeline/repo.ts';
 import { listRecords } from '../turns/record.ts';
 import type { Runner } from '../tree/actions.ts';
-import { windowCovers, writeRevealRequest } from '../consumers/vscode.ts';
+import { writeRevealRequest } from '../tree/actions.ts';
+import { windowCovers } from '../consumers/vscode.ts';
 
 export async function reviewOpen(o: Output, paths: Paths, opts: { repo?: string; cwd: string; now: Date; code: Runner | null; git?: GitRunner }): Promise<number> {
   const dir = path.resolve(opts.cwd, opts.repo ?? '.');

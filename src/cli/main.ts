@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolvePaths } from '../core/paths.ts';
-import { collectSecrets, makeOutput } from '../core/redact.ts';
+import { collectSecrets, makeOutput, usage } from '../core/redact.ts';
 import type { Output } from '../core/redact.ts';
 import { formatDoctor, runDoctor } from '../slice1/doctor.ts';
 import { applySlice1, backupList, backupRestore, cleanupCcdeck, switchOff, switchOn, uninstall } from '../slice1/ops.ts';
@@ -230,12 +230,6 @@ function parse(argv: string[]): Parsed {
     } else p.args.push(a);
   }
   return p;
-}
-
-function usage(o: Output, msg: string): number {
-  o.err(`snowy: ${msg}`);
-  o.err('Run `snowy --help` for usage.');
-  return 2;
 }
 
 function allow(o: Output, p: Parsed, flags: string[]): boolean {
