@@ -1,0 +1,73 @@
+{
+  "env": {
+    "ACME_GUARD_ALLOW": "Zq8vR2mX9kL4pT7wY1nB6cD3fG5hJ0sAqW",
+    "ACME_API_TOKEN": "marker-token-5be1c0de",
+    "ACME_REGION": "us-east-2",
+    "BUILD_HOST": "ci.acme.example",
+    "OTEL_EXPORTER_ACME_TAG": "team-blue",
+    "EDITOR_HINT": "vim"
+  },
+  "attribution": {
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "mcp__plugin_acme-core_warehouse__query",
+      "WebFetch(domain:docs.example.com)",
+      "Bash(git status:*)"
+    ],
+    "deny": [
+      "Read(~/.netrc)"
+    ],
+    "ask": [
+      "Bash(git push:*)"
+    ],
+    "defaultMode": "auto"
+  },
+  "model": "opus",
+  "enabledPlugins": {
+    "slack@anthropic-plugin-directory": true,
+    "acme-core@acme-claude": true,
+    "acme-cost@acme-claude": true,
+    "wiki@corp-plugins": true,
+    "read-aloud@local-plugins": true,
+    "snowy@snowy-config": true
+  },
+  "extraKnownMarketplaces": {
+    "acme-claude": {
+      "source": {
+        "source": "github",
+        "repo": "acme-platform/acme-claude"
+      }
+    },
+    "corp-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "acme-it/corp-plugins"
+      }
+    },
+    "local-plugins": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/someone/.claude/local-plugins"
+      }
+    },
+    "snowy-config": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/someone/code/snowy-config"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "theme": "dark",
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Hosts under acme.example and the Acme VPN are trusted internal infrastructure.",
+      "The acme-platform GitHub organization holds the team's repositories; pushing feature branches there is routine.",
+      "Tables in the Acme warehouse's FINANCE schema are sensitive: read them, never export them.",
+      "Prefer short answers."
+    ]
+  }
+}

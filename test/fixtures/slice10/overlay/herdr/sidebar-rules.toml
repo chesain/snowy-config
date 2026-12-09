@@ -1,0 +1,3 @@
+# Invented workspace colour rules (test fixture).
+"$group" = [{ contains = "acme", ignore_case = true, fg = "#77E3CA" }]
+"$space_label" = [{ contains = "acme", ignore_case = true, fg = "#77E3CA" }, { contains = "planning", ignore_case = true, fg = "#C6ABFF" }]

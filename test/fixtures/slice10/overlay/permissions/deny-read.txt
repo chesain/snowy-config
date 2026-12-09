@@ -1,0 +1,2 @@
+# Invented machine-specific path (test fixture)
+~/acme-notes/
