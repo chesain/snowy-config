@@ -5,7 +5,7 @@
 //   codex-perms  a marked block above the first table of config.toml: default_permissions = "snowy"
 //                and [permissions.snowy] (extends :workspace, denies the agents' login files)
 //   codex-env    the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
-//                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (a prompt rule)
+//                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
 //   codex-trust  drops the [projects."<path>"] trust entries in content/codex/untrust.txt
 //   codex-stale  drops keys Codex no longer reads (features.js_repl) and hook trust whose hooks
 //                file is gone ([hooks.state."…"])

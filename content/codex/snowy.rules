@@ -1,12 +1,12 @@
 # snowy: generated from content/codex/snowy.rules by `snowy switch codex-env on`; do not edit.
 # Codex execpolicy rules (https://learn.chatgpt.com/codex/agent-configuration/rules).
-# `prompt` asks the configured approval reviewer before each run; Codex rules files
-# cannot ask for a human only ("prompt-user" is internal), so with
-# approvals_reviewer = "auto_review" the automatic reviewer decides.
+# `forbidden` blocks the command without asking anyone, so no approval (yours or the automatic
+# reviewer's) can print a full secret into a Codex session; Codex may show the justification
+# in its rejection message. The agent then asks you to run the reveal in your own shell.
 prefix_rule(
     pattern = ["snowy", "env", "--reveal"],
-    decision = "prompt",
-    justification = "Prints a full secret from a .env file; `snowy env` shows every key masked",
+    decision = "forbidden",
+    justification = "Prints a full secret from a .env file. Ask the user to run it in their own shell; `snowy env` shows every key masked",
     match = ["snowy env --reveal API_KEY", "snowy env --reveal API_KEY --file .env.local"],
     not_match = ["snowy env", "snowy env .env.local"],
 )

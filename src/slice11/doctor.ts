@@ -109,7 +109,7 @@ export function formatSlice11(r: Slice11Status | { error: string }, paths: Paths
     }
     out.push(`  ${h.kind} home ${h.dir}:`);
     out.push(`    permission profile: ${h.perms}${h.perms === 'on' ? ` (default_permissions = "snowy"; denies ${h.deny.join(', ')})` : ''}`);
-    out.push(`    .env: rules/snowy.rules ${h.rules}; snowy PreToolUse hook ${h.preToolHook ? 'in hooks.json' : 'not in hooks.json (the .env guard does not run here)'}`);
+    out.push(`    .env: rules/snowy.rules ${h.rules}${h.rules === 'current' ? ' (forbids `snowy env --reveal`)' : ''}; snowy PreToolUse hook ${h.preToolHook ? 'in hooks.json' : 'not in hooks.json (the .env guard does not run here)'}`);
     out.push(`    trust: ${h.trust.keep.length} trusted ${h.trust.keep.length === 1 ? 'entry stays' : 'entries stay'}${h.trust.drop.length ? `; to drop: ${h.trust.drop.join(', ')}` : ''}`);
     out.push(`    stale keys: ${h.stale.length ? h.stale.join(', ') : 'none'}`);
     out.push(`    status line and notifications: ${h.ui}`);

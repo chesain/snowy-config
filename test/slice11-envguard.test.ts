@@ -59,7 +59,7 @@ const CASES: [string, boolean][] = [
   ['snowy env .env.local', false],
   [`${REVEAL} API_KEY`, false],
   [`/Users/dev/.local/bin/${REVEAL} API_KEY --file .env.local`, false],
-  // a reveal written so the Codex prompt rule would not match it
+  // a reveal written so the Codex rule that forbids it would not match it: the guard denies it
   ['snowy env --file .env.local --reveal API_KEY', true],
   [`FOO=1 ${REVEAL} API_KEY`, true],
   [`~/.local/bin/${REVEAL} API_KEY`, true],
@@ -93,7 +93,10 @@ test('the deny reason points to snowy env and names the file, never its contents
   const r = reason(check('cat .env.local', NAMES)!);
   assert.match(r, /snowy env/);
   assert.match(r, /\.env\.local/);
-  assert.match(reason(check('snowy env --file x --reveal K', NAMES)!), /--reveal KEY \[--file F\]/);
+  const rv = reason(check('snowy env --file x --reveal K', NAMES)!);
+  assert.match(rv, /--reveal KEY \[--file F\]/);
+  assert.match(rv, /in their own shell/, 'Codex forbids the reveal, so the agent asks the user to run it');
+  assert.doesNotMatch(r + rv, /approval|asks before/);
 });
 
 test('commandOf reads Codex Bash input only', () => {

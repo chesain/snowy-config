@@ -132,7 +132,7 @@ Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of t
   snowy gc [--all] [--dry-run] [--json]       drop snapshots 30 days after the turn or 7 after review;
                                               --all: every refs/snowy/* ref and every turn record
   snowy env [file…] [--json]                  every key of the repo's .env files, secrets masked
-  snowy env --reveal KEY [--file F]           print one full value (Claude asks you first)
+  snowy env --reveal KEY [--file F]           print one full value (Claude asks you first; Codex refuses it)
 
 Slice 6, VS Code review extension and pace guard:
   snowy switch vscode on|off [--dry-run]      install the Snowy Turns extension (code --install-extension
@@ -186,7 +186,7 @@ Slice 11, Codex parity and the personal home (each piece covers both Codex homes
   codex-perms        default_permissions = "snowy" and [permissions.snowy] in config.toml: the
                      :workspace sandbox with the agents' login files unreadable (content/codex/deny.txt)
   codex-env          the envguard consumer (Codex PreToolUse: direct .env reads point to \`snowy env\`)
-                     and rules/snowy.rules (a prompt rule before a full value is revealed)
+                     and rules/snowy.rules (forbids \`snowy env --reveal\`: you run it in your own shell)
   codex-trust        drop the [projects] trust entries in content/codex/untrust.txt (~ and ~/code)
   codex-stale        drop keys Codex no longer reads (features.js_repl) and stale [hooks.state] trust
   codex-ui           [tui] status_line and notifications from content/codex/tui.toml

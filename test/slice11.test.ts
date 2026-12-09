@@ -194,6 +194,7 @@ test('doctor shows each piece per home, before and after', async () => {
   const text = (await run11(home, ['doctor'])).out;
   assert.match(text, /Slice 11, Codex parity and the personal home:/);
   assert.match(text, /permission profile: on \(default_permissions = "snowy"; denies ~\/.codex\*\/auth.json/);
+  assert.match(text, /\.env: rules\/snowy\.rules current \(forbids `snowy env --reveal`\)/);
   // a checkout without content/codex (the fixture repo) still gets a doctor report
   const plain = await run(home, ['doctor']);
   assert.equal(plain.code, 0);
@@ -220,7 +221,7 @@ test('Codex loads both generated configs, and refuses a profile it cannot compil
   assert.match(bad.stderr + bad.stdout, /must be absolute/);
 });
 
-test('Codex rules: snowy.rules asks before a full value is revealed and leaves plain snowy env alone', { skip: !codexThere && 'codex is not installed' }, () => {
+test('Codex rules: snowy.rules forbids revealing a full value and leaves plain snowy env alone', { skip: !codexThere && 'codex is not installed' }, () => {
   const rules = path.join(ROOT, 'content', 'codex', 'snowy.rules');
   const check = (argv: string[]) => {
     const r = spawnSync('codex', ['execpolicy', 'check', '--resolve-host-executables', '--rules', rules, '--', ...argv], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
@@ -228,8 +229,15 @@ test('Codex rules: snowy.rules asks before a full value is revealed and leaves p
     return JSON.parse(r.stdout);
   };
   const reveal = ['snowy', 'env', '--reveal', 'API_KEY'];
-  assert.equal(check(reveal).decision, 'prompt');
-  assert.equal(check(['/opt/tools/snowy', ...reveal.slice(1), '--file', '.env.local']).decision, 'prompt');
+  // the file loads, so its match / not_match examples held (Codex validates them at load time)
+  assert.equal(check(reveal).decision, 'forbidden');
+  assert.equal(check(['/opt/tools/snowy', ...reveal.slice(1), '--file', '.env.local']).decision, 'forbidden');
+  assert.match(JSON.stringify(check(reveal)), /run it in their own shell/, 'the justification says where to run it');
   assert.equal(check(['snowy', 'env']).decision, undefined);
   assert.equal(check(['snowy', 'env', '.env.local']).decision, undefined);
+  // the example check is real: a match example the pattern misses stops the file from loading
+  const broken = path.join(tempDir('codex-rules-bad-'), 'snowy.rules');
+  fs.writeFileSync(broken, read(rules).replace('match = ["snowy env --reveal API_KEY"', 'match = ["snowy env API_KEY"'));
+  const bad = spawnSync('codex', ['execpolicy', 'check', '--rules', broken, '--', 'snowy', 'env'], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0, 'a wrong match example fails to load');
 });
