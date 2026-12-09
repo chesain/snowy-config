@@ -13,6 +13,8 @@ import { herdrConfigPath } from '../slice7/config.ts';
 import type { Owner, RadarState } from './sidebar.ts';
 import { SNOWY_BLOCK, callerFor, radarState, sidebarOwner, sidebarStateFile } from './sidebar.ts';
 import { isTable, parseToml, toTable } from './sidetoml.ts';
+import { radarOrder, treeLayoutOn } from './sideview.ts';
+import type { RadarOrder } from './sideview.ts';
 
 const SNOWY_TOKENS = ['snowy_kind', 'snowy_busy', 'snowy_unrev'];
 
@@ -25,6 +27,8 @@ export type SidebarStatus = {
   radar: RadarState;
   marks: { kind: 'logos' | 'glyphs'; why: string };
   reload: { at: string; action: string; status: string; diagnostics: string[] } | null;
+  /** Slice 8d: snowy's tree layout in herdr's config, and herdr-radar's own order (its flag file) */
+  order: { tree: boolean; radar: RadarOrder };
   /** live agent panes; null when herdr was not asked (trial home) or did not answer */
   panes: PaneTokens[] | null;
   paneError: string | null;
@@ -85,12 +89,15 @@ export async function sidebarStatus(paths: Paths, opts: { herdrCaller?: HerdrCal
   const miss = (panes ?? []).filter((p) => p.missing);
   if (owner === 'snowy' && miss.length && radar.daemon === 'running')
     warnings.push(`herdr-radar's tokens are missing on ${miss.length} of ${panes!.length} agent pane${panes!.length === 1 ? '' : 's'} (${miss.map((p) => p.pane).join(', ')}): if herdr-radar was updated, run \`snowy switch sidebar off\`, let it rewrite its block, then \`snowy switch sidebar on\``);
+  const order = { tree: treeLayoutOn(paths), radar: radarOrder(paths) };
+  if (owner === 'snowy' && !order.tree) warnings.push("snowy's sidebar block is Slice 8c's (no session tree rows): run `snowy switch sidebar off`, then `on`");
+  if (owner === 'snowy' && order.tree && order.radar !== 'off') warnings.push(`herdr-radar's order is ${order.radar}: it sets its own order every 15 s, over snowy's; run \`snowy switch sidebar off\`, then \`on\``);
   if (reload && reload.status !== 'applied') warnings.push(`herdr's last reload (${reload.action}) answered ${reload.status}${reload.diagnostics.length ? `: ${reload.diagnostics.join('; ')}` : ''}`);
-  return { file, exists: text !== null, owner, radar, marks: { kind: m.kind, why: m.why }, reload, panes, paneError, warnings };
+  return { file, exists: text !== null, owner, radar, marks: { kind: m.kind, why: m.why }, reload, order, panes, paneError, warnings };
 }
 
 export function formatSidebar(s: SidebarStatus, paths: Paths): string[] {
-  const out = ['', 'Sidebar (Slice 8c)'];
+  const out = ['', 'Sidebar (Slices 8c, 8d)'];
   if (!s.exists) out.push(`  herdr config: ${tilde(s.file, paths)} not found`);
   else
     out.push(
@@ -99,6 +106,7 @@ export function formatSidebar(s: SidebarStatus, paths: Paths): string[] {
   const r = s.radar;
   out.push(`  herdr-radar: ${r.installed ? `installed${r.enabled === false ? ', DISABLED' : ''}, daemon ${r.daemon === 'running' ? `running (pid ${r.pid})` : r.daemon}` : 'not installed'}`);
   out.push(`  last reload: ${s.reload ? `${s.reload.status} (${s.reload.action}, ${s.reload.at})` : 'none recorded'}`);
+  out.push(`  agent order: ${s.order.tree ? "snowy's session tree (its daemon sets it on start and after a herdr restart)" : 'not snowy\'s'}; herdr-radar's order: ${s.order.radar}`);
   if (s.panes) out.push(`  agent panes: ${s.panes.length ? s.panes.map((p) => `${p.pane} ${p.agent}${p.snowy.length ? ` ${p.snowy.join(' ')}` : ''}`).join('; ') : 'none'}`);
   else out.push(`  agent panes: ${s.paneError ? `herdr did not answer (${s.paneError})` : 'herdr not asked (herdr is never called outside the real home)'}`);
   out.push(`  tree marks: ${s.marks.kind === 'logos' ? 'Claude and Codex logos' : '◆ Claude · ◇ Codex · ◈ other'} (${s.marks.why})`);

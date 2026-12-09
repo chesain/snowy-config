@@ -165,10 +165,12 @@ Slice 8, session tree:
   snowy switch tree on|off [--dry-run]        sessions consumer on, herdr plugin linked, herdr's
                                               prefix+d key and tab-bar summary moved from agent-board
   snowy apply slice8 [--dry-run]              the same as \`snowy switch tree on\`
-  snowy switch sidebar on|off [--dry-run]     snowy's markers in herdr's sidebar rows (⋯N running
-                                              subagents, ●N unreviewed turns, ⑂ fork): herdr-radar's
+  snowy switch sidebar on|off [--dry-run]     the session tree in herdr's Agents list: running
+                                              subagents and a turn line under each session, forks
+                                              under their parents, in snowy's order: herdr-radar's
                                               sidebar block becomes snowy's, checked, then reloaded
-                                              (rolled back unless herdr says applied); needs herdr-radar
+                                              (rolled back unless herdr says applied); herdr-radar's
+                                              own order goes off; needs herdr-radar
 
 Slice 9, one source of truth (content/ generates each agent's native files):
   snowy sync [--dry-run] [--rebuild] [--replace a,b]

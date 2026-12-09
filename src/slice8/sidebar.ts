@@ -4,7 +4,10 @@
 // write: herdr-radar's sidebar block (only the text between its markers) becomes a
 // `# >>> snowy sidebar` block in the same spot, with the same tables cell for cell, today's dark
 // styles (content/herdr/sidebar.toml), the workspace colour rules from the private overlay, and
-// snowy's cells ($snowy_kind, $snowy_busy, $snowy_unrev) on each agent layout's title row.
+// snowy's cells on each agent layout's title row. Slice 8d adds the tree under each session row
+// (child rows after the title row, a fork's corner in front of its logo, snowy's own gap), sets
+// herdr-radar's order to `off` (its flag file, journaled with the config edit) and puts snowy's
+// order on herdr's Agents list (src/slice8/sideview.ts); `off` undoes both and releases the order.
 // herdr-radar's daemon keeps publishing its tokens and ordering; with these tables declared outside
 // its markers it removes only its own block and refuses to reinstall it (its lib/managed-config.js,
 // foreignTables and refusal).
@@ -36,7 +39,7 @@ import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { herdrConfigPath } from '../slice7/config.ts';
 import { RADAR_ID } from '../tree/marks.ts';
 import { emitKey, emitRows, emitValue, isTable, parseToml, toTable } from './sidetoml.ts';
-import { SNOWY_BLOCK } from './sideview.ts';
+import { SNOWY_BLOCK, TREE_CELL, clearView, radarOrder, radarOrderFile, setView } from './sideview.ts';
 import type { TomlTable, TomlValue } from './sidetoml.ts';
 
 export const FEATURE = 'sidebar';
@@ -68,7 +71,20 @@ export const sidebarStateFile = (paths: Paths): string => path.join(paths.stateD
 // ---------- the layout, the overlay ----------
 
 export type Style = { fg?: string; bold?: boolean; dim?: boolean };
-export type Layout = { before: string; workspaceTokens: string[]; cells: TomlTable[]; style: Record<string, Style>; byAgent: Record<string, Record<string, Style>> };
+export type Layout = {
+  before: string;
+  workspaceTokens: string[];
+  /** before the title row's first `before` cell */
+  cells: TomlTable[];
+  /** at the start of the title row (Slice 8d: a fork's corner) */
+  lead: TomlTable[];
+  /** right after the title row (Slice 8d: the tree under the session) */
+  childRows: TomlTable[][];
+  /** herdr-radar's tokens swapped for snowy's in the agent layouts */
+  rename: Record<string, string>;
+  style: Record<string, Style>;
+  byAgent: Record<string, Record<string, Style>>;
+};
 export type Overlay = Record<string, TomlTable[]>;
 
 const styleOf = (t: TomlValue): Style => {
@@ -91,7 +107,16 @@ export function parseLayout(text: string): Layout {
     if (k !== 'by_agent') style[k] = styleOf(v);
     else if (isTable(v)) for (const [a, m] of Object.entries(v)) byAgent[a] = Object.fromEntries(Object.entries(isTable(m) ? m : {}).map(([tok, s]) => [tok, styleOf(s)]));
   }
-  return { before: sn.before, workspaceTokens: ws, cells: sn.cells as TomlTable[], style, byAgent };
+  const tables = (v: TomlValue | undefined, what: string): TomlTable[] => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || !v.every(isTable)) throw new Error(`[snowy] ${what} must be a list of cells`);
+    return v as TomlTable[];
+  };
+  if (sn.child_rows !== undefined && !Array.isArray(sn.child_rows)) throw new Error('[snowy] child_rows must be a list of rows');
+  const childRows = Array.isArray(sn.child_rows) ? sn.child_rows.map((r) => tables(r, 'child_rows rows')) : [];
+  const rename: Record<string, string> = {};
+  for (const [k, v] of Object.entries(isTable(sn.rename) ? sn.rename : {})) if (typeof v === 'string') rename[k] = v;
+  return { before: sn.before, workspaceTokens: ws, cells: sn.cells as TomlTable[], lead: tables(sn.lead, 'lead'), childRows, rename, style, byAgent };
 }
 
 export function parseOverlay(text: string): Overlay {
@@ -200,16 +225,26 @@ function restyle(c: TomlValue, style: Record<string, Style>, layout: Layout, ove
   return Object.keys(out).length === 1 ? tok : out;
 }
 
-/** A layout's rows restyled, snowy's cells before the first `before` cell (agent layouts). */
+/** One of herdr-radar's cells under snowy's name ([snowy.rename]), its style kept. */
+function renamed(c: TomlValue, rename: Record<string, string>): TomlValue {
+  const tok = tokenOf(c);
+  const to = tok === null ? undefined : rename[tok];
+  if (to === undefined) return c;
+  return isTable(c) ? { ...c, token: to } : to;
+}
+
+/** A layout's rows restyled; in agent layouts, snowy's cells on the title row and its rows after it. */
 function layoutRows(where: string, rows: TomlValue, style: Record<string, Style>, layout: Layout, overlay: Overlay | null, insert: boolean): TomlValue[] {
   if (!Array.isArray(rows)) throw new Error(`${where}: no list of rows in herdr-radar's block`);
-  const out = rows.map((row) => (Array.isArray(row) ? row.map((c) => restyle(c, style, layout, overlay)) : row));
+  const out = rows.map((row) => (Array.isArray(row) ? row.map((c) => restyle(insert ? renamed(c, layout.rename) : c, style, layout, overlay)) : row));
   if (!insert) return out;
-  for (const row of out) {
+  for (const [i, row] of out.entries()) {
     if (!Array.isArray(row)) continue;
     const at = row.findIndex((c) => tokenOf(c)?.startsWith(layout.before));
     if (at < 0) continue;
     row.splice(at, 0, ...layout.cells.map((c) => ({ ...c })));
+    row.unshift(...layout.lead.map((c) => ({ ...c })));
+    out.splice(i + 1, 0, ...layout.childRows.map((r) => r.map((c) => ({ ...c }))));
     return out;
   }
   throw new Error(`${where}: no ${layout.before}… cell to put snowy's cells before (herdr-radar's layout changed?)`);
@@ -235,8 +270,8 @@ export function buildBlock(radarText: string, layout: Layout, overlay: Overlay |
   if (isTable(sb.spaces) && sb.spaces.rows !== undefined) sb.spaces.rows = layoutRows('spaces.rows', sb.spaces.rows, layout.style, layout, overlay, false);
   const lines = [
     SNOWY_BLOCK.begin,
-    '# Written by `snowy switch sidebar on` (Slice 8c): herdr-radar\'s sidebar layout, cell for cell, with',
-    "# snowy's cells and dark styles (content/herdr/sidebar.toml). `snowy switch sidebar off` puts herdr-radar's block back.",
+    '# Written by `snowy switch sidebar on` (Slices 8c, 8d): herdr-radar\'s sidebar layout, cell for cell, with',
+    "# snowy's cells, the session tree's rows and dark styles (content/herdr/sidebar.toml). `snowy switch sidebar off` puts herdr-radar's block back.",
   ];
   sections.slice(1).forEach((s, i) => {
     if (i) lines.push('');
@@ -323,6 +358,16 @@ export function revertSidebar(text: string, saved: { radar: string }): { text: s
 
 registerUndo('herdr-sidebar', {
   text: (text, rec) => revertSidebar(text, rec.details),
+});
+
+/** `off` for herdr-radar's order flag changed since: put its old value back only while it still says off. */
+export function revertRadarOrder(text: string, saved: { before: string | null }): { text: string | null; note: string } {
+  if (text.trim() !== 'off') return { text, note: `herdr-radar's order was changed since (now ${JSON.stringify(text.trim())}); left as is` };
+  return { text: saved.before, note: saved.before === null ? "herdr-radar's order flag removed (its default order)" : "herdr-radar's order put back" };
+}
+
+registerUndo('herdr-radar-order', {
+  text: (text, rec) => revertRadarOrder(text, rec.details),
 });
 
 // ---------- herdr-radar, herdr ----------
@@ -437,7 +482,9 @@ async function sidebarOn(ctx: SidebarCtx, dryRun: boolean): Promise<number> {
   } catch {
     return refuse([`${tilde(file, paths)} not found (herdr not set up)`]);
   }
-  if (findBlock(text, SNOWY_BLOCK).state === 'present' && findBlock(text, RADAR_BLOCK).state === 'absent') {
+  const mine = findBlock(text, SNOWY_BLOCK);
+  if (mine.state === 'present' && findBlock(text, RADAR_BLOCK).state === 'absent') {
+    if (!mine.text.includes(`"${TREE_CELL}"`)) return refuse(["snowy's sidebar block in config.toml is Slice 8c's (no session tree rows): run `snowy switch sidebar off`, then `on`"]);
     o.out('sidebar: already on (snowy\'s block is in config.toml); to rebuild it, run `snowy switch sidebar off`, then `on`');
     return 0;
   }
@@ -461,40 +508,72 @@ async function sidebarOn(ctx: SidebarCtx, dryRun: boolean): Promise<number> {
     FEATURE,
     (t) => {
       if (t !== text) throw new Error(`${tilde(file, paths)} changed while snowy was reading it; nothing written`);
-      return { text: plan.next, details: { part: 'herdr-sidebar', radar: plan.radar, block: plan.block, what: "herdr-radar's sidebar block → snowy's" }, summary: [`sidebar: ${tilde(file, paths)}: herdr-radar's sidebar block → snowy's block (same tables, plus $snowy_kind, $snowy_busy, $snowy_unrev on each title row)`] };
+      return { text: plan.next, details: { part: 'herdr-sidebar', radar: plan.radar, block: plan.block, what: "herdr-radar's sidebar block → snowy's" }, summary: [`sidebar: ${tilde(file, paths)}: herdr-radar's sidebar block → snowy's block (same tables, plus snowy's cells on each title row and the session tree's rows under it)`] };
     },
     dryRun,
   );
-  if (!rec) return 0;
-  const caller = callerFor(ctx);
-  if (!caller) {
-    o.out('sidebar: herdr not reloaded (herdr is never called outside the real home)');
+  if (dryRun) {
+    radarOrderOff(ctx, true);
+    o.out("sidebar: would put snowy's order on herdr's Agents list (agent.view.set, source snowy: workspaces in herdr's order, then each session's tree)");
     return 0;
   }
+  if (!rec) return 0;
+  const caller = callerFor(ctx);
   try {
-    const r = await reloadConfig(caller);
-    saveReload(ctx, 'on', r);
-    if (r.status === 'applied') {
+    if (caller) {
+      const r = await reloadConfig(caller);
+      saveReload(ctx, 'on', r);
+      if (r.status !== 'applied') {
+        await rollback(ctx, rec, text, caller, r);
+        return 1;
+      }
       o.out('sidebar: herdr reloaded its config: applied');
+    } else o.out('sidebar: herdr not reloaded (herdr is never called outside the real home)');
+    radarOrderOff(ctx, false);
+    if (!caller) {
+      o.out("sidebar: herdr's agent order not set (herdr is never called outside the real home)");
       return 0;
     }
-    await rollback(ctx, rec, text, caller, r);
-    return 1;
+    const v = await setView(caller);
+    if (v.ok) o.out("sidebar: herdr's Agents list now in snowy's order (workspaces in herdr's order, then each session's tree)");
+    else o.err(`warning: sidebar: herdr did not take snowy's order (${v.error ?? 'no answer'}); snowy's daemon sets it when it starts or herdr restarts`);
+    return 0;
   } finally {
-    if (ctx.herdrCaller === undefined) caller.close?.();
+    if (caller && ctx.herdrCaller === undefined) caller.close?.();
   }
 }
 
-/** After `off` or `snowy uninstall` put herdr-radar's block back: reload, and say how it went. */
+/** herdr-radar's order → off (its flag file), journaled with the sidebar piece: it then never sets or clears the list's order. */
+function radarOrderOff(ctx: SidebarCtx, dryRun: boolean): void {
+  const file = radarOrderFile(ctx.paths);
+  editText(
+    ctx,
+    file,
+    FEATURE,
+    (t) => {
+      if (t?.trim() === 'off') return null;
+      const was = t === null ? 'grouped (its default; no flag file)' : JSON.stringify(t.trim());
+      return { text: 'off', details: { part: 'herdr-radar-order', before: t, what: "herdr-radar's order → off" }, summary: [`sidebar: ${tilde(file, ctx.paths)}: herdr-radar's order ${was} → off (snowy orders the Agents list; herdr-radar keeps drawing its rows)`] };
+    },
+    dryRun,
+  );
+}
+
+/** After `off` or `snowy uninstall` put herdr-radar's block back: reload, release snowy's order, and say how it went. */
 export async function reloadAfterOff(ctx: SidebarCtx): Promise<void> {
-  if (!fs.existsSync(herdrConfigPath(ctx.paths))) return;
   const caller = callerFor(ctx);
   if (!caller) return;
   try {
-    const r = await reloadConfig(caller);
-    saveReload(ctx, 'off', r);
-    if (r.status === 'applied') ctx.o.out('sidebar: herdr reloaded its config: applied');
-    else ctx.o.err(`warning: sidebar: herdr's reload answered ${r.status}${r.diagnostics.length ? `: ${r.diagnostics.join('; ')}` : ''}; run \`herdr server reload-config\``);
+    if (fs.existsSync(herdrConfigPath(ctx.paths))) {
+      const r = await reloadConfig(caller);
+      saveReload(ctx, 'off', r);
+      if (r.status === 'applied') ctx.o.out('sidebar: herdr reloaded its config: applied');
+      else ctx.o.err(`warning: sidebar: herdr's reload answered ${r.status}${r.diagnostics.length ? `: ${r.diagnostics.join('; ')}` : ''}; run \`herdr server reload-config\``);
+    }
+    // only snowy's view goes (herdr clears a view only for its own source); herdr-radar re-sets its own within 15 s
+    const v = await clearView(caller);
+    if (v.ok) ctx.o.out(`sidebar: snowy's order released${radarOrder(ctx.paths) === 'off' ? " (herdr's own order now)" : " (herdr-radar puts its order back within 15 s)"}`);
+    else ctx.o.err(`warning: sidebar: herdr did not release snowy's order (${v.error ?? 'no answer'}); it goes with herdr's next restart`);
   } finally {
     if (ctx.herdrCaller === undefined) caller.close?.();
   }
@@ -508,5 +587,6 @@ export async function sidebarSwitch(ctx: SidebarCtx, on: boolean, dryRun: boolea
   const had = sidebarActive(ctx.paths);
   const code = switchOff(ctx, FEATURE, dryRun);
   if (had && !dryRun) await reloadAfterOff(ctx);
+  if (had && dryRun) ctx.o.out("sidebar: would release snowy's order on herdr's Agents list (agent.view.clear, source snowy)");
   return code;
 }
