@@ -6,7 +6,7 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { markedBlockState } from '../slice1/envmask.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState, sockRequest } from '../daemon/control.ts';
+import { daemonState, probeConsumer } from '../daemon/control.ts';
 import type { GitExec } from '../git/exec.ts';
 import { gitExec } from '../git/exec.ts';
 import { REF_PREFIX, listRefs, snowyDiskUsage } from '../git/snapshot.ts';
@@ -46,16 +46,9 @@ export async function turnsStatus(paths: Paths, opts: { days: number; now: Date;
   const sw = Object.hasOwn(cfg.consumers, 'turns') ? cfg.consumers.turns : null;
   const st = await daemonState(paths);
   const daemon: TurnsStatusReport['daemon'] = { state: st.state, enabled: null };
-  const c = st.health?.consumers?.find((x: any) => x.name === 'turns');
+  const { c, live } = await probeConsumer(paths, st, 'turns', '/v1/turns');
   if (c) Object.assign(daemon, { enabled: c.enabled, handled: c.handled, dropped: c.dropped, errors: c.errors });
-  if (c?.enabled) {
-    try {
-      const r = await sockRequest(paths, 'GET', '/v1/turns', undefined, {}, 1500);
-      if (r.status === 200) daemon.live = JSON.parse(r.body);
-    } catch {
-      /* not answering */
-    }
-  }
+  if (live !== undefined) daemon.live = live;
   const codexFile = fs.existsSync(paths.codexDir) ? codexInstructions(paths) : null;
   const since = opts.now.getTime() - opts.days * 86_400_000;
   const log = readSnapLog(paths).filter((e) => Date.parse(e.ts) >= since);

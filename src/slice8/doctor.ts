@@ -4,8 +4,7 @@
 import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState, sockRequest } from '../daemon/control.ts';
+import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import { loadTree } from '../tree/data.ts';
 import { visibleSessions } from '../tree/model.ts';
 import { herdrConfigState } from './herdrconf.ts';
@@ -22,18 +21,7 @@ export type TreeStatus = {
 };
 
 export async function treeStatus(paths: Paths, now: Date): Promise<TreeStatus> {
-  const cfg = readPipelineConfig(paths);
-  const st = await daemonState(paths);
-  const c = st.health?.consumers?.find((x: any) => x.name === 'sessions');
-  let health: any = null;
-  if (c?.enabled) {
-    try {
-      const r = await sockRequest(paths, 'GET', '/v1/tree/health', undefined, {}, 1500);
-      if (r.status === 200) health = JSON.parse(r.body);
-    } catch {
-      /* not answering */
-    }
-  }
+  const { c: consumer, live: health } = await consumerState(paths, 'sessions', await daemonState(paths), '/v1/tree/health');
   const loaded = await loadTree(paths, now);
   const live: Record<string, number> = {};
   let needs = 0;
@@ -52,7 +40,7 @@ export async function treeStatus(paths: Paths, now: Date): Promise<TreeStatus> {
   }
   const conf = herdrConfigState(text);
   return {
-    consumer: { config: cfg.consumers.sessions ?? null, daemon: st.state, enabled: c ? !!c.enabled : null, handled: c?.handled ?? 0, dropped: c?.dropped ?? 0, errors: c?.errors ?? 0 },
+    consumer: consumer as TreeStatus['consumer'],
     source: loaded.from,
     live,
     needs,
@@ -64,7 +52,7 @@ export async function treeStatus(paths: Paths, now: Date): Promise<TreeStatus> {
 
 export function formatTree(s: TreeStatus, paths: Paths): string[] {
   const out = ['', 'Session tree (Slice 8)'];
-  const sw = s.consumer.config === true ? 'on' : s.consumer.config === false ? 'off' : 'off (default)';
+  const sw = switchText(s.consumer.config);
   const inDaemon = s.consumer.daemon !== 'running' ? `daemon ${s.consumer.daemon}` : s.consumer.enabled ? `running: handled ${s.consumer.handled}, dropped ${s.consumer.dropped}, errors ${s.consumer.errors}` : 'not loaded in the running daemon (run `snowy daemon restart`)';
   out.push(`  sessions consumer: ${sw} in pipeline.json; ${inDaemon}`);
   const agents = Object.entries(s.live);

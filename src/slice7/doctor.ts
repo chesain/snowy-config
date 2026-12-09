@@ -4,35 +4,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
-import { readPipelineConfig } from '../daemon/config.ts';
-import { daemonState, sockRequest } from '../daemon/control.ts';
+import { consumerState, daemonState, switchText as sw } from '../daemon/control.ts';
+import type { ConsumerState } from '../daemon/control.ts';
 import { readHerdrState } from '../consumers/herdr-state.ts';
 import type { Decision } from '../consumers/notify.ts';
 import type { NotifySettings, ToastDelivery } from './config.ts';
 import { herdrStateFile, herdrToastDelivery, notifyLogDir, readNotifySettings } from './config.ts';
 
-type ConsumerState = { config: boolean | null; daemon: string; enabled: boolean | null; handled: number; dropped: number; errors: number };
 type PaneView = { pane: string; agent: string; state: string; mode: string; identity: string | null };
 
 export type Slice7Status = {
   herdr: ConsumerState & { from: 'daemon' | 'state-file'; panes: PaneView[]; live: any | null };
   notify: ConsumerState & { settings: NotifySettings; toast: ToastDelivery; day: { sent: number; via: Record<string, number>; suppressed: Record<string, number> }; live: any | null };
 };
-
-async function consumerState(paths: Paths, name: string, st: Awaited<ReturnType<typeof daemonState>>, route: string): Promise<{ c: ConsumerState; live: any | null }> {
-  const cfg = readPipelineConfig(paths);
-  const c = st.health?.consumers?.find((x: any) => x.name === name);
-  let live: any = null;
-  if (c?.enabled) {
-    try {
-      const r = await sockRequest(paths, 'GET', route, undefined, {}, 1500);
-      if (r.status === 200) live = JSON.parse(r.body);
-    } catch {
-      /* not answering */
-    }
-  }
-  return { c: { config: Object.hasOwn(cfg.consumers, name) ? cfg.consumers[name] : null, daemon: st.state, enabled: c ? !!c.enabled : null, handled: c?.handled ?? 0, dropped: c?.dropped ?? 0, errors: c?.errors ?? 0 }, live };
-}
 
 /** Notification decisions from the log since `since` (today's and yesterday's files). */
 export function readDecisions(paths: Paths, since: Date): Decision[] {
@@ -77,7 +61,6 @@ export async function slice7Status(paths: Paths, now: Date): Promise<Slice7Statu
   };
 }
 
-const sw = (c: boolean | null): string => (c === true ? 'on' : c === false ? 'off' : 'off (default)');
 const running = (c: ConsumerState): string =>
   c.daemon !== 'running' ? `daemon ${c.daemon}` : c.enabled ? `running: handled ${c.handled}, dropped ${c.dropped}, errors ${c.errors}` : c.config ? 'not loaded in the running daemon (run `snowy daemon restart`)' : 'not running';
 const counts = (m: Record<string, number>): string =>

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import type { Output } from '../core/redact.ts';
-import { crashedPath, logPath, pidPath, socketPath } from './config.ts';
+import { crashedPath, logPath, pidPath, readPipelineConfig, socketPath } from './config.ts';
 
 export const MAIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'cli', 'main.ts');
 
@@ -65,18 +65,41 @@ export async function daemonState(paths: Paths): Promise<DaemonState> {
   } catch {
     /* none */
   }
-  let health: any = null;
-  try {
-    const r = await sockRequest(paths, 'GET', '/v1/health', undefined, {}, 1500);
-    if (r.status === 200) health = JSON.parse(r.body);
-  } catch {
-    /* not answering */
-  }
+  const health = (await getJson(paths, '/v1/health')) ?? null;
   const base = { pid: health?.pid ?? pid, lastAlive: mtime?.toISOString() ?? null, health, reportedCrash };
   if (health) return { state: 'running', ...base };
   if (pid === null) return { state: 'stopped', ...base };
   return { state: alive(pid) ? 'unresponsive' : 'crashed', ...base };
 }
+
+/** GET a daemon route (1.5 s): its JSON on a 200, else undefined. */
+async function getJson(paths: Paths, route: string): Promise<any> {
+  try {
+    const r = await sockRequest(paths, 'GET', route, undefined, {}, 1500);
+    if (r.status === 200) return JSON.parse(r.body);
+  } catch {
+    /* not answering */
+  }
+  return undefined;
+}
+
+/** For doctor: a consumer as the running daemon reports it, and its route's JSON (`live`) when it is on and answers. */
+export async function probeConsumer(paths: Paths, st: DaemonState, name: string, route: string): Promise<{ c: any; live?: any }> {
+  const c = st.health?.consumers?.find((x: any) => x.name === name);
+  return { c, live: c?.enabled ? await getJson(paths, route) : undefined };
+}
+
+export type ConsumerState = { config: boolean | null; daemon: string; enabled: boolean | null; handled: number; dropped: number; errors: number };
+
+/** probeConsumer plus the consumer's switch in pipeline.json, in the shape doctor prints. */
+export async function consumerState(paths: Paths, name: string, st: DaemonState, route: string): Promise<{ c: ConsumerState; live: any | null }> {
+  const cfg = readPipelineConfig(paths);
+  const { c, live } = await probeConsumer(paths, st, name, route);
+  return { c: { config: Object.hasOwn(cfg.consumers, name) ? cfg.consumers[name] : null, daemon: st.state, enabled: c ? !!c.enabled : null, handled: c?.handled ?? 0, dropped: c?.dropped ?? 0, errors: c?.errors ?? 0 }, live: live ?? null };
+}
+
+/** A consumer's switch in pipeline.json, as doctor prints it. */
+export const switchText = (c: boolean | null): string => (c === true ? 'on' : c === false ? 'off' : 'off (default)');
 
 async function waitFor(fn: () => Promise<boolean> | boolean, ms: number): Promise<boolean> {
   const until = Date.now() + ms;

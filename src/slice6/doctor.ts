@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
-import { daemonState, sockRequest } from '../daemon/control.ts';
+import { daemonState, probeConsumer } from '../daemon/control.ts';
 import { liveWindows, requestsDir, windowsDir } from '../tree/actions.ts';
 import { listRecords } from '../turns/record.ts';
 import { readSlice6Config } from './config.ts';
@@ -49,17 +49,8 @@ export async function slice6Status(paths: Paths, now: Date): Promise<Slice6Repor
   const live = liveWindows(paths, now.getTime());
   const st = await daemonState(paths);
   const consumer = async (name: string, route: string): Promise<Consumer> => {
-    const c = st.health?.consumers?.find((x: any) => x.name === name);
-    const out: Consumer = { enabled: c ? !!c.enabled : null };
-    if (c?.enabled) {
-      try {
-        const r = await sockRequest(paths, 'GET', route, undefined, {}, 1500);
-        if (r.status === 200) out.live = JSON.parse(r.body);
-      } catch {
-        /* not answering */
-      }
-    }
-    return out;
+    const { c, live } = await probeConsumer(paths, st, name, route);
+    return live === undefined ? { enabled: c ? !!c.enabled : null } : { enabled: !!c.enabled, live };
   };
   return {
     extension: { installed: installedFromManifest(paths), bySnowy: fs.existsSync(markerFile(paths)), vsix: v.file, vsixVersion: v.version, vsixBuilt: !!v.file && fs.existsSync(v.file) },
