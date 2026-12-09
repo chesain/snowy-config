@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { NOW, journalLines, snapshot, tempDir } from './helpers.ts';
-import { absent, cleanHome, cloneFiles, cloneMain, fakeHerdr, freshClone, jsonProblems, onPath } from './bootstrap-helpers.ts';
+import { absent, cleanHome, cloneFiles, cloneMain, fakeHerdr, firstRuns, freshClone, jsonProblems, onPath } from './bootstrap-helpers.ts';
 import type { Kind } from './bootstrap-helpers.ts';
 import type { MainOpts } from '../src/cli/main.ts';
 
@@ -172,6 +172,8 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
     for (const re of want.skips) assert.match(i1.out, re);
     for (const l of lines(i1.out).filter((x) => /\bskipped\b/.test(x))) assert.match(l, /^[a-z][a-z0-9-]*: .*\S.*\bskipped\b|^[a-z][a-z0-9-]*: .*skipped: \S/, `a skip says why: ${l}`);
     assert.doesNotMatch(i1.out + i1.err, /\bundefined\b|\bNaN\b|\[object Object\]/);
+    assert.equal(fs.readlinkSync(path.join(home, '.local', 'bin', 'snowy')), path.join(clone, 'bin', 'snowy'), '`snowy` is the clone\'s launcher');
+    assert.ok(fs.statSync(path.join(home, '.local', 'bin', 'snowy-hook')).mode & 0o100, 'the hook client is executable');
 
     // doctor after install: no errors, and every WARN line is true on this machine
     const d1 = await cli(['doctor']);
@@ -193,6 +195,11 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
     assert.equal(journalLines(home).length, n, 'the second install journals nothing');
     assert.deepEqual(changed(home1, snapshot(home)), [], 'the second install writes nothing');
     assert.deepEqual(lines(i2.err), want.installErr);
+    // README: `snowy sync` re-applies content/; right after install it has nothing to do
+    const sy = await cli(['sync']);
+    assert.equal(sy.code, 0, sy.err);
+    assert.equal(journalLines(home).length, n, 'sync journals nothing');
+    assert.deepEqual(changed(home1, snapshot(home)), [], 'sync writes nothing');
 
     // uninstall: the home is as it was, but for what uninstall says it keeps and herdr's own folders
     const u = await cli(['uninstall']);
@@ -202,7 +209,11 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
     const before = Object.fromEntries(Object.entries(home0).filter(([k]) => !notData(k)));
     const after = snapshot(home, notData);
     assert.deepEqual(changed(before, after), want.leftovers);
-    for (const k of want.leftovers) assert.match(after[k], /^dir /, `${k} is an empty folder`);
+    // each is a folder with the mode any other tool would have given it (snowy's own data folder is the private one)
+    const usual = tempDir('mode-');
+    fs.mkdirSync(path.join(usual, 'd'));
+    for (const k of want.leftovers) assert.equal(after[k], `dir ${fs.statSync(path.join(usual, 'd')).mode & 0o7777}`, k);
+    assert.equal(fs.statSync(path.join(home, '.local', 'share', 'snowy')).mode & 0o777, 0o700);
     assert.deepEqual(fs.readdirSync(path.join(home, '.local', 'share', 'snowy')).sort(), ['backups', 'journal.jsonl', 'owned.json']);
     // the clone: only the hook client the real cc built (build/ is gitignored)
     const cloneChanges = changed(clone0, snapshot(clone));
@@ -213,7 +224,30 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
   });
 }
 
-test('bootstrap: the clone\'s own launcher, with no SNOWY_REPO_DIR: --version, doctor --json, and a dry run that writes nothing', { skip }, () => {
+test('bootstrap: snowy first, the agents later: install again takes them in, and uninstall leaves what they wrote', { skip }, async () => {
+  const home = cleanHome('bare');
+  const calls: string[][] = [];
+  const cli = cliFor('fresh', home, calls); // ~/.local/bin on PATH, no herdr, no cc
+  assert.equal((await cli(['install'])).code, 0);
+  // Claude Code and Codex run for the first time; Claude keeps the settings.json snowy wrote
+  firstRuns(home);
+  const i = await cli(['install']);
+  assert.equal(i.code, 0, i.err);
+  assert.match(i.out, /^snowy-plugin-codex: wrote ~\/\.codex\/config\.toml \(journal /m);
+  assert.match(i.out, /^pipeline: Codex hooks\.json: 12 added, 0 updated/m);
+  assert.match(i.out, /^codex-perms: wrote ~\/\.codex\/config\.toml \(journal /m);
+  assert.doesNotMatch(i.out, /^cred-deny: wrote/m, 'the Claude side was done the first time');
+  const d = await cli(['doctor']);
+  assert.equal(d.code, 0, d.err);
+  assert.deepEqual(warns(d.out), []);
+  assert.equal((await cli(['uninstall'])).code, 0);
+  // the same as a home where the agents ran and snowy never did
+  const ref = tempDir('ref-');
+  firstRuns(ref);
+  assert.deepEqual(changed(snapshot(ref), snapshot(home, notData)), []);
+});
+
+test('bootstrap: the clone\'s own launcher, with no SNOWY_REPO_DIR: --version, a dry run that writes nothing, gen --check, doctor --json', { skip }, () => {
   const home = cleanHome('bare');
   // HOME is another throwaway folder, so nothing here can take the trial home for the real one
   const env = { PATH: process.env.PATH, HOME: tempDir('realhome-'), SNOWY_HOME: home };
@@ -230,6 +264,9 @@ test('bootstrap: the clone\'s own launcher, with no SNOWY_REPO_DIR: --version, d
   assert.match(dry.stdout, /^pipeline: would install ~\/\.local\/bin\/snowy-hook /m);
   assert.deepEqual(changed(before, snapshot(home)), []);
   assert.deepEqual(changed(clone0, snapshot(clone)), []);
+  const gen = sh(['gen', '--check']);
+  assert.equal(gen.status, 0, gen.stdout + gen.stderr);
+  assert.match(gen.stdout, /^gen: generated files match content\/$/m);
   const doc = sh(['doctor', '--json']);
   assert.equal(doc.status, 0, doc.stderr);
   assert.deepEqual(jsonProblems(JSON.parse(doc.stdout)), []);

@@ -76,11 +76,18 @@ export type Kind = 'bare' | 'fresh' | 'full';
 export function cleanHome(kind: Kind): string {
   const home = tempDir(`home-${kind}-`);
   if (kind === 'bare') return home;
+  firstRuns(home);
+  if (kind === 'full') write(home, { '.config/herdr/config.toml': 'onboarding = false\n' });
+  return home;
+}
+
+/** What first runs of Claude Code and Codex add to a home (see cleanHome). */
+export function firstRuns(home: string): void {
   write(home, {
     '.claude.json': '{\n  "numStartups": 1\n}\n',
     '.local/share/claude/versions/2.1.341': '#!/bin/sh\n',
     '.codex/installation_id': '00000000-0000-4000-8000-000000000000',
-    '.codex/config.toml': `[projects."${home}/code/demo"]\ntrust_level = "trusted"\n`,
+    '.codex/config.toml': '[projects."/Users/dev/code/demo"]\ntrust_level = "trusted"\n',
   });
   fs.chmodSync(path.join(home, '.local/share/claude/versions/2.1.341'), 0o755);
   fs.mkdirSync(path.join(home, '.claude', 'projects'), { recursive: true });
@@ -89,8 +96,6 @@ export function cleanHome(kind: Kind): string {
   const arg0 = path.join(home, '.codex', 'tmp', 'arg0-macos');
   fs.mkdirSync(arg0, { recursive: true });
   fs.chmodSync(arg0, 0o700);
-  if (kind === 'full') write(home, { '.config/herdr/config.toml': 'onboarding = false\n' });
-  return home;
 }
 
 /** A program that is not installed: every call is recorded, then fails as spawn does. */

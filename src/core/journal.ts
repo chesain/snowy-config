@@ -53,6 +53,8 @@ export function readJournal(paths: Paths): JournalRecord[] {
 }
 
 function ensureDataDir(paths: Paths): void {
+  // ~/.local/share and above are everyone's folders: made with the usual mode; only snowy's own is private
+  fs.mkdirSync(path.dirname(paths.dataDir), { recursive: true });
   fs.mkdirSync(paths.backupsDir, { recursive: true, mode: 0o700 });
 }
 
