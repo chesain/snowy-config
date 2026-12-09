@@ -10,15 +10,6 @@
       "installedAt": "2026-09-30T16:53:02.000Z",
       "updatedAt": "2026-09-30T16:53:02.000Z"
     },
-    "find-skills": {
-      "source": "example/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/example/skills.git",
-      "skillPath": "skills/find-skills/SKILL.md",
-      "skillFolderHash": "314f7ce117fcffcce14a78ceefd232de89425271",
-      "installedAt": "2026-09-30T16:53:15.000Z",
-      "updatedAt": "2026-09-30T16:53:15.000Z"
-    },
     "herdr": {
       "source": "example/herdr",
       "sourceType": "github",

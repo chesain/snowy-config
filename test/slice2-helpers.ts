@@ -30,9 +30,10 @@ export const REMOVED = [
   'caveman-review',
   'caveman-setup',
   'caveman-stats',
+  'find-skills',
 ];
 export const NATIVE = ['investigate-first', 'lean-build', 'migration', 'safe-refactor', 'surgical-patch', 'verify-and-stop'];
-export const KEPT = ['caveman', 'find-skills', 'llm-artifact', ...NATIVE];
+export const KEPT = ['caveman', 'llm-artifact', ...NATIVE];
 
 export const HERDR_SKILL = '---\nname: herdr\ndescription: Control Herdr, a terminal multiplexer for coding agents. Use only when the user mentions Herdr.\n---\n\n# herdr\n\nSynthetic skill body.\n';
 

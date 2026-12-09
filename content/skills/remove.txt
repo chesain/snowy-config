@@ -2,7 +2,7 @@
 # into the journal's backup folder, its ~/.claude/skills/<name> link and its
 # ~/.agents/.skill-lock.json entry go. `snowy switch skills off` puts them all back.
 # Add a name and run `snowy switch skills on` again to remove it too.
-# Kept: caveman, find-skills (undecided), herdr, llm-artifact and the six workflow skills.
+# Kept: caveman, herdr, llm-artifact and the six workflow skills.
 cavecrew
 caveman-commit
 caveman-compress
@@ -16,3 +16,5 @@ caveman-optimize
 caveman-review
 caveman-setup
 caveman-stats
+# removed 2026-12-09: unused, overlaps the org's skill-scout, installs skills outside snowy
+find-skills

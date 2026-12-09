@@ -87,7 +87,7 @@ test('slice2 2. apply gives the golden files; kept skills and their links untouc
   // moved things sit in their record's backup folder; the lock record keeps positions
   const recs = journalLines(home).map((l) => JSON.parse(l));
   const moves = recs.filter((x) => x.op === 'move');
-  assert.equal(moves.length, 13 + 1 + 2);
+  assert.equal(moves.length, 14 + 1 + 2);
   for (const m of moves) {
     assert.ok(m.details.to.startsWith(path.join(path.dirname(journalPath(home)), 'backups', m.id) + path.sep), m.details.to);
     assert.ok(has(m.details.to));
@@ -97,7 +97,7 @@ test('slice2 2. apply gives the golden files; kept skills and their links untouc
     lockRec.details.removed.map((x: any) => [x.name, x.index]),
     REMOVED.map((n) => [n, Object.keys(JSON.parse(S2_LOCK).skills).indexOf(n)]),
   );
-  assert.equal(recs.filter((x) => x.op === 'unlink').length, 13);
+  assert.equal(recs.filter((x) => x.op === 'unlink').length, 14);
   assert.ok(!has(path.join(home, '.Trash')), 'nothing goes to the Trash');
 });
 
@@ -149,7 +149,7 @@ test('slice2 5. user edits after apply survive uninstall (settings.json, CLAUDE.
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /settings\.json changed since snowy's pr-attribution edit/);
   assert.match(r.err, /CLAUDE\.md changed since snowy's herdr-rule edit .*put the old line back/);
-  assert.match(r.err, /skill-lock\.json changed since snowy's skills edit .*re-inserted 13 lock entries/);
+  assert.match(r.err, /skill-lock\.json changed since snowy's skills edit .*re-inserted 14 lock entries/);
   const want = JSON.parse(S2_SETTINGS);
   want.model = 'sonnet';
   want.enabledPlugins['new@example-marketplace'] = true;
@@ -223,20 +223,19 @@ test('slice2 6d. herdr-rule off puts the old line back only while the new one is
   assert.match(read(md(home)), /plain subagents/);
 });
 
-test('slice2 7. adding find-skills to remove.txt and re-running removes it; uninstall brings it back', async () => {
+test('slice2 7. adding a kept skill (llm-artifact) to remove.txt and re-running removes it; uninstall brings it back', async () => {
   const home = makeSlice2Home();
   const before = fullSnapshot(home);
   const repo = repoCopy();
   const env = envFor(home, { SNOWY_REPO_DIR: repo });
   assert.equal((await run(home, ['switch', 'skills', 'on'], { env })).code, 0);
-  assert.ok(has(path.join(home, '.agents', 'skills', 'find-skills')));
-  fs.appendFileSync(path.join(repo, 'content', 'skills', 'remove.txt'), 'find-skills\n');
+  assert.ok(has(path.join(home, '.agents', 'skills', 'llm-artifact')));
+  fs.appendFileSync(path.join(repo, 'content', 'skills', 'remove.txt'), 'llm-artifact\n');
   const r = await run(home, ['switch', 'skills', 'on'], { env });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /1 of 14 skills/);
-  assert.equal(has(path.join(home, '.agents', 'skills', 'find-skills')), false);
-  assert.equal(has(path.join(home, '.claude', 'skills', 'find-skills')), false);
-  assert.equal(JSON.parse(read(lock(home))).skills['find-skills'], undefined);
+  assert.match(r.out, /1 of 15 skills/);
+  assert.equal(has(path.join(home, '.agents', 'skills', 'llm-artifact')), false);
+  assert.equal(has(path.join(home, '.claude', 'skills', 'llm-artifact')), false);
   assert.equal(JSON.parse(read(lock(home))).dismissed.findSkillsPrompt, true);
   assert.equal((await run(home, ['uninstall'], { env })).code, 0);
   assert.deepEqual(fullSnapshot(home, isSnowyData), before);
@@ -305,8 +304,8 @@ test('slice2 10. a journal with Slice 1 records then Slice 2 records uninstalls 
   assert.deepEqual([...new Set(recs.slice(s1).map((x) => x.details.feature))], ['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin']);
   const owned = JSON.parse(read(path.join(path.dirname(journalPath(home)), 'owned.json')));
   assert.deepEqual(owned.files[md(home)].blocks, ['snowy:env', 'snowy:attribution']);
-  assert.equal(owned.moved.length, 16);
-  assert.equal(owned.unlinked.length, 13);
+  assert.equal(owned.moved.length, 17);
+  assert.equal(owned.unlinked.length, 14);
   const r = await run(home, ['uninstall']);
   assert.equal(r.code, 0, r.err);
   assert.equal(r.err, '');
@@ -398,7 +397,7 @@ test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragrap
   const home = makeSlice2Home();
   const h = fakeHerdr(home);
   let rep = JSON.parse((await run(home, ['doctor', '--json'], { herdr: h.run })).out).slice2;
-  assert.equal(rep.skills.present.length, 13);
+  assert.equal(rep.skills.present.length, 14);
   assert.deepEqual(rep.herdrSkill, { claude: 'copy', drift: 'same' });
   assert.deepEqual(rep.plugins, [
     { id: 'postman@anthropic-plugin-directory', value: 'true' },
@@ -414,7 +413,7 @@ test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragrap
   assert.deepEqual(rep.listing.rows[0], { source: 'personal ~/.claude/skills', count: 23, chars: personal, tokens: Math.round(personal / 4) });
   assert.equal(rep.listing.rows.find((x: any) => x.source === 'plugin skills').count, 2 + 2 + 2, 'both postman plugins, slack and its manifest folder');
   assert.equal(rep.listing.rows.find((x: any) => x.source === 'plugin commands').count, 2, 'nested commands count');
-  assert.equal(rep.listing.after.count, rep.listing.total.count - 13 - 2 - 2, 'the 13 skills and both postman plugins');
+  assert.equal(rep.listing.after.count, rep.listing.total.count - 14 - 2 - 2, 'the 14 skills and both postman plugins');
   const text = (await run(home, ['doctor'], { herdr: h.run })).out;
   assert.match(text, /7\. Prune and tidy \(slice2\)/);
   assert.match(text, /~\/\.claude\/skills\/herdr: copy \(matches `herdr --skill`\)/);
@@ -456,7 +455,7 @@ test('content lists: the fixture repo carries the same lists as content/', () =>
   for (const rel of ['skills/remove.txt', 'plugins/disable.txt']) assert.equal(read(path.join(FIX, 'repo', 'content', rel)), read(path.join(ROOT, 'content', rel)), rel);
   const names = read(path.join(ROOT, 'content', 'skills', 'remove.txt')).split('\n').filter((l) => l && !l.startsWith('#'));
   assert.deepEqual(names, REMOVED);
-  assert.ok(!names.includes('find-skills') && !names.includes('caveman'));
+  assert.ok(names.includes('find-skills') && !names.includes('caveman'));
 });
 
 test('help lists the slice2 pieces', async () => {
