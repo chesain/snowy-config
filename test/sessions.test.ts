@@ -21,6 +21,8 @@ import { socketPath } from '../src/daemon/config.ts';
 import type { ConsumerCtx } from '../src/daemon/bus.ts';
 import type { GitRunner } from '../src/pipeline/repo.ts';
 import { resolvePaths } from '../src/core/paths.ts';
+import { newView, plainText, render } from '../src/tree/render.ts';
+import crypto from 'node:crypto';
 
 const graphWith = (stateDir?: string): SessionGraph =>
   new SessionGraph({ codexMeta: (t) => readCodexMeta(t), claudeFork: (t, v) => readClaudeFork(t, v), ...(stateDir ? { spawned: readSpawned(stateDir) } : {}) });
@@ -361,4 +363,128 @@ test('prune: ended sessions leave after a day, with unreviewed turns after a wee
   assert.deepEqual(g.prune(t0 + 73 * 3600_000), [`claude:${CL_FORK2}`]);
   assert.deepEqual(g.prune(t0 + 8 * 24 * 3600_000), [`claude:${CL_FORK}`]);
   assert.equal(g.branches.size, 0, 'branches without sessions go too');
+});
+
+test('backfill: a cwd inside a git repo groups under its repo band; (no repo) only outside git; hook data wins', async () => {
+  const d = await startDaemon({ builtins: false, consumers: [], config: { consumers: { sessions: true } } });
+  await d.stop();
+  const paths = d.paths;
+  const NOTES = '/Users/dev/notes';
+  writeRollout(path.join(paths.codexDir, 'sessions'), CX, { cwd: WT2 });
+  fs.writeFileSync(path.join(paths.codexDir, 'session_index.jsonl'), JSON.stringify({ id: CX, thread_name: 'codex in a worktree', updated_at: '2026-12-08T11:00:00.000000Z' }) + '\n');
+  // saved state: a hook session that already has its repo, and one whose lookup had failed
+  const saved = (agent: string, id: string, cwd: string, repo: any) => ({ key: `${agent}:${id}`, agent, id, title: null, status: 'idle', waiting: null, model: null, cwd, started: '2026-12-08T09:00:00.000Z', updated: '2026-12-08T11:00:00.000Z', turns: 1, turn_open: false, unreviewed: 0, terminal: { herdr_pane: null, tmux_pane: null, tty: null }, background: false, source: null, forked_from: null, subagents: [], repo, transcript: null, agent_version: null, origin: 'hooks' });
+  fs.mkdirSync(sessionsDir(paths.stateDir), { recursive: true });
+  fs.writeFileSync(path.join(sessionsDir(paths.stateDir), `claude-${CL_FORK2}.json`), JSON.stringify(saved('claude', CL_FORK2, WT, { key: crypto.createHash('sha256').update(`${ROOT_REPO}/.git`).digest('hex').slice(0, 12), root: ROOT_REPO, worktree: WT, branch: 'feat/turn-review' })));
+  fs.writeFileSync(path.join(sessionsDir(paths.stateDir), `codex-${CX_FORK}.json`), JSON.stringify(saved('codex', CX_FORK, `${ROOT_REPO}/pkg`, null)));
+  // git as `git rev-parse` answers: the main checkout and two linked worktrees share one common dir
+  const runs: string[] = [];
+  const git: GitRunner = async (args, cwd) => {
+    runs.push(`${args[0]} ${cwd}`);
+    if (args[0] === 'rev-parse' && args.includes('--show-toplevel')) {
+      for (const [top, branch] of [[WT, 'feat/turn-review'], [WT2, 'fix/statusline'], [ROOT_REPO, 'main']]) if (cwd === top || cwd.startsWith(top + '/')) return `${top}\n${ROOT_REPO}/.git\n${branch}\n`;
+      throw new Error('fatal: not a git repository');
+    }
+    throw new Error('no');
+  };
+  const roster = [
+    { pid: 1, cwd: `${WT}/src/deep`, kind: 'interactive', startedAt: 1796382000000, sessionId: CL, name: 'deep in a worktree', status: 'busy' },
+    { pid: 2, cwd: NOTES, kind: 'interactive', startedAt: 1796382060000, sessionId: CL_FORK, name: 'outside git', status: 'idle' },
+    { pid: 3, cwd: ROOT_REPO, kind: 'interactive', startedAt: 1796382120000, sessionId: CL_FORK2, name: 'hooks know best', status: 'idle' },
+  ];
+  const c = sessionsConsumer({ timers: false, herdr: null, git, claudeAgents: async () => JSON.stringify(roster) });
+  await c.start!({ paths, now: () => new Date('2026-12-08T12:00:00.000Z'), log: () => {} });
+  await c.backfill();
+  const t = c.tree();
+  const bands = Object.fromEntries(t.repos.flatMap((r) => r.branches.map((b) => [b.name, b.sessions])));
+  assert.equal(t.repos.length, 1, 'one repo: the worktrees share its git common dir');
+  assert.deepEqual(bands, { main: [`codex:${CX_FORK}`], 'feat/turn-review': [`claude:${CL}`, `claude:${CL_FORK2}`], 'fix/statusline': [`codex:${CX}`] });
+  assert.deepEqual(t.loose, [`claude:${CL_FORK}`], '(no repo) only for the cwd outside git');
+  assert.equal(t.sessions[`claude:${CL}`].repo!.worktree, WT, 'a subfolder resolves to its worktree');
+  assert.equal(t.sessions[`claude:${CL_FORK2}`].repo!.worktree, WT, 'a repo from hook events is not replaced by the backfill (the roster says the main checkout)');
+  assert.equal(t.sessions[`codex:${CX_FORK}`].repo!.branch, 'main', 'a saved session without a repo gets one');
+  assert.equal(c.stats().backfill.no_repo, 1);
+  assert.equal(runs.filter((r) => r.endsWith(NOTES)).length, 1, 'lookups are cached');
+  const lines = plainText(render(t, newView('graph'), { width: 66 }));
+  const at = (re: RegExp): number => lines.findIndex((l) => re.test(l));
+  assert.ok(at(/^⎇ feat\/turn-review/) < at(/deep in a worktree/) && at(/deep in a worktree/) < at(/^\(no repo\)$/), lines.join('\n'));
+  assert.ok(at(/outside git/) > at(/^\(no repo\)$/));
+  assert.equal(lines.filter((l) => l === '(no repo)').length, 1);
+  // hook data still wins when it arrives: an event from the main checkout moves the session there
+  const f = new Feed();
+  for (const ev of await f.ev('claude', 'SessionStart', { session_id: CL, cwd: ROOT_REPO, source: 'resume' })) c.handle!(ev);
+  assert.equal(c.graph.sessions.get(`claude:${CL}`)!.repo!.worktree, ROOT_REPO);
+  await c.backfill();
+  assert.equal(c.graph.sessions.get(`claude:${CL}`)!.repo!.worktree, ROOT_REPO, 'a later backfill keeps the hook repo');
+  await c.stop!();
+});
+
+test('roster: a Claude session the roster still lists is never pruned as stale; updated is the roster\'s last-seen time', async () => {
+  const d = await startDaemon({ builtins: false, consumers: [], config: { consumers: { sessions: true } } });
+  await d.stop();
+  const paths = d.paths;
+  const H = 3600_000;
+  const T = Date.parse('2026-12-08T12:00:00.000Z');
+  const iso = (ms: number): string => new Date(ms).toISOString();
+  const [A, B, C, D] = ['a1', 'b1', 'c1', 'd1'].map((x) => `5f1c2d3e-0000-4a6b-9c8d-0000000000${x}`);
+  // saved state: a roster session stored with updated = startedAt (30 days ago), and two hook
+  // sessions with no event for 4 days (one bound to a herdr pane); D is only in the roster
+  const saved = (id: string, started: number, updated: number, origin: string, pane: string | null) => ({ key: `claude:${id}`, agent: 'claude', id, title: null, status: 'idle', waiting: null, model: null, cwd: '/Users/dev/notes', started: iso(started), updated: iso(updated), turns: 2, turn_open: false, unreviewed: 0, terminal: { herdr_pane: pane, tmux_pane: null, tty: null }, background: false, source: null, forked_from: null, subagents: [], repo: null, transcript: null, agent_version: null, origin });
+  fs.mkdirSync(sessionsDir(paths.stateDir), { recursive: true });
+  for (const s of [saved(A, T - 720 * H, T - 720 * H, 'claude-agents', null), saved(B, T - 200 * H, T - 96 * H, 'hooks', 'w3:p1'), saved(C, T - 200 * H, T - 96 * H, 'hooks', null)]) fs.writeFileSync(path.join(sessionsDir(paths.stateDir), `claude-${s.id}.json`), JSON.stringify(s));
+  const entry = (id: string, started: number) => ({ pid: 7, cwd: '/Users/dev/notes', kind: 'interactive', startedAt: started, sessionId: id, name: null, status: 'idle' });
+  let roster: any[] | Error = [entry(A, T - 720 * H), entry(B, T - 200 * H), entry(D, T - 240 * H)];
+  let calls = 0;
+  const claudeAgents = async (): Promise<string> => {
+    calls++;
+    if (roster instanceof Error) throw roster;
+    return JSON.stringify(roster);
+  };
+  let clock = T;
+  const git: GitRunner = async () => {
+    throw new Error('not a repo');
+  };
+  const c = sessionsConsumer({ timers: false, herdr: null, git, claudeAgents });
+  await c.start!({ paths, now: () => new Date(clock), log: () => {} });
+  const keys = (): string[] => [...c.graph.sessions.keys()].sort();
+  assert.equal(c.graph.sessions.size, 3, 'with a roster, start-up does not prune before the roster has answered');
+  await c.backfill();
+  assert.deepEqual(keys(), [A, B, C, D].map((x) => `claude:${x}`).sort());
+  for (const x of [A, B, D]) assert.equal(c.graph.sessions.get(`claude:${x}`)!.updated, iso(T), 'updated = the roster\'s last-seen time');
+  assert.equal(c.graph.sessions.get(`claude:${D}`)!.started, iso(T - 240 * H), 'started stays the roster\'s startedAt');
+  assert.equal(c.graph.sessions.get(`claude:${B}`)!.terminal.herdr_pane, 'w3:p1', 'a listed hook session keeps what hooks told');
+  assert.equal(c.graph.sessions.get(`claude:${C}`)!.status, 'ended', 'not listed: ended by the roster, as before');
+  c.flush();
+  assert.equal(JSON.parse(fs.readFileSync(path.join(sessionsDir(paths.stateDir), `claude-${D}.json`), 'utf8')).updated, iso(T), 'the last-seen time is saved');
+  // the 30 s prune pass: nothing is stale, so the roster is not asked again
+  clock = T + 60_000;
+  await c.prune();
+  assert.deepEqual(keys(), [A, B, C, D].map((x) => `claude:${x}`).sort());
+  assert.equal(calls, 1);
+  // 73 h later: before pruning stale sessions it asks the roster; listed ones stay, the rest go
+  clock = T + 73 * H;
+  roster = [entry(A, T - 720 * H), entry(D, T - 240 * H)];
+  await c.prune();
+  assert.equal(calls, 2);
+  assert.deepEqual(keys(), [A, D].map((x) => `claude:${x}`).sort(), 'B is no longer listed (stale), C ended over a day ago');
+  assert.equal(c.graph.sessions.get(`claude:${A}`)!.updated, iso(clock));
+  assert.equal(c.stats().roster.checks, 1);
+  clock += 60_000;
+  await c.prune();
+  assert.equal(calls, 2, 'no stale session: no roster call');
+  // the roster cannot answer: stale sessions go, as before the fix
+  clock += 73 * H;
+  roster = new Error('claude: command not found');
+  await c.prune();
+  assert.equal(calls, 3);
+  assert.deepEqual(keys(), []);
+  assert.match(c.stats().roster.error, /claude agents --json: claude: command not found/);
+  await c.stop!();
+  // the graph rule: only live sessions of that agent, and never backwards in time
+  const g = new SessionGraph();
+  g.sessions.set('claude:x1', { ...saved('x1', T, T + H, 'hooks', null), status: 'idle' } as any);
+  g.sessions.set('claude:x2', { ...saved('x2', T, T, 'hooks', null), status: 'ended' } as any);
+  assert.deepEqual(g.rosterSeen('claude', new Set(['x1', 'x2']), iso(T + 30 * 60_000)), []);
+  assert.deepEqual(g.rosterSeen('codex', new Set(['x1']), iso(T + 2 * H)), []);
+  assert.deepEqual(g.rosterSeen('claude', new Set(['x1', 'x2']), iso(T + 2 * H)), ['claude:x1']);
 });

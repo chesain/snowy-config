@@ -19,6 +19,9 @@ import { clip, width } from '../src/tree/text.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { sessionFile, reposFile } from '../src/tree/state.ts';
 import { paneFromEnv } from '../src/tree/command.ts';
+import { LANE_CAP, planLanes } from '../src/tree/render.ts';
+import { nest } from '../src/tree/state.ts';
+import { ORBIT, ORBIT_WT, capSnapshot, crowdSnapshot } from './tree-helpers.ts';
 
 const GOLD = path.join(FIX, '..', 'golden', 'tree');
 const visible = (s: string): string => s.replaceAll('\x1b', '␛');
@@ -337,4 +340,95 @@ test('CLI: tree review opens the latest turn of a herdr pane\'s session', async 
   // in a trial home without an injected runner, `code` never runs: the request is still written
   const r2 = await run(home, ['tree', 'review', '--pane', 'w2:p1'], { env });
   assert.match(r2.out, /reveal request written for t6; no VS Code window has this repo/);
+});
+
+// ---------- crowded bands: fold rows and the lane cap ----------
+
+const crowdFrame = (snap: () => any, v: ViewState, w: number): string => plainText(render(snap(), v, { width: w, home: HOME })).join('\n') + '\n';
+/** Column of the first agent glyph in a row (where a session's lane sits), or -1. */
+const glyphCol = (l: string): number => {
+  const i = l.search(/[◆◇◈]/);
+  return i < 0 ? -1 : width(l.slice(0, i));
+};
+
+test('graph: a band with many idle sessions draws one fold row, not a lane each (golden)', () => {
+  const g66 = crowdFrame(crowdSnapshot, view('graph'), 66);
+  golden('graph-66.crowd.txt', g66);
+  golden('graph-44.crowd.txt', crowdFrame(crowdSnapshot, view('graph'), 44));
+  const lines = g66.split('\n');
+  assert.match(lines[0], /^snowy · ~\/code\/Orbit · 19 sessions · 2 needs you/, 'the header still counts every session');
+  assert.deepEqual(lines.slice(2, 5), ['⎇ main · ↑9', '◆         claude  tune the cache        ● working    t4', '▸ 13 idle sessions']);
+  // (no repo) is a band like any other: lanes for the blocked background sessions, the idle ones folded
+  const loose = lines.indexOf('(no repo)');
+  assert.ok(loose > 0);
+  assert.deepEqual(lines.slice(loose + 1, loose + 4).map((l) => l.trim().replace(/ +/g, ' ')), ['◆ claude weekly digest ▲ needs you', '◆ claude nightly report ▲ needs you', '▸ 3 idle sessions']);
+  // no staircase: every head row sits within the lane cap's columns
+  const heads = lines.filter((l) => glyphCol(l) >= 0);
+  assert.ok(heads.every((l) => glyphCol(l) <= 2 + 2 * (LANE_CAP - 1)), heads.join('\n'));
+  assert.ok(lines.every((l) => width(l) <= 66));
+  // ! hides the idle fold rows
+  const needs = crowdFrame(crowdSnapshot, view('graph', (v) => (v.needs = true)), 66);
+  assert.ok(!needs.includes('▸') && !needs.includes('idle') && needs.includes('nightly report'));
+  // the tree view is unchanged: every session on its own row
+  const tree = crowdFrame(crowdSnapshot, view('tree'), 44);
+  golden('tree-44.crowd.txt', tree);
+  for (let i = 1; i <= 13; i++) assert.ok(tree.includes(`scratch ${String(i).padStart(2, '0')}`));
+});
+
+test('graph: → unfolds the fold row into sessions stacked at column 0; ← folds it back', () => {
+  const id = `quiet:${ORBIT}`;
+  const open = crowdFrame(crowdSnapshot, view('graph', (v) => v.expanded.add(id)), 66);
+  golden('graph-66.crowd.unfolded.txt', open);
+  const lines = open.split('\n');
+  const at = lines.indexOf('▾ 13 idle sessions');
+  assert.ok(at > 0);
+  const listed = lines.slice(at + 1, at + 14);
+  assert.ok(listed.every((l) => glyphCol(l) === 0 && /^[◆◇] {9}(claude|codex)  scratch \d\d/.test(l)), listed.join('\n'));
+  // keys: Enter and → unfold, ← on an unfolded row folds back to the fold row, Enter on it focuses
+  const home = tempDir('home-');
+  const a = new TreeApp('graph', { paths: resolvePaths({ SNOWY_HOME: home }), runners: { herdr: null, tmux: null, code: null }, now: () => new Date('2026-12-08T12:00:00.000Z'), home: HOME });
+  a.setTree(crowdSnapshot(), 'daemon', null);
+  a.rows(66);
+  a.sel = id;
+  a.rows(66);
+  assert.equal(selText(a), '▸ 13 idle sessions');
+  a.key('return', '\r');
+  assert.ok(a.v.expanded.has(id));
+  a.key('return', '\r');
+  assert.ok(!a.v.expanded.has(id), 'Enter toggles');
+  a.key('right', undefined);
+  assert.ok(a.v.expanded.has(id));
+  a.rows(66);
+  a.key('down', undefined);
+  assert.match(selText(a), /scratch 01/);
+  a.key('return', '\r');
+  assert.match(a.message, /resume with: cd \/Users\/dev\/code\/Orbit && claude --resume i1/);
+  a.key('left', undefined);
+  assert.ok(!a.v.expanded.has(id));
+  assert.equal(a.sel, id, 'the fold row is selected again');
+});
+
+test('graph: the lane cap keeps the most urgent sessions as lanes and folds the rest (golden)', () => {
+  const g66 = crowdFrame(capSnapshot, view('graph'), 66);
+  golden('graph-66.lane-cap.txt', g66);
+  golden('graph-66.lane-cap.unfolded.txt', crowdFrame(capSnapshot, view('graph', (v) => v.expanded.add(`quiet:${ORBIT_WT}`)), 66));
+  const lines = g66.split('\n');
+  const heads = lines.filter((l) => glyphCol(l) >= 0);
+  assert.equal(heads.length, LANE_CAP);
+  // needs you, error and the two working sessions; the fork stands alone (its idle parent folded)
+  assert.deepEqual(heads.map((l) => l.match(/(needs you|error|working)/)?.[1]).sort(), ['error', 'needs you', 'working', 'working']);
+  assert.ok(heads.some((l) => /⑂ fork  spike, take two/.test(l)) && !g66.includes('forked here'));
+  assert.deepEqual(heads.map(glyphCol).sort((x, y) => x - y), [0, 4, 6, 8]);
+  assert.ok(lines.some((l) => /^▸ 5 more sessions +✓ done$/.test(l)), 'the fold row shows the most urgent folded status');
+  // with room, a fork's idle parent gets a lane so the fork can join it; two idle sessions fold
+  const t = capSnapshot();
+  for (const k of ['claude:n1', 'codex:e1', 'claude:w1', 'claude:d1', 'claude:r1']) delete t.sessions[k];
+  t.repos[0].branches[0].sessions = t.repos[0].branches[0].sessions.filter((k) => t.sessions[k]);
+  const plan = planLanes(nest(t).repos[0].branches[0].sessions);
+  assert.deepEqual(plan.lanes.map((l) => [l.s.id, l.col, l.parentLane?.s.id ?? null]), [['p1', 0, null], ['pf', 4, 'p1']]);
+  assert.deepEqual(plan.folded.map((s) => s.id), ['q1', 'q2']);
+  const small = plainText(render(t, newView('graph'), { width: 66 })).join('\n');
+  assert.ok(small.includes('forked here') && small.includes('▸ 2 idle sessions'));
+  // a lone idle session keeps its lane: a fold row would save nothing
+  assert.equal(planLanes(nest(mockupSnapshot()).repos[0].main!.sessions).folded.length, 0);
 });
