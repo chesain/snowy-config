@@ -104,7 +104,13 @@ export class TreeApp {
     if (!it) return;
     const { collapsed, expanded } = this.v;
     if (this.v.view === 'graph') {
-      const id = it.kind === 'band' ? it.id : it.kind === 'session' || it.kind === 'fold' || it.kind === 'turn' ? `${it.key}#turns` : null;
+      // ← on a row the band's fold row unfolded (and whose own turns are folded): fold the group back
+      if (!open && it.group && it.kind === 'session' && !expanded.has(`${it.key}#turns`)) {
+        expanded.delete(it.group);
+        this.sel = it.group;
+        return;
+      }
+      const id = it.kind === 'band' || it.kind === 'quiet' ? it.id : it.kind === 'session' || it.kind === 'fold' || it.kind === 'turn' ? `${it.key}#turns` : null;
       if (!id) return;
       if (open) {
         expanded.add(id);
@@ -135,7 +141,7 @@ export class TreeApp {
   enter(): 'quit' | void {
     const it = this.selectedItem();
     if (!it) return;
-    if (it.kind === 'band' || it.kind === 'repo' || it.kind === 'fold') {
+    if (it.kind === 'band' || it.kind === 'repo' || it.kind === 'fold' || it.kind === 'quiet') {
       const open = this.v.view === 'graph' ? !this.v.expanded.has(it.kind === 'fold' ? `${it.key}#turns` : it.id) : this.v.collapsed.has(it.id);
       this.fold(open);
       return;

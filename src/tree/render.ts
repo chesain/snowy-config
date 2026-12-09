@@ -4,7 +4,7 @@
 // Forks and subagents differ three ways, so they stay distinct without color: glyph (⑂ vs ↳),
 // connector (dotted ┄ vs solid ─) and weight (bright vs dim).
 import type { SessionNode, SessionStatus, SubagentNode, TreeSnapshot, TurnInfo } from './model.ts';
-import { STATUS_GLYPH, STATUS_LABEL, agentGlyph, needsMe, rolledStatus, running } from './model.ts';
+import { STATUS_GLYPH, STATUS_LABEL, URGENCY, agentGlyph, mostUrgent, needsMe, rolledStatus, running } from './model.ts';
 import { isFork } from '../consumers/sessions-graph.ts';
 import type { BranchView, RepoView, SessionView } from './state.ts';
 import { counts, nest } from './state.ts';
@@ -34,7 +34,8 @@ export type Role =
   | 'message';
 
 export type Span = { text: string; role: Role };
-export type Item = { kind: 'repo' | 'band' | 'session' | 'sub' | 'turn' | 'fold'; id: string; key?: string; n?: number };
+/** kind `quiet`: a band's fold row of sessions without a lane; `group` marks the rows it unfolds into. */
+export type Item = { kind: 'repo' | 'band' | 'session' | 'sub' | 'turn' | 'fold' | 'quiet'; id: string; key?: string; n?: number; group?: string };
 export type Row = { spans: Span[]; item?: Item };
 
 export type ViewState = {
@@ -317,7 +318,7 @@ export function renderTree(t: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] 
 
 // ---------- graph view (default) ----------
 
-type Lane = { sv: SessionView; s: SessionNode; col: number; parentLane: Lane | null };
+export type Lane = { sv: SessionView; s: SessionNode; col: number; parentLane: Lane | null };
 type GItem = { lane: Lane; time: number; order: number; kind: 'head' | 'turn' | 'tick' | 'fold'; turn?: TurnInfo; sub?: SubagentNode; folded?: TurnInfo[]; joins?: Lane[] };
 
 const t = (iso: string | null | undefined): number => (iso ? Date.parse(iso) || 0 : 0);
@@ -338,6 +339,59 @@ const changedUnreviewed = (x: TurnInfo): boolean => x.files > 0 && !x.reviewed;
 function pm(x: TurnInfo | undefined): string {
   if (!x || x.files === 0) return ' —';
   return `+${x.add} −${x.del}`.padStart(6);
+}
+
+/** Parallel session lanes a band draws at most; more fold into the band's fold row. */
+export const LANE_CAP = 4;
+/** Sessions with nothing to show fold into one row from this many on; a lone one keeps its lane (same height). */
+export const FOLD_MIN = 2;
+
+/** Worth a lane of its own: working, needs input, done (unseen), error, or unreviewed turns. */
+export function showsLane(s: SessionNode): boolean {
+  const st = rolledStatus(s);
+  return st === 'working' || st === 'needs_input' || st === 'done' || st === 'error' || s.unreviewed > 0;
+}
+
+/**
+ * Which of a band's sessions get a lane (docs/04 §Graph view): those with something to show, at
+ * most LANE_CAP, most urgent first (then unreviewed turns, then the most recent). A fork's parent
+ * gets a lane too when there is room, so the fork can join it. The rest fold into one row.
+ */
+export function planLanes(sessions: SessionView[]): { lanes: Lane[]; folded: SessionNode[] } {
+  type N = { sv: SessionView; parent: N | null };
+  const all: N[] = [];
+  const walk = (sv: SessionView, parent: N | null): void => {
+    const n: N = { sv, parent };
+    all.push(n);
+    sv.forks.forEach((f) => walk(f, n));
+  };
+  sessions.forEach((sv) => walk(sv, null));
+  const quiet = all.filter((n) => !showsLane(n.sv.s)).length;
+  const want = all.filter((n) => showsLane(n.sv.s) || quiet < FOLD_MIN);
+  const rank = (n: N): [number, number, number] => [URGENCY[rolledStatus(n.sv.s)], n.sv.s.unreviewed > 0 ? 0 : 1, -(Date.parse(n.sv.s.updated) || 0)];
+  want.sort((a, b) => {
+    const x = rank(a);
+    const y = rank(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+  const chosen = new Set(want.slice(0, LANE_CAP));
+  for (const n of want) {
+    if (!chosen.has(n)) continue;
+    const chain: N[] = [];
+    for (let p = n.parent; p && !chosen.has(p); p = p.parent) chain.push(p);
+    if (chain.length && chosen.size + chain.length <= LANE_CAP) chain.forEach((p) => chosen.add(p));
+  }
+  // lanes in tree order (a session, then its forks); a fork whose parent has no lane stands alone
+  const lanes: Lane[] = [];
+  const laneOf = new Map<N, Lane>();
+  for (const n of all) {
+    if (!chosen.has(n)) continue;
+    const i = lanes.length;
+    const lane: Lane = { sv: n.sv, s: n.sv.s, col: i === 0 ? 0 : 2 + 2 * i, parentLane: (n.parent && laneOf.get(n.parent)) || null };
+    laneOf.set(n, lane);
+    lanes.push(lane);
+  }
+  return { lanes, folded: all.filter((n) => !chosen.has(n)).map((n) => n.sv.s) };
 }
 
 export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] {
@@ -380,20 +434,26 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
       return;
     }
     rows.push(compose(W, info, [], item));
-    drawLanes(b);
+    drawLanes(b, `quiet:${b.worktree}`);
   };
 
-  const drawLanes = (b: BranchView): void => {
-    // lanes in tree order: a session, then its forks
-    const lanes: Lane[] = [];
-    const add = (sv: SessionView, parent: Lane | null): void => {
-      const i = lanes.length;
-      const lane: Lane = { sv, s: sv.s, col: i === 0 ? 0 : 2 + 2 * i, parentLane: parent };
-      lanes.push(lane);
-      sv.forks.forEach((f) => add(f, lane));
-    };
-    b.sessions.forEach((sv) => add(sv, null));
-    const labelCol = Math.max(10, lanes[lanes.length - 1].col + 4);
+  /** A band's sessions: lanes for those with something to show, the rest in one fold row (→ unfolds). */
+  const drawLanes = (b: BranchView, foldId: string): void => {
+    const { lanes, folded } = planLanes(b.sessions);
+    const labelCol = lanes.length ? drawLaneSet(lanes, 10) : 10;
+    if (!folded.length) return;
+    const open = v.expanded.has(foldId);
+    const n = folded.length;
+    const idle = folded.every((s) => rolledStatus(s) === 'idle');
+    const text = `${open ? '▾' : '▸'} ${n} ${idle ? 'idle ' : lanes.length ? 'more ' : ''}session${n === 1 ? '' : 's'}`;
+    rows.push(compose(W, [{ text, role: 'dim' }], idle ? [] : [{ col: statusCol, segs: [statusText(mostUrgent(folded.map(rolledStatus)), v.spin)] }], { kind: 'quiet', id: foldId }));
+    // unfolded: one session after another, each a lane of its own at column 0 (no staircase)
+    if (open) for (const s of folded) drawLaneSet([{ sv: { s, forks: [], depth: 0 }, s, col: 0, parentLane: null }], labelCol, foldId);
+  };
+
+  /** Draws parallel lanes; returns the label column used. */
+  const drawLaneSet = (lanes: Lane[], minLabel: number, group?: string): number => {
+    const labelCol = Math.max(minLabel, lanes[lanes.length - 1].col + 4);
 
     // items per lane, newest first
     const items: GItem[] = [];
@@ -484,7 +544,7 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
           right.push({ col: turnCol, segs: [{ text: `t${s.turns}`, role: 'dim' }] });
           if (hasRecords) right.push({ col: pmCol, segs: [{ text: pm(undefined), role: 'dim' }] });
         }
-        item = { kind: 'session', id: s.key, key: s.key };
+        item = { kind: 'session', id: s.key, key: s.key, ...(group ? { group } : {}) };
       } else if (it.kind === 'tick') {
         set(L.col, '├', role);
         set(L.col + 1, '╴', role);
@@ -521,6 +581,7 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
       const graph: Seg[] = merge(cells.map((c) => ({ text: c.ch, role: c.role })));
       rows.push(compose(W, [...graph, ...label], right.filter((g) => g.segs.some((x) => x.text)), item));
     });
+    return labelCol;
   };
 
   const multi = n.repos.length > 1;
@@ -538,7 +599,7 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
   });
   if (n.loose.length) {
     rows.push(blank(), compose(W, [{ text: '(no repo)', role: 'dim' }]));
-    drawLanes({ name: null, worktree: '', linked: false, ahead: null, behind: null, base: null, dirty: null, sessions: n.loose });
+    drawLanes({ name: null, worktree: '', linked: false, ahead: null, behind: null, base: null, dirty: null, sessions: n.loose }, 'quiet:(no repo)');
   }
   if (!n.repos.length && !n.loose.length) rows.push(...emptyRows(t0, v, o));
   return rows;

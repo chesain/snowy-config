@@ -1,0 +1,23 @@
+snowy · ~/code/Orbit · 19 sessions · 2 needs you         [g][t][!]
+
+⎇ main · ↑9
+◆         claude  tune the cache        ● working    t4
+▾ 13 idle sessions
+◆         claude  scratch 01            ○ idle       t1
+◆         claude  scratch 02            ○ idle       t2
+◆         claude  scratch 03            ○ idle
+◆         claude  scratch 04            ○ idle       t1
+◇         codex  scratch 05             ○ idle       t2
+◆         claude  scratch 06            ○ idle
+◆         claude  scratch 07            ○ idle       t1
+◆         claude  scratch 08            ○ idle       t2
+◆         claude  scratch 09            ○ idle
+◇         codex  scratch 10             ○ idle       t1
+◆         claude  scratch 11            ○ idle       t2
+◆         claude  scratch 12            ○ idle
+◆         claude  scratch 13            ○ idle       t1
+
+(no repo)
+    ◆     claude  weekly digest         ▲ needs you
+◆         claude  nightly report        ▲ needs you
+▸ 3 idle sessions

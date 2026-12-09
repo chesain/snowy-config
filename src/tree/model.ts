@@ -52,7 +52,7 @@ export type SessionNode = {
   model: string | null;
   cwd: string;
   started: string;
-  /** last event or backfill time */
+  /** last event or backfill time; for Claude, also the last time the live roster listed it */
   updated: string;
   /** highest turn number seen; 0 before the first prompt */
   turns: number;

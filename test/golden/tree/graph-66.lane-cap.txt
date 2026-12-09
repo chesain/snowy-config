@@ -1,0 +1,8 @@
+snowy · ~/code/Orbit · 9 sessions · 1 needs you          [g][t][!]
+
+⎇ feat/lanes · worktree · ↑2 · 1 to review
+      ◆     ⑂ fork  spike, take two     ● working    t1   —
+        ◆   claude  refactor parser     ● working    t5   —
+◆           claude  answer the prompt   ▲ needs you  t2   —
+    ◇       codex  flaky build          ✗ error      t1   —
+▸ 5 more sessions                       ✓ done

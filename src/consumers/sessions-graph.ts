@@ -25,7 +25,10 @@ const MAX_SUBAGENTS = 50;
 /** ended sessions stay this long (longer while they have unreviewed turns) */
 export const ENDED_KEEP_MS = 24 * 3600_000;
 export const UNREVIEWED_KEEP_MS = 7 * 24 * 3600_000;
-/** a session with no event for this long is presumed gone (no SessionEnd arrives after a crash) */
+/**
+ * a session with no event for this long is presumed gone (no SessionEnd arrives after a crash).
+ * A Claude session the live roster (`claude agents --json`) lists counts as seen (rosterSeen).
+ */
 export const STALE_MS = 72 * 3600_000;
 
 const NEEDS_TYPES = new Set(['permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input']);
@@ -294,6 +297,10 @@ export class SessionGraph {
     let s = this.sessions.get(key);
     if (s && s.origin === 'hooks') {
       // hooks know better; only fill gaps
+      if (!s.repo && repo) {
+        s.repo = repo;
+        this.noteRepo({ ...repo });
+      }
       if (!s.title && n.title) s.title = n.title;
       if (n.background) s.background = true;
       if (!s.forked_from && n.forked_from) s.forked_from = n.forked_from;
@@ -310,6 +317,31 @@ export class SessionGraph {
     }
     this.touch();
     return s;
+  }
+
+  /** Give a session without a repo the one its cwd resolves to (a repo hooks set is never replaced). */
+  fillRepo(key: string, repo: NonNullable<SessionNode['repo']>): boolean {
+    const s = this.sessions.get(key);
+    if (!s || s.repo) return false;
+    s.repo = repo;
+    this.noteRepo({ ...repo });
+    this.touch();
+    return true;
+  }
+
+  /**
+   * A live roster listed these sessions just now: their `updated` becomes that time (never earlier
+   * than it was), so a session that is still open is not pruned as stale. Returns the keys moved.
+   */
+  rosterSeen(agent: string, liveIds: Set<string>, now: string): string[] {
+    const out: string[] = [];
+    for (const s of this.sessions.values()) {
+      if (s.agent !== agent || s.status === 'ended' || !liveIds.has(s.id) || s.updated >= now) continue;
+      s.updated = now;
+      out.push(s.key);
+    }
+    if (out.length) this.touch();
+    return out;
   }
 
   /** Mark sessions of an agent that a live roster no longer lists as ended. */

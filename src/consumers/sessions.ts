@@ -19,7 +19,7 @@ import type { SessionNode, TreeSnapshot } from '../tree/model.ts';
 import { agentGlyph, sessionKey } from '../tree/model.ts';
 import { TurnReader } from '../tree/turns.ts';
 import { enrich, loadState, reposFile, sessionFile, sessionsDir, treeOrder } from '../tree/state.ts';
-import { SessionGraph, isFork } from './sessions-graph.ts';
+import { STALE_MS, SessionGraph, isFork } from './sessions-graph.ts';
 import type { BranchMeta } from './sessions-graph.ts';
 import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, readSpawned, parseClaudeAgents, realClaudeAgents } from './sessions-backfill.ts';
 import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
@@ -29,6 +29,8 @@ import type { TokenSink, Tokens } from './herdr-tokens.ts';
 export const GIT_REFRESH_MS = 30_000;
 /** Codex sessions from the index are backfilled when updated this recently */
 export const CODEX_BACKFILL_MS = 12 * 3600_000;
+/** Before a stale Claude session is pruned, `claude agents --json` is asked again, at most this often */
+export const ROSTER_RECHECK_MS = 10 * 60_000;
 
 export type SessionsOpts = {
   /** git for ahead/behind/dirty (default: real git with GIT_OPTIONAL_LOCKS=0) */
@@ -49,6 +51,8 @@ export type SessionsConsumer = Consumer & {
   tree: () => TreeSnapshot;
   flush: () => void;
   backfill: () => Promise<void>;
+  /** prune, after asking the Claude roster about sessions that would go as stale (the 30 s timer runs it) */
+  prune: () => Promise<void>;
   refreshGit: (worktree: string, force?: boolean) => Promise<void>;
   syncTokens: () => Promise<number>;
   stats: () => any;
@@ -83,7 +87,14 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
   let tokens: TokenSync | null = null;
   let sink: TokenSink | null = null;
   let lastServedRev = -1;
-  const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0 };
+  const st = { events: 0, backfill: { claude: 0, codex: 0, ended: 0, repos: 0, no_repo: 0, error: null as string | null }, roster: { checks: 0, seen: 0, error: null as string | null }, git: { runs: 0, errors: 0 }, tokens: 0, flushes: 0 };
+  let rosterChecked = 0;
+  /** cwd → repo for backfilled sessions: the lookup hook events use (git rev-parse, GIT_OPTIONAL_LOCKS=0), cached */
+  const findRepo = repoLookup(git);
+  const lookupRepo = async (cwd: string): Promise<SessionNode['repo']> => {
+    const r = await findRepo(cwd);
+    return r ? { key: r.key, root: r.root, worktree: r.worktree, branch: r.branch } : null;
+  };
 
   const now = (): Date => (ctx ? ctx.now() : new Date());
 
@@ -98,6 +109,38 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       removed.push(...gone);
       changed([]);
     }
+  };
+
+  /** `claude agents --json`: the injected runner, else the real CLI only in the real home */
+  const rosterRunner = (): ClaudeAgentsRunner | null => (opts.claudeAgents === undefined ? (ctx?.paths.isRealHome ? realClaudeAgents : null) : opts.claudeAgents);
+
+  /** The roster listed these sessions now: they are live, so their `updated` moves to now (never pruned as stale while listed). */
+  const seenByRoster = (ids: Set<string>, at: Date): string[] => {
+    rosterChecked = at.getTime();
+    const keys = graph.rosterSeen('claude', ids, at.toISOString());
+    st.roster.seen += keys.length;
+    return keys;
+  };
+
+  /** prune(), but a live Claude session that would go as stale is first checked against the roster. */
+  const pruneChecked = async (): Promise<void> => {
+    const runner = rosterRunner();
+    const at = now();
+    const stale = [...graph.sessions.values()].some((s) => s.agent === 'claude' && s.status !== 'ended' && at.getTime() - Date.parse(s.updated) > STALE_MS);
+    if (runner && stale && at.getTime() - rosterChecked >= ROSTER_RECHECK_MS) {
+      // set before the call, so an overlapping pass does not ask again
+      rosterChecked = at.getTime();
+      st.roster.checks++;
+      try {
+        changed(seenByRoster(new Set(parseClaudeAgents(await runner()).map((e) => e.id)), at));
+        st.roster.error = null;
+      } catch (e: any) {
+        // the roster could not answer: stale sessions go, as before
+        st.roster.error = `claude agents --json: ${String(e?.message ?? e).split('\n')[0]}`;
+        ctx?.log(`sessions: roster check ${st.roster.error}`);
+      }
+    }
+    prune();
   };
 
   const flush = (): void => {
@@ -234,12 +277,13 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     if (!ctx) return;
     const { paths } = ctx;
     const nowD = now();
-    const runner = opts.claudeAgents === undefined ? (paths.isRealHome ? realClaudeAgents : null) : opts.claudeAgents;
+    const runner = rosterRunner();
     const touched: string[] = [];
-    const find = repoLookup(git);
+    let repos = 0;
     const lookup = async (cwd: string): Promise<SessionNode['repo']> => {
-      const r = await find(cwd);
-      return r ? { key: r.key, root: r.root, worktree: r.worktree, branch: r.branch } : null;
+      const r = await lookupRepo(cwd);
+      if (r) repos++;
+      return r;
     };
     if (runner) {
       try {
@@ -248,7 +292,9 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
           const s = graph.upsertBackfill(e, await lookup(e.cwd));
           if (s) touched.push(s.key);
         }
-        st.backfill.ended += graph.reconcile('claude', new Set(list.map((e) => e.id)), nowD.toISOString());
+        const live = new Set(list.map((e) => e.id));
+        st.backfill.ended += graph.reconcile('claude', live, nowD.toISOString());
+        touched.push(...seenByRoster(live, nowD));
         st.backfill.claude = list.length;
       } catch (e: any) {
         st.backfill.error = `claude agents --json: ${String(e?.message ?? e).split('\n')[0]}`;
@@ -273,6 +319,15 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     } catch (e: any) {
       ctx.log(`sessions: codex backfill: ${e?.message ?? e}`);
     }
+    // sessions still without a repo (saved state, or a hook event whose lookup failed): resolve their cwd
+    for (const s of [...graph.sessions.values()]) {
+      if (s.repo || s.status === 'ended' || !s.cwd) continue;
+      const r = await lookup(s.cwd);
+      if (r && graph.fillRepo(s.key, r)) touched.push(s.key);
+    }
+    st.backfill.repos = repos;
+    // what stays in "(no repo)": live sessions whose cwd is not inside a git repo
+    st.backfill.no_repo = [...graph.sessions.values()].filter((s) => !s.repo && s.status !== 'ended').length;
     // Claude subagents from their meta files, for live sessions snowy knows the transcript of
     for (const s of graph.sessions.values()) {
       if (s.agent !== 'claude' || s.status === 'ended' || !s.transcript) continue;
@@ -284,6 +339,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     }
     graph.rev++;
     changed(touched);
+    // now that the roster has vouched for its live sessions: old ended ones and stale ones go
+    prune();
   };
 
   const readBody = (req: IncomingMessage): Promise<string> =>
@@ -312,6 +369,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     tree,
     flush,
     backfill,
+    prune: pruneChecked,
     refreshGit,
     syncTokens,
     stats: () => ({ ...st, sessions: graph.sessions.size, subscribers: subscribers.size, herdr: sink instanceof HerdrTokenClient ? { socket: sink.socketPath, ...sink.stats, lastError: sink.lastError } : sink ? 'injected' : null }),
@@ -328,7 +386,8 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       for (const s of saved.sessions) graph.sessions.set(s.key, s);
       for (const r of saved.repos) graph.repos.set(r.key, r);
       for (const b of saved.branches) graph.branches.set(b.worktree, { ...b, refreshed: 0 });
-      prune();
+      // with a Claude roster, the backfill prunes once the roster has said which saved sessions still live
+      if (!rosterRunner()) prune();
       sink = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
       tokens = sink ? new TokenSync(sink) : null;
       if (opts.timers !== false) {
@@ -336,7 +395,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
         const t0 = setTimeout(() => void backfill().catch((e) => c.log(`sessions: backfill: ${e?.message ?? e}`)), 50);
         const t1 = setInterval(() => {
           for (const s of graph.sessions.values()) if (s.repo && s.status !== 'ended') void refreshGit(s.repo.worktree);
-          prune();
+          void pruneChecked().catch((e) => c.log(`sessions: prune: ${e?.message ?? e}`));
           // resends tokens herdr lost in a restart (TokenSync only sends what it has not sent)
           if (tokens) void syncTokens().catch((e) => c.log(`sessions: tokens: ${e?.message ?? e}`));
         }, GIT_REFRESH_MS);

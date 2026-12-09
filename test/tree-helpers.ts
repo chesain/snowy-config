@@ -148,6 +148,62 @@ export function mockupSnapshot(withTurns = true): TreeSnapshot {
   return buildSnapshot(sessions, [{ key: 'a1b2c3d4e5f6', name: 'Atlas', root: ROOT_REPO }], branches, new Date('2026-12-08T12:00:00.000Z'), 7, 'daemon');
 }
 
+// ---------- crowded bands (fold rows and the lane cap) ----------
+
+export const ORBIT = '/Users/dev/code/Orbit';
+export const ORBIT_WT = '/Users/dev/code/Orbit-wt/lanes';
+const orbit = (w: string, b: string) => ({ key: 'b2c3d4e5f6a1', root: ORBIT, worktree: w, branch: b });
+const minutes = (m: number): string => new Date(Date.parse('2026-12-08T00:00:00.000Z') + m * 60_000).toISOString();
+
+/**
+ * The staircase case: one band with a working session and 13 idle ones (backfilled from the
+ * Claude roster and the Codex index), plus a (no repo) band with two blocked background sessions
+ * and three idle ones.
+ */
+export function crowdSnapshot(): TreeSnapshot {
+  const sessions: Record<string, SessionNode> = {};
+  const add = (s: SessionNode): void => {
+    s.turn_list ??= [];
+    sessions[s.key] = s;
+  };
+  add(base({ agent: 'claude', id: 'w1', title: 'tune the cache', status: 'working', turn_open: true, turns: 4, cwd: ORBIT, started: minutes(600), updated: minutes(715), repo: orbit(ORBIT, 'main') }));
+  for (let i = 1; i <= 13; i++) {
+    const agent = i % 5 === 0 ? 'codex' : 'claude';
+    add(base({ agent, id: `i${i}`, title: `scratch ${String(i).padStart(2, '0')}`, turns: i % 3, cwd: ORBIT, started: minutes(i * 20), updated: minutes(i * 20), repo: orbit(ORBIT, 'main'), origin: agent === 'codex' ? 'codex-index' : 'claude-agents' }));
+  }
+  for (const [id, title, m] of [['bg1', 'nightly report', 30], ['bg2', 'weekly digest', 40]] as const) {
+    add(base({ agent: 'claude', id, title, status: 'needs_input', waiting: 'roster', background: true, cwd: '/Users/dev/notes', started: minutes(m), updated: minutes(m), origin: 'claude-agents' }));
+  }
+  for (let i = 1; i <= 3; i++) add(base({ agent: 'claude', id: `h${i}`, title: `loose ${i}`, cwd: HOME, started: minutes(50 + i), updated: minutes(50 + i), origin: 'claude-agents' }));
+  const branches: BranchMeta[] = [{ worktree: ORBIT, repoKey: 'b2c3d4e5f6a1', name: 'main', linked: false, ahead: 9, behind: 0, base: 'origin/main', dirty: 0, refreshed: 0 }];
+  return buildSnapshot(sessions, [{ key: 'b2c3d4e5f6a1', name: 'Orbit', root: ORBIT }], branches, new Date('2026-12-08T12:00:00.000Z'), 3, 'daemon');
+}
+
+/**
+ * More active sessions than the lane cap in one worktree band: needs-input, error, two working
+ * (one a fork of an idle parent), done-unseen, idle with an unreviewed turn, and two idle.
+ */
+export function capSnapshot(): TreeSnapshot {
+  const sessions: Record<string, SessionNode> = {};
+  const add = (s: SessionNode): void => {
+    s.turn_list ??= [];
+    s.unreviewed = s.turn_list.filter((x) => x.files > 0 && !x.reviewed).length;
+    sessions[s.key] = s;
+  };
+  const r = orbit(ORBIT_WT, 'feat/lanes');
+  add(base({ agent: 'claude', id: 'n1', title: 'answer the prompt', status: 'needs_input', waiting: 'permission', turns: 2, cwd: ORBIT_WT, started: minutes(10), updated: minutes(700), repo: r }));
+  add(base({ agent: 'codex', id: 'e1', title: 'flaky build', status: 'error', turns: 1, cwd: ORBIT_WT, started: minutes(20), updated: minutes(690), repo: r }));
+  add(base({ agent: 'claude', id: 'p1', title: 'spike', turns: 3, cwd: ORBIT_WT, started: minutes(30), updated: minutes(300), repo: r }));
+  add(base({ agent: 'claude', id: 'pf', title: 'spike, take two', status: 'working', turn_open: true, turns: 1, source: 'fork', forked_from: { session: 'claude:p1', turn: 2, message: null, via: 'snowy' }, cwd: ORBIT_WT, started: minutes(40), updated: minutes(710), repo: r }));
+  add(base({ agent: 'claude', id: 'w1', title: 'refactor parser', status: 'working', turn_open: true, turns: 5, cwd: ORBIT_WT, started: minutes(50), updated: minutes(705), repo: r }));
+  add(base({ agent: 'claude', id: 'd1', title: 'write docs', status: 'done', turns: 2, cwd: ORBIT_WT, started: minutes(60), updated: minutes(650), repo: r }));
+  add(base({ agent: 'claude', id: 'r1', title: 'old change', turns: 2, cwd: ORBIT_WT, started: minutes(70), updated: minutes(400), repo: r, turn_list: [T(2, 1, 4, 1, false, 6), T(1, 1, 2, 0, true, 5)] }));
+  add(base({ agent: 'claude', id: 'q1', title: 'idle a', cwd: ORBIT_WT, started: minutes(80), updated: minutes(200), repo: r }));
+  add(base({ agent: 'claude', id: 'q2', title: 'idle b', cwd: ORBIT_WT, started: minutes(90), updated: minutes(210), repo: r }));
+  const branches: BranchMeta[] = [{ worktree: ORBIT_WT, repoKey: 'b2c3d4e5f6a1', name: 'feat/lanes', linked: true, ahead: 2, behind: 0, base: 'main', dirty: 0, refreshed: 0 }];
+  return buildSnapshot(sessions, [{ key: 'b2c3d4e5f6a1', name: 'Orbit', root: ORBIT }], branches, new Date('2026-12-08T12:00:00.000Z'), 4, 'daemon');
+}
+
 /** Write the snapshot's turns as Slice 5 turn records under stateDir. */
 export function writeTurnRecords(stateDir: string, t: TreeSnapshot): void {
   for (const s of Object.values(t.sessions)) {
