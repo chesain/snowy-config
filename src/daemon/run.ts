@@ -13,7 +13,7 @@ import { logPath } from './config.ts';
 
 const LOG_MAX = 5 * 1024 * 1024;
 
-export function fileLogger(paths: Paths): (msg: string) => void {
+function fileLogger(paths: Paths): (msg: string) => void {
   const file = logPath(paths);
   fs.mkdirSync(paths.stateDir, { recursive: true, mode: 0o700 });
   return (msg) => {
@@ -31,7 +31,7 @@ export function fileLogger(paths: Paths): (msg: string) => void {
  * (read-only), run in the background at most once an hour. In a trial home no agent CLI is
  * ever run; SNOWY_AGENT_VERSIONS="claude=2.1.339,codex=0.174.0" supplies them instead.
  */
-export function versionProvider(paths: Paths, env: NodeJS.ProcessEnv): VersionFn {
+function versionProvider(paths: Paths, env: NodeJS.ProcessEnv): VersionFn {
   const fixed = new Map<string, string>();
   for (const kv of (env.SNOWY_AGENT_VERSIONS ?? '').split(',')) {
     const [k, v] = kv.split('=');

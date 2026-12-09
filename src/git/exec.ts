@@ -9,7 +9,7 @@ export type GitOpts = { cwd: string; env?: Record<string, string>; input?: strin
 /** Runs `git <args>`; resolves on any exit (check `code`), rejects only when git cannot start. */
 export type GitExec = (args: string[], opts: GitOpts) => Promise<GitResult>;
 
-export const SAFE_ENV: Record<string, string> = {
+const SAFE_ENV: Record<string, string> = {
   GIT_OPTIONAL_LOCKS: '0',
   GIT_TERMINAL_PROMPT: '0',
   GIT_PAGER: 'cat',

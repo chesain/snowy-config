@@ -22,14 +22,14 @@ import { Bus, matches, sendJson } from './bus.ts';
 import type { Consumer, Route } from './bus.ts';
 import { pidPath, portPath, readPipelineConfig, socketPath } from './config.ts';
 
-export const API_VERSION = 1;
-export const MAX_BODY = 4 * 1024 * 1024;
-export const IDLE_MS = 2 * 60 * 60 * 1000;
+const API_VERSION = 1;
+const MAX_BODY = 4 * 1024 * 1024;
+const IDLE_MS = 2 * 60 * 60 * 1000;
 /** a session with no event for this long no longer keeps the daemon alive */
-export const SESSION_STALE_MS = 12 * 60 * 60 * 1000;
+const SESSION_STALE_MS = 12 * 60 * 60 * 1000;
 const RING = 2000;
 /** macOS sun_path holds 104 bytes including the NUL */
-export const MAX_SOCKET_PATH = 103;
+const MAX_SOCKET_PATH = 103;
 
 export type VersionFn = (agent: Agent) => string | null;
 
@@ -363,7 +363,7 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer | null> {
 }
 
 /** true when something accepts connections on the socket */
-export function socketAlive(file: string, timeoutMs = 300): Promise<boolean> {
+function socketAlive(file: string, timeoutMs = 300): Promise<boolean> {
   return new Promise((resolve) => {
     const s = net.connect(file);
     const done = (v: boolean): void => {

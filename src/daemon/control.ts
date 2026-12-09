@@ -49,7 +49,7 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-export function readPid(paths: Paths): { pid: number | null; mtime: Date | null } {
+function readPid(paths: Paths): { pid: number | null; mtime: Date | null } {
   try {
     const pid = Number(fs.readFileSync(pidPath(paths), 'utf8').trim());
     return { pid: Number.isInteger(pid) && pid > 0 ? pid : null, mtime: fs.statSync(pidPath(paths)).mtime };

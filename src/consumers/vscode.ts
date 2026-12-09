@@ -24,7 +24,7 @@ import { readSlice6Config } from '../slice6/config.ts';
 /** Opens VS Code on a folder; throws when it cannot (`code` missing). */
 export type CodeOpener = (dir: string) => void;
 
-export function realCodeOpener(paths: Paths, log: (m: string) => void = () => {}): CodeOpener {
+function realCodeOpener(paths: Paths, log: (m: string) => void = () => {}): CodeOpener {
   return (dir) => {
     if (!paths.isRealHome) throw new Error('internal: the real `code` used outside the real home');
     const p = spawn('code', [dir], { detached: true, stdio: 'ignore' });

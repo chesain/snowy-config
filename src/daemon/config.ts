@@ -9,7 +9,7 @@ import type { Paths } from '../core/paths.ts';
  * (https://code.claude.com/docs/en/hooks §HTTP hook fields, checked 2026-12-08), so the
  * port is fixed: written into settings.json at install and read by the daemon at start.
  */
-export const DEFAULT_PORT = 47615;
+const DEFAULT_PORT = 47615;
 
 export type PipelineConfig = { port: number; consumers: Record<string, boolean>; error?: string };
 

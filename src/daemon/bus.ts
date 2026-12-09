@@ -54,9 +54,9 @@ export type Consumer = {
 
 export type ConsumerStats = { name: string; enabled: boolean; queued: number; handled: number; dropped: number; errors: number; late: number; replies: number };
 
-export const DEFAULT_QUEUE = 1000;
-export const MAX_DEADLINE_MS = 2000;
-export const DEFAULT_DEADLINE_MS = 1000;
+const DEFAULT_QUEUE = 1000;
+const MAX_DEADLINE_MS = 2000;
+const DEFAULT_DEADLINE_MS = 1000;
 
 export function matches(filter: EventFilter | undefined, e: EventV1): boolean {
   if (!filter || filter === '*') return true;

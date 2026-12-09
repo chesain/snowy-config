@@ -11,7 +11,7 @@ import type { GitExec } from './exec.ts';
 import { SAFE_CONFIG, gitOk } from './exec.ts';
 
 /** Who the snapshot commits are by (commit-tree needs an identity; the user's is not used). */
-export const IDENTITY: Record<string, string> = {
+const IDENTITY: Record<string, string> = {
   GIT_AUTHOR_NAME: 'snowy',
   GIT_AUTHOR_EMAIL: 'snowy@localhost',
   GIT_COMMITTER_NAME: 'snowy',
@@ -65,7 +65,7 @@ async function indexPath(git: GitExec, worktree: string): Promise<string> {
   return p;
 }
 
-export async function headCommit(git: GitExec, worktree: string): Promise<string | null> {
+async function headCommit(git: GitExec, worktree: string): Promise<string | null> {
   const r = await git(['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { cwd: worktree, timeoutMs: 2000 });
   return r.code === 0 ? r.stdout.toString('utf8').trim() || null : null;
 }
