@@ -261,8 +261,12 @@ function herdrSkillOn(ctx: Ctx, dryRun: boolean): number {
   }
 
   // keep ~/.agents/skills/herdr/SKILL.md equal to what the installed herdr prints
-  const h = callHerdr(herdrFor(paths, ctx.herdr), ['--skill']);
-  if (!h.ok) o.out(`herdr-skill: drift check skipped: ${h.why}`);
+  // once snowy sync links ~/.agents/skills/herdr to content/skills/herdr, that copy is the
+  // sync's (pinned in snowy.lock, refreshed by `snowy vendor herdr`), so it isn't written here
+  const synced = lstat(agentsDir)?.isSymbolicLink() ?? false;
+  const h = synced ? null : callHerdr(herdrFor(paths, ctx.herdr), ['--skill']);
+  if (!h) o.out(`herdr-skill: ${tilde(agentsDir, paths)} is snowy sync's link (content/skills/herdr); \`snowy vendor herdr\` refreshes it`);
+  else if (!h.ok) o.out(`herdr-skill: drift check skipped: ${h.why}`);
   else if (fs.existsSync(agentsMd)) {
     const cur = fs.readFileSync(agentsMd);
     if (!cur.equals(Buffer.from(h.out, 'utf8'))) {
