@@ -276,3 +276,12 @@ test('slice10 10. doctor warns about work-looking entries outside the overlay an
   assert.match(text, /WARN {2}content\/instructions\/personal\/claude\.md: \d+ line\(s\) name work; published content must not/);
   for (const m of MARKERS) assert.equal(text.includes(m), false);
 });
+
+test('slice10 doctor: the .env deny rules env-mask added are core, not "yours"', async () => {
+  const home = makeSlice10Home();
+  const ov = makeOverlay();
+  assert.equal((await run10(home, ov, ['switch', 'env-mask', 'on'])).code, 0);
+  const env = (await doctorJson(home, ov)).entries.filter((e: any) => /^permissions\.(deny|ask): ".*\.env|reveal/.test(e.entry));
+  assert.equal(env.length, 9, JSON.stringify(env));
+  for (const e of env) assert.deepEqual([e.layer, e.state], ['core', '`snowy switch env-mask`'], e.entry);
+});

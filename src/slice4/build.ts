@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import type { Paths } from '../core/paths.ts';
 import { sha256 } from '../core/jsonfile.ts';
+import { missingDirs, removeCreatedDirs } from '../core/journal.ts';
 
 /** Runs `cc <args>`; throws (err.code ENOENT when cc is missing). Injectable for tests. */
 export type CcRunner = (args: string[]) => void;
@@ -36,6 +37,7 @@ export function buildClient(paths: Paths, cc: CcRunner | null = realCc, node: st
   // plan (dry run): report what a build would give without writing anything; sha '' = not built yet
   if (opts.plan && !fs.existsSync(out)) return { kind: 'c', file: out, sha: '' };
   if (!fs.existsSync(out)) {
+    const made = missingDirs(paths.buildDir);
     fs.mkdirSync(paths.buildDir, { recursive: true });
     const tmp = `${out}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
     try {
@@ -43,6 +45,7 @@ export function buildClient(paths: Paths, cc: CcRunner | null = realCc, node: st
       fs.renameSync(tmp, out);
     } catch (e: any) {
       fs.rmSync(tmp, { force: true });
+      removeCreatedDirs(made); // no cc on a fresh clone: leave no empty build/ behind
       if (e?.code === 'ENOENT') return fallback('cc is not installed');
       return fallback(`cc failed: ${String(e?.stderr || e?.message || e).trim().split('\n')[0]}`);
     }

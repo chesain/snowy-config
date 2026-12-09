@@ -7,7 +7,7 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { atomicWrite, fileSha, readJson, render, roundTrips, sha256 } from '../core/jsonfile.ts';
 import type { JsonDoc } from '../core/jsonfile.ts';
-import { activeRecords, appendRecord, newId, readJournal, removeCreatedDirs, revertedIds, saveBackup } from '../core/journal.ts';
+import { activeRecords, appendRecord, missingDirs, newId, readJournal, removeCreatedDirs, revertedIds, saveBackup } from '../core/journal.ts';
 import type { JournalRecord } from '../core/journal.ts';
 import { unifiedDiff } from '../core/diff.ts';
 import { collectSecrets, redactSettings } from '../core/redact.ts';
@@ -53,8 +53,10 @@ export function writeEdit(ctx: Ctx, file: string, feature: string, read: string 
   const id = newId(now(ctx));
   const b = saveBackup(paths, id, file);
   if (b.sha !== sha256(read)) throw new Error(`${name} changed while snowy was reading it; nothing written`);
+  // a new file in folders that don't exist yet (~/.claude on a clean Mac): undo removes them again when empty
+  const created = read === null ? missingDirs(path.dirname(file)) : [];
   atomicWrite(file, after, { mode, expectSha: b.sha });
-  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(after), details: { feature, action: 'on', ...details, mode: b.mode } };
+  const rec: JournalRecord = { id, ts: now(ctx).toISOString(), op: 'edit', target: file, backup: b.backup, sha_before: b.sha, sha_after: sha256(after), details: { feature, action: 'on', ...(created.length ? { createdDirs: created } : {}), ...details, mode: b.mode } };
   appendRecord(paths, rec);
   ctx.o.out(`${feature}: wrote ${name} (journal ${id})`);
   return rec;
@@ -360,6 +362,7 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
     writeRevert(ctx, rec, 'restore', () => {
       if (rec.backup === null) {
         fs.rmSync(rec.target, { force: true });
+        removeCreatedDirs(rec.details?.createdDirs);
         return { after: null };
       }
       const bytes = fs.readFileSync(rec.backup);
@@ -398,6 +401,7 @@ function revertRecord(ctx: Ctx, rec: JournalRecord, dryRun: boolean): void {
     writeRevert(ctx, rec, 'inverse', () => {
       if (r.text === null) {
         fs.rmSync(rec.target, { force: true });
+        removeCreatedDirs(rec.details?.createdDirs);
         return { after: null };
       }
       atomicWrite(rec.target, r.text, { expectSha: cur });
@@ -505,6 +509,8 @@ export function uninstall(ctx: Ctx, dryRun: boolean): number {
   }
   ctx.o.out(`uninstall: ${dryRun ? 'would undo' : 'undoing'} ${recs.length} changes, newest first`);
   for (const r of [...recs].reverse()) revertRecord(ctx, r, dryRun);
+  // the one thing uninstall leaves: its own record of what it undid
+  ctx.o.out(`uninstall: snowy's journal and backups ${dryRun ? 'would stay' : 'stay'} in ${tilde(ctx.paths.dataDir, ctx.paths)}; delete that folder once you no longer need them`);
   return 0;
 }
 

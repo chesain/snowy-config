@@ -324,3 +324,22 @@ test('invalid settings.json is refused, nothing written', async () => {
   assert.equal(readSettings(home), '{ "hooks": ');
   assert.equal(fs.existsSync(journalPath(home)), false);
 });
+
+test('a file snowy creates in a folder that did not exist: undo removes the folder again, unless something else is in it now', async () => {
+  // a clean Mac before Claude Code's first session: no ~/.claude at all
+  const home = tempDir('home-');
+  assert.equal((await run(home, ['switch', 'cred-deny', 'on'])).code, 0);
+  const rec = JSON.parse(journalLines(home)[0]);
+  assert.deepEqual(rec.details.createdDirs, [path.join(home, '.claude')]);
+  assert.equal((await run(home, ['switch', 'cred-deny', 'off'])).code, 0);
+  assert.deepEqual(fs.readdirSync(home), ['.local'], 'only snowy\'s data folder stays');
+  // Claude Code started meanwhile and put its own files there: the folder stays
+  assert.equal((await run(home, ['switch', 'cred-deny', 'on'])).code, 0);
+  fs.mkdirSync(path.join(home, '.claude', 'projects'));
+  assert.equal((await run(home, ['uninstall'])).code, 0);
+  assert.deepEqual(fs.readdirSync(path.join(home, '.claude')), ['projects']);
+  // an existing folder is never recorded
+  const h2 = makeHome();
+  await run(h2, ['switch', 'cred-deny', 'on']);
+  assert.equal(JSON.parse(journalLines(h2)[0]).details.createdDirs, undefined);
+});
