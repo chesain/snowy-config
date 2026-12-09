@@ -29,7 +29,7 @@ import { NOTIFY_DEFAULTS, herdrToastDelivery, notifyLogDir, readNotifySettings }
 import type { Notifier } from '../slice7/notifier.ts';
 import { defaultNotifier } from '../slice7/notifier.ts';
 
-export const NOTIFY_KEEP_DAYS = 7;
+const NOTIFY_KEEP_DAYS = 7;
 
 export type Decision = {
   ts: string;

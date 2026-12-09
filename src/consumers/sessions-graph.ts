@@ -24,8 +24,8 @@ export type BranchMeta = Omit<BranchNode, 'sessions'> & { repoKey: string; refre
 const TITLE_MAX = 80;
 const MAX_SUBAGENTS = 50;
 /** ended sessions stay this long (longer while they have unreviewed turns) */
-export const ENDED_KEEP_MS = 24 * 3600_000;
-export const UNREVIEWED_KEEP_MS = 7 * 24 * 3600_000;
+const ENDED_KEEP_MS = 24 * 3600_000;
+const UNREVIEWED_KEEP_MS = 7 * 24 * 3600_000;
 /**
  * a session with no event for this long is presumed gone (no SessionEnd arrives after a crash).
  * A Claude session the live roster (`claude agents --json`) lists counts as seen (rosterSeen).

@@ -36,7 +36,7 @@ import { herdrStateFile } from '../slice7/config.ts';
 import { writeJsonAtomic } from '../core/jsonfile.ts';
 
 export const SOURCE = 'snowy';
-export const TICK_MS = 60_000;
+const TICK_MS = 60_000;
 
 export type PaneRec = {
   pane: string;

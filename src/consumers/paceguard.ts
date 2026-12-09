@@ -24,7 +24,7 @@ import { readSlice6Config } from '../slice6/config.ts';
 export const SKIP = /^\s*!skip\b/i;
 
 /** This session's records in one repo (only its own files are read). */
-export function sessionRecords(paths: Paths, key: string, agent: string, session: string): Found[] {
+function sessionRecords(paths: Paths, key: string, agent: string, session: string): Found[] {
   const dir = repoTurnsDir(paths, key);
   const pre = `${safeName(session)}-`;
   let names: string[];

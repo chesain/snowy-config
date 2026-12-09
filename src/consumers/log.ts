@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import { eventsDir } from '../daemon/config.ts';
 
-export const RETENTION_DAYS = 30;
+const RETENTION_DAYS = 30;
 
 export function localDate(d: Date): string {
   const p = (n: number): string => String(n).padStart(2, '0');

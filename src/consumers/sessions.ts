@@ -29,11 +29,11 @@ import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts'
 import type { TokenSink, Tokens } from './herdr-tokens.ts';
 import { runningSubagents } from '../slice7/state.ts';
 
-export const GIT_REFRESH_MS = 30_000;
+const GIT_REFRESH_MS = 30_000;
 /** Codex sessions from the index are backfilled when updated this recently */
-export const CODEX_BACKFILL_MS = 12 * 3600_000;
+const CODEX_BACKFILL_MS = 12 * 3600_000;
 /** Before a stale Claude session is pruned, `claude agents --json` is asked again, at most this often */
-export const ROSTER_RECHECK_MS = 10 * 60_000;
+const ROSTER_RECHECK_MS = 10 * 60_000;
 
 export type SessionsOpts = {
   /** git for ahead/behind/dirty (default: real git with GIT_OPTIONAL_LOCKS=0) */

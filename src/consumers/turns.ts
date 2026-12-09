@@ -35,8 +35,8 @@ import { attribute, relTo } from '../turns/attrib.ts';
 import type { Evidence, Window } from '../turns/attrib.ts';
 
 /** Shell tools: Claude Bash/PowerShell; Codex reports its shell as `Bash` to hooks (codex-rs/core/src/tools/hook_names.rs). */
-export const BASH_TOOLS = new Set(['Bash', 'PowerShell', 'shell', 'exec', 'exec_command', 'local_shell', 'unified_exec', 'write_stdin']);
-export const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']);
+const BASH_TOOLS = new Set(['Bash', 'PowerShell', 'shell', 'exec', 'exec_command', 'local_shell', 'unified_exec', 'write_stdin']);
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']);
 const MCP_READONLY = /(?:^|[_-])(get|list|read|search|fetch|query|find|view|describe|show|lookup|status|count|resolve)(?:[_-]|$)/i;
 
 /** Tools the barrier holds: edit tools, shells, and MCP tools whose name does not say they only read. */
@@ -47,7 +47,7 @@ export function writeCapable(tool: string): boolean {
 }
 
 /** Commands that move the worktree to other commits (their turns are kept out of pace levels). */
-export const GIT_SYNC = /\bgit\s+(?:-[Cc]\s+\S+\s+)*(?:pull|merge|rebase|checkout|switch|cherry-pick|revert|am|reset\s+--hard|stash\s+(?:pop|apply))\b/;
+const GIT_SYNC = /\bgit\s+(?:-[Cc]\s+\S+\s+)*(?:pull|merge|rebase|checkout|switch|cherry-pick|revert|am|reset\s+--hard|stash\s+(?:pop|apply))\b/;
 
 type Win = { t0: number; t1: number | null; id: string | null };
 type Sub = { id: string; type: string; t0: number; t1: number | null; transcript: string | null };

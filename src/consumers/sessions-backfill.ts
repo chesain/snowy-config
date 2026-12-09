@@ -60,7 +60,7 @@ export function parseClaudeAgents(text: string): BackfillEntry[] {
 export type CodexIndexEntry = { id: string; title: string | null; updated: string };
 
 /** session_index.jsonl: the latest line per id, updated at or after sinceMs. */
-export function readCodexIndex(codexDir: string, sinceMs: number): CodexIndexEntry[] {
+function readCodexIndex(codexDir: string, sinceMs: number): CodexIndexEntry[] {
   let text: string;
   try {
     text = fs.readFileSync(path.join(codexDir, 'session_index.jsonl'), 'utf8');
@@ -85,7 +85,7 @@ export function readCodexIndex(codexDir: string, sinceMs: number): CodexIndexEnt
 }
 
 /** The first line of a file, read in at most maxBytes. */
-export function firstLine(file: string, maxBytes = 256 * 1024): string | null {
+function firstLine(file: string, maxBytes = 256 * 1024): string | null {
   let fd: number;
   try {
     fd = fs.openSync(file, 'r');
@@ -134,7 +134,7 @@ export function readCodexMeta(rollout: string): CodexMetaFull | null {
 }
 
 /** Find a rollout by thread id in the date folders around `around` (newest first, 8 days). */
-export function findRollout(codexDir: string, id: string, around: Date): string | null {
+function findRollout(codexDir: string, id: string, around: Date): string | null {
   const suffix = `-${id}.jsonl`;
   for (let i = -1; i < 8; i++) {
     const d = new Date(around.getTime() - i * 86_400_000);
@@ -173,7 +173,7 @@ export function codexBackfill(codexDir: string, now: Date, sinceMs: number): { s
 // ---------- Claude ----------
 
 /** Versions whose transcripts were checked for `forkedFrom` (2.1.x). Other versions are not read. */
-export function forkFieldVersionOk(version: string | null): boolean {
+function forkFieldVersionOk(version: string | null): boolean {
   if (!version) return true;
   const m = /^(\d+)\.(\d+)\./.exec(version);
   return !!m && Number(m[1]) === 2 && Number(m[2]) === 1;
@@ -258,7 +258,7 @@ export function readClaudeSubagents(transcript: string): ClaudeSubMeta[] {
 
 // ---------- forks snowy launches ----------
 
-export const forksDir = (stateDir: string): string => path.join(stateDir, 'sessions', 'forks');
+const forksDir = (stateDir: string): string => path.join(stateDir, 'sessions', 'forks');
 
 export type ForkRecord = { v: 1; agent: string; child: string; parent: string; turn: number | null; ts: string };
 
