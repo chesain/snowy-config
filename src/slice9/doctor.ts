@@ -54,7 +54,8 @@ export function slice9Status(paths: Paths, opts: { herdr?: HerdrRunner | null } 
     for (const root of ['agents', 'claude'] as const) {
       const mine = spots.filter((x) => x.root === root);
       if (!mine.length) continue;
-      const entries = mine.map((x) => ({ name: x.skill, layer: label.get(x.skill)!, state: x.state === 'ok' ? 'linked' : x.state }));
+      const words = { ok: 'linked', absent: 'missing', 'same-folder': 'a copy, same as content/ (sync links it)', 'other-folder': 'a copy that differs from content/ (sync needs --replace)', 'other-link': 'a link to somewhere else (sync needs --replace)', file: 'a file (sync needs --replace)' };
+      const entries = mine.map((x) => ({ name: x.skill, layer: label.get(x.skill)!, state: words[x.state] }));
       s.targets.push({ target: t(root === 'agents' ? paths.agentsSkills : paths.claudeSkills), drift: mine.filter((x) => x.state !== 'ok').length, entries });
     }
     const h = skills.find((k) => k.entry.vendoredFrom === 'herdr --skill');
