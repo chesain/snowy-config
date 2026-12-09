@@ -4,6 +4,8 @@
 //     source; dropped when its seq is not above the last one from that source for that pane
 //   - pane.release_agent: drops the source's authority, keeps a foreign identity
 //   - pane.get, session.snapshot (focused pane, agent statuses), notification.show (a reason)
+//   - pane.report_metadata (Slice 8 sidebar tokens): ok for any pane
+//   - mode 'error' answers every request pane_not_found; 'silent' reads requests and never answers
 //   - restart(): a new server on a new socket file, with every report and seq forgotten, as a herdr restart does
 //   - one request per connection: it answers, then closes the connection, as herdr 0.9.5 does
 // Plus a consumer context in a throwaway home, and a recording notifier.
@@ -32,6 +34,9 @@ export class FakeHerdr {
   focused: string | null = null;
   status = new Map<string, string>();
   show: 'shown' | 'disabled' | 'no_foreground_client' | 'busy' | 'rate_limited' = 'shown';
+  mode: 'ok' | 'error' | 'silent' = 'ok';
+  /** connections accepted: one per request, since herdr closes after each reply */
+  accepted = 0;
   private server: net.Server;
   private conns = new Set<net.Socket>();
 
@@ -41,6 +46,7 @@ export class FakeHerdr {
   }
 
   private onConn = (c: net.Socket): void => {
+    this.accepted++;
     this.conns.add(c);
     c.on('close', () => this.conns.delete(c));
     c.setEncoding('utf8');
@@ -52,12 +58,12 @@ export class FakeHerdr {
       const msg = JSON.parse(buf.slice(0, i));
       buf = '';
       this.got.push(msg);
-      c.end(JSON.stringify(this.answer(msg)) + '\n');
+      if (this.mode !== 'silent') c.end(JSON.stringify(this.answer(msg)) + '\n');
     });
   };
 
-  static async start(): Promise<FakeHerdr> {
-    const f = new FakeHerdr(path.join(shortRuntime(), 'h.sock'));
+  static async start(sock = path.join(shortRuntime(), 'h.sock')): Promise<FakeHerdr> {
+    const f = new FakeHerdr(sock);
     await new Promise<void>((r) => f.server.listen(f.sock, r));
     return f;
   }
@@ -79,7 +85,10 @@ export class FakeHerdr {
     const p = msg.params ?? {};
     const ok = { id: msg.id, result: { type: 'ok' } };
     const notFound = { id: msg.id, error: { code: 'pane_not_found', message: `pane ${p.pane_id} not found` } };
+    if (this.mode === 'error') return notFound;
     switch (msg.method) {
+      case 'pane.report_metadata':
+        return ok;
       case 'pane.get':
         if (!this.panes.has(p.pane_id)) return notFound;
         return { id: msg.id, result: { type: 'pane_info', pane: { pane_id: p.pane_id, agent_session: this.identity.get(p.pane_id) ?? null, agent_status: this.status.get(p.pane_id) ?? 'idle', focused: this.focused === p.pane_id } } };
@@ -127,8 +136,13 @@ export class FakeHerdr {
     await new Promise<void>((r) => this.server.listen(this.sock, r));
   }
 
-  close(): Promise<void> {
+  /** herdr drops every open connection */
+  drop(): void {
     for (const c of this.conns) c.destroy();
+  }
+
+  close(): Promise<void> {
+    this.drop();
     return new Promise((r) => this.server.close(() => r()));
   }
 }
