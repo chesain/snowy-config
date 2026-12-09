@@ -76,11 +76,3 @@ export function herdrToastDelivery(paths: Paths): ToastDelivery {
     return 'off';
   }
 }
-
-/** Write JSON through a temp file and a rename. */
-export function writeJsonAtomic(file: string, data: unknown): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, file);
-}

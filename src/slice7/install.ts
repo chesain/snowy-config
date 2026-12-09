@@ -6,7 +6,7 @@
 // snowy's state file itself (herdr's socket, real home only), which covers a stopped daemon.
 import fs from 'node:fs';
 import path from 'node:path';
-import { clone } from '../core/jsonfile.ts';
+import { clone, writeJsonAtomic } from '../core/jsonfile.ts';
 import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, registerUndo, switchOff } from '../slice1/ops.ts';
 import type { Ctx, Transform } from '../slice1/ops.ts';
@@ -15,7 +15,7 @@ import { reloadDaemon } from '../daemon/control.ts';
 import { HerdrTokenClient, herdrSocketPath, seqClock } from '../consumers/herdr-tokens.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { readHerdrState, releasePanes } from '../consumers/herdr-state.ts';
-import { herdrStateFile, writeJsonAtomic } from './config.ts';
+import { herdrStateFile } from './config.ts';
 
 export type Piece = 'herdr' | 'notify';
 export const SLICE7_PIECES: Piece[] = ['herdr', 'notify'];

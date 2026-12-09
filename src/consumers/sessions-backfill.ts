@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { writeJsonAtomic } from '../core/jsonfile.ts';
 import type { Lineage, SessionNode, SessionStatus } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
 import type { CodexMeta } from './sessions-graph.ts';
@@ -264,12 +265,8 @@ export type ForkRecord = { v: 1; agent: string; child: string; parent: string; t
 /** Record a fork snowy is about to launch, so its lineage never depends on a transcript. */
 export function recordFork(stateDir: string, rec: Omit<ForkRecord, 'v'>): string {
   if (!/^[a-z]+$/.test(rec.agent) || !isId(rec.child) || !isId(rec.parent)) throw new Error('recordFork: bad agent or session id');
-  const dir = forksDir(stateDir);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, `${rec.agent}-${rec.child}.json`);
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ v: 1, ...rec }) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  const file = path.join(forksDir(stateDir), `${rec.agent}-${rec.child}.json`);
+  writeJsonAtomic(file, { v: 1, ...rec });
   return file;
 }
 

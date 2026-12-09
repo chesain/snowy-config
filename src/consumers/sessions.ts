@@ -12,13 +12,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { writeJsonAtomic } from '../core/jsonfile.ts';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import type { GitRunner } from '../pipeline/repo.ts';
 import { realGit, repoLookup } from '../pipeline/repo.ts';
 import type { SessionNode, TreeSnapshot } from '../tree/model.ts';
 import { agentGlyph, sessionKey } from '../tree/model.ts';
 import { TurnReader } from '../tree/turns.ts';
-import { enrich, loadState, reposFile, sessionFile, sessionsDir, treeOrder } from '../tree/state.ts';
+import { enrich, loadState, reposFile, sessionFile, treeOrder } from '../tree/state.ts';
 import { STALE_MS, SessionGraph, isFork } from './sessions-graph.ts';
 import type { BranchMeta } from './sessions-graph.ts';
 import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, readSpawned, parseClaudeAgents, realClaudeAgents } from './sessions-backfill.ts';
@@ -151,18 +152,11 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = null;
     if (!stateDir) return;
-    const dir = sessionsDir(stateDir);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const write = (file: string, data: unknown): void => {
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(data) + '\n', { mode: 0o600 });
-      fs.renameSync(tmp, file);
-    };
     for (const k of dirty) {
       const s = graph.sessions.get(k);
       if (!s) continue;
       const { turn_list: _drop, ...keep } = s;
-      write(sessionFile(stateDir, s), keep);
+      writeJsonAtomic(sessionFile(stateDir, s), keep);
     }
     dirty.clear();
     for (const k of removed) {
@@ -170,7 +164,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       fs.rmSync(sessionFile(stateDir, { agent, id: rest.join(':') }), { force: true });
     }
     removed = [];
-    write(reposFile(stateDir), { v: 1, repos: [...graph.repos.values()], branches: [...graph.branches.values()] });
+    writeJsonAtomic(reposFile(stateDir), { v: 1, repos: [...graph.repos.values()], branches: [...graph.branches.values()] });
     st.flushes++;
   };
 

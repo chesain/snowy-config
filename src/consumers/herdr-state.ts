@@ -31,7 +31,8 @@ import { HerdrTokenClient, herdrSocketPath, seqClock } from './herdr-tokens.ts';
 import type { HerdrCaller } from './herdr-tokens.ts';
 import type { HerdrState } from '../slice7/state.ts';
 import { SUB_STALE_MS, herdrState } from '../slice7/state.ts';
-import { herdrStateFile, writeJsonAtomic } from '../slice7/config.ts';
+import { herdrStateFile } from '../slice7/config.ts';
+import { writeJsonAtomic } from '../core/jsonfile.ts';
 
 export const SOURCE = 'snowy';
 export const TICK_MS = 60_000;

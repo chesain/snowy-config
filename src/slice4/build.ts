@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import type { Paths } from '../core/paths.ts';
+import { sha256 } from '../core/jsonfile.ts';
 
 /** Runs `cc <args>`; throws (err.code ENOENT when cc is missing). Injectable for tests. */
 export type CcRunner = (args: string[]) => void;
@@ -27,7 +28,7 @@ export function buildClient(paths: Paths, cc: CcRunner | null = realCc, node: st
   const src = path.join(shimDir(paths), 'snowy-hook.c');
   const sh = path.join(shimDir(paths), 'snowy-hook.sh');
   const defines = [`-DSNOWY_BIN_DEFAULT="${paths.linkTarget}"`, `-DSNOWY_NODE_DEFAULT="${node}"`];
-  const fallback = (note: string): Built => ({ kind: 'sh', file: sh, sha: sha(fs.readFileSync(sh)), note });
+  const fallback = (note: string): Built => ({ kind: 'sh', file: sh, sha: sha256(fs.readFileSync(sh))!, note });
   if (!cc) return fallback('no C compiler allowed here');
   if (/["\\\n]/.test(paths.linkTarget + node)) return fallback('a path has characters a C string cannot hold');
   const hash = crypto.createHash('sha256').update(fs.readFileSync(src)).update(defines.join('\0')).digest('hex').slice(0, 12);
@@ -46,9 +47,5 @@ export function buildClient(paths: Paths, cc: CcRunner | null = realCc, node: st
       return fallback(`cc failed: ${String(e?.stderr || e?.message || e).trim().split('\n')[0]}`);
     }
   }
-  return { kind: 'c', file: out, sha: sha(fs.readFileSync(out)) };
-}
-
-function sha(b: Buffer): string {
-  return crypto.createHash('sha256').update(b).digest('hex');
+  return { kind: 'c', file: out, sha: sha256(fs.readFileSync(out))! };
 }
