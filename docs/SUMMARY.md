@@ -1,6 +1,6 @@
 # snowy-config: summary
 
-Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08), plus 8c (sidebar markers) and tiered model routing (2026-12-09). Slices 9–12 are built (2026-12-09) and wait to be applied; the clean-Mac bootstrap test is next. Full inventory: `local/inventory.md` (private, gitignored).
+Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08), plus 8c (sidebar markers) and tiered model routing (2026-12-09). Slices 9–12 are built (2026-12-09), including the clean-Mac bootstrap test, and wait to be applied. Full inventory: `local/inventory.md` (private, gitignored).
 
 ## What you have (2026-12-08)
 
