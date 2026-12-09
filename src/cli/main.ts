@@ -34,6 +34,9 @@ import { realRunners } from '../tree/actions.ts';
 import type { Runner } from '../tree/actions.ts';
 import { applySlice8, treeSwitch } from '../slice8/install.ts';
 import { formatTree, treeStatus } from '../slice8/doctor.ts';
+import { reloadAfterOff, sidebarActive, sidebarSwitch } from '../slice8/sidebar.ts';
+import type { ConfigCheck } from '../slice8/sidebar.ts';
+import { formatSidebar, sidebarStatus } from '../slice8/sidebar-doctor.ts';
 import { applySlice6, paceSwitch, vscodeSwitch } from '../slice6/install.ts';
 import { formatSlice6, slice6Status } from '../slice6/doctor.ts';
 import { reviewOpen } from '../slice6/review.ts';
@@ -137,6 +140,10 @@ Slice 8, session tree:
   snowy switch tree on|off [--dry-run]        sessions consumer on, herdr plugin linked, herdr's
                                               prefix+d key and tab-bar summary moved from agent-board
   snowy apply slice8 [--dry-run]              the same as \`snowy switch tree on\`
+  snowy switch sidebar on|off [--dry-run]     snowy's markers in herdr's sidebar rows (⋯N running
+                                              subagents, ●N unreviewed turns, ⑂ fork): herdr-radar's
+                                              sidebar block becomes snowy's, checked, then reloaded
+                                              (rolled back unless herdr says applied); needs herdr-radar
   snowy uninstall [--dry-run]                 undo every snowy change, newest first
   snowy backup list [--json]                  list journal entries
   snowy backup restore <id> [--dry-run]       undo one journal entry
@@ -184,6 +191,8 @@ export type MainOpts = {
   node?: string;
   /** herdr's socket for `snowy switch herdr off`; null = never. Default: the real one only in the real home */
   herdrCaller?: HerdrCaller | null;
+  /** \`snowy switch sidebar\`: \`herdr config check\` (null = skip) and herdr-radar's daemon liveness; default: real only in the real home */
+  sidebar?: { check?: ConfigCheck | null; alive?: (pid: number) => boolean };
 };
 
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
@@ -274,14 +283,19 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const tree = await treeStatus(paths, ctx.now ? ctx.now() : new Date());
         const slice6 = await slice6Status(paths, ctx.now ? ctx.now() : new Date());
         const slice7 = await slice7Status(paths, ctx.now ? ctx.now() : new Date());
-        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree }, null, 2));
-        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths)]) o.out(line);
+        const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive });
+        if (p.flags.has('--json')) o.out(JSON.stringify({ ...report, pipeline, turns, slice6, slice7, tree, sidebar }, null, 2));
+        else for (const line of [...formatDoctor(report, paths), ...formatPipeline(pipeline, paths), ...formatTurns(turns, paths), ...formatSlice6(slice6, paths), ...formatSlice7(slice7), ...formatTree(tree, paths), ...formatSidebar(sidebar, paths)]) o.out(line);
         return 0;
       }
       case 'switch': {
         if (a1 === 'tree' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await treeSwitch({ ...ctx, env: opts.env ?? process.env, node: opts.node }, a2 === 'on', dry);
+        }
+        if (a1 === 'sidebar' && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return await sidebarSwitch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller, checkConfig: opts.sidebar?.check, alive: opts.sidebar?.alive }, a2 === 'on', dry);
         }
         if (a1 === 'pipeline' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
@@ -304,7 +318,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
@@ -411,7 +425,9 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
       case 'uninstall': {
         if (p.args.length > 1) return usage(o, 'uninstall takes no arguments');
         if (!allow(o, p, ['--dry-run'])) return 2;
+        const hadSidebar = sidebarActive(paths);
         const undone = uninstall({ ...ctx, code: opts.code } as Ctx, dry); // code: Slice 6 uninstalls its extension
+        if (!dry && hadSidebar) await reloadAfterOff({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller });
         if (!dry) await daemonStop(paths, o, { quiet: true });
         return undone;
       }

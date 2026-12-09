@@ -54,7 +54,8 @@ export type ViewState = {
   spin: number;
 };
 
-export type RenderOpts = { width: number; home?: string };
+/** glyph: the agent mark (marks.ts: herdr-radar's logos, or ◆ ◇ ◈); default ◆ ◇ ◈ */
+export type RenderOpts = { width: number; home?: string; glyph?: (agent: string) => string };
 
 export const newView = (view: 'graph' | 'tree' = 'graph'): ViewState => ({ view, needs: false, query: '', searching: false, subagents: true, collapsed: new Set(), expanded: new Set(), spin: 0 });
 
@@ -222,7 +223,7 @@ export function renderTree(t: TreeSnapshot, v: ViewState, o: RenderOpts): Row[] 
     const s = sv.s;
     const fork = isFork(s) && sv.depth > 0;
     const conn = (last ? '└' : '├') + (isFork(s) ? '┄' : '─');
-    const glyph = isFork(s) ? '' : `${agentGlyph(s.agent)} `;
+    const glyph = isFork(s) ? '' : `${(o.glyph ?? agentGlyph)(s.agent)} `;
     const role = agentRole(s);
     const st = rolledStatus(s);
     const run = running(s);
@@ -535,7 +536,7 @@ export function renderGraph(t0: TreeSnapshot, v: ViewState, o: RenderOpts): Row[
         if (x && x.files > 0 && x.reviewed) right.push({ col: markCol, segs: [{ text: '✓', role: 'done' }] });
       };
       if (it.kind === 'head') {
-        set(L.col, agentGlyph(s.agent), role);
+        set(L.col, (o.glyph ?? agentGlyph)(s.agent), role);
         label = sessionLabel(s);
         right.push({ col: statusCol, segs: [statusText(rolledStatus(s), v.spin)] });
         if (s.turns && it.turn) turnRight(it.turn, s.turns);

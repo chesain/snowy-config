@@ -1,0 +1,91 @@
+# snowy's layout for herdr's sidebar (Slice 8c), read by `snowy switch sidebar on`. Dark only.
+# Generic names only: workspace colour rules live in the private overlay
+# (local/overlay/herdr/sidebar-rules.toml: token = [rules]), never in this file.
+#
+# snowy's block in ~/.config/herdr/config.toml is herdr-radar's sidebar block, table for table and
+# cell for cell (herdr-radar's daemon keeps publishing the tokens), changed in three ways:
+#   1. the [snowy] cells go on every agent layout's title row, before its first `$title_` cell;
+#   2. [style] sets fg, bold and dim of each cell it names (today's hand-tuned dark look);
+#      [style.by_agent.<agent>] does the same for one rows_by_agent entry, on top of [style].
+#      Cells it does not name keep herdr-radar's style; rules stay herdr-radar's (logo colours);
+#   3. the cells named in workspace_tokens take their rules from the overlay only (none without it).
+
+[snowy]
+before = "$title_"
+workspace_tokens = ["$group_parent", "$group", "$group_stale", "$space_label"]
+cells = [
+  # ⑂ on a fork; ◆ ◇ ◈ (which agent) hide, because herdr-radar's logo already names the agent
+  { token = "$snowy_kind", fg = "#B1BCD3", bold = false, dim = false, rules = [{ equals = "◆", hide = true }, { equals = "◇", hide = true }, { equals = "◈", hide = true }] },
+  # ⋯N subagents still running (the working colour)
+  { token = "$snowy_busy", fg = "#FFCA80", bold = false, dim = false },
+  # ●N turns not reviewed yet (the done colour)
+  { token = "$snowy_unrev", fg = "#88EACE", bold = false, dim = false },
+]
+
+[style]
+"$group_parent" = { fg = "#DDD1E3", bold = true, dim = false }
+"$group" = { fg = "#F5EAF0", bold = true, dim = false }
+"$group_stale" = { fg = "#C6C2D8", bold = true, dim = false }
+"$split_mark" = { fg = "#B1BCD3", bold = false, dim = false }
+"$logo" = { fg = "#e9e9f0", bold = false, dim = false }
+"$logo_working" = { fg = "#e9e9f0", bold = false, dim = false }
+"$logo_stale" = { fg = "#C6C2D8", bold = false, dim = false }
+"$title_working" = { fg = "#FFCA80", bold = true, dim = false }
+"$title_done" = { fg = "#88EACE", bold = false, dim = false }
+"$title_blocked" = { fg = "#FFA5A9", bold = true, dim = false }
+"$title_idle_fresh" = { fg = "#DBEBE9", bold = false, dim = false }
+"$title_idle" = { fg = "#E1DDEE", bold = false, dim = false }
+"$title_idle_stale" = { fg = "#C6C2D8", bold = false, dim = false }
+"$title_unknown" = { fg = "#C7B9EF", bold = false, dim = false }
+"$space_blocked" = { fg = "#FFA5A9", bold = true, dim = false }
+"$space_working_claude" = { fg = "#FFB68B", bold = true, dim = false }
+"$space_working_gemini" = { fg = "#A3C5FF", bold = true, dim = false }
+"$space_working_kimi" = { fg = "#8DD3FF", bold = true, dim = false }
+"$space_working_deepseek" = { fg = "#ACBDFF", bold = true, dim = false }
+"$space_working_qwen" = { fg = "#C7B5FF", bold = true, dim = false }
+"$space_working_kiro" = { fg = "#D2ACFF", bold = true, dim = false }
+"$space_working_cline" = { fg = "#B5CEDB", bold = true, dim = false }
+"$space_working_kilo" = { fg = "#DED783", bold = true, dim = false }
+"$space_working_kimchi" = { fg = "#FFA77C", bold = true, dim = false }
+"$space_working_other" = { fg = "#FFCA80", bold = true, dim = false }
+"$space_done" = { fg = "#88EACE", bold = true, dim = false }
+"$space_idle" = { fg = "#E1DDEE", bold = false, dim = false }
+"$space_unknown" = { fg = "#C7B9EF", bold = false, dim = false }
+"$space_none" = { fg = "#C6C2D8", bold = false, dim = false }
+"$space_label" = { fg = "#E1DDEE", bold = false, dim = false }
+"$space_logo_claude" = { fg = "#FFB68B", bold = false, dim = false }
+"$space_logo_gemini" = { fg = "#A3C5FF", bold = false, dim = false }
+"$space_logo_kimi" = { fg = "#8DD3FF", bold = false, dim = false }
+"$space_logo_deepseek" = { fg = "#ACBDFF", bold = false, dim = false }
+"$space_logo_qwen" = { fg = "#C7B5FF", bold = false, dim = false }
+"$space_logo_kiro" = { fg = "#D2ACFF", bold = false, dim = false }
+"$space_logo_cline" = { fg = "#B5CEDB", bold = false, dim = false }
+"$space_logo_kilo" = { fg = "#DED783", bold = false, dim = false }
+"$space_logo_kimchi" = { fg = "#FFA77C", bold = false, dim = false }
+"$space_logo_muse" = { fg = "#87CDF7", bold = false, dim = false }
+"$space_logo_crush" = { fg = "#FFB0D7", bold = false, dim = false }
+"$space_logo_other" = { fg = "#e9e9f0", bold = false, dim = false }
+
+[style.by_agent.claude]
+"$title_working" = { fg = "#FFB68B", bold = true, dim = false }
+
+[style.by_agent.gemini]
+"$title_working" = { fg = "#A3C5FF", bold = true, dim = false }
+
+[style.by_agent.kimi]
+"$title_working" = { fg = "#8DD3FF", bold = true, dim = false }
+
+[style.by_agent.qwen]
+"$title_working" = { fg = "#C7B5FF", bold = true, dim = false }
+
+[style.by_agent.kiro]
+"$title_working" = { fg = "#D2ACFF", bold = true, dim = false }
+
+[style.by_agent.cline]
+"$title_working" = { fg = "#B5CEDB", bold = true, dim = false }
+
+[style.by_agent.kilo]
+"$title_working" = { fg = "#DED783", bold = true, dim = false }
+
+[style.by_agent.muse]
+"$title_working" = { fg = "#87CDF7", bold = true, dim = false }
