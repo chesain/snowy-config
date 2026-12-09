@@ -44,6 +44,7 @@ import { reviewOpen } from '../slice6/review.ts';
 import { applySlice7, isSlice7Piece, slice7Switch } from '../slice7/install.ts';
 import { formatSlice7, slice7Status } from '../slice7/doctor.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
+import { statsCommand } from '../stats/cmd.ts';
 
 export const VERSION = '0.1.0';
 
@@ -167,6 +168,15 @@ Slice 3, review tools (run inside a git repository; findings as JSON with --json
   snowy review waive <finding-id> --reason "<text>" [--days 30]
   snowy review waivers [--json]               waivers in .snowy/waivers.json, active and expired
 
+Slice 12, usage and calibration:
+  snowy stats [--json] [--days N]             sessions, turns, tool calls, skills, slash commands,
+                                              subagents, models and tokens for both agents (default
+                                              30 days), turn sizes, hook latency, routing calibration;
+                                              aggregate counts only, no transcript text
+  snowy stats --recalibrate [--days N] [--apply [--dry-run]] [--json]
+                                              propose pace thresholds from the last 90 days of turns;
+                                              --apply writes them to pipeline.json (journaled)
+
 Every change is backed up and journaled in $XDG_DATA_HOME/snowy (default
 ~/.local/share/snowy). --dry-run writes nothing. SNOWY_HOME replaces the home
 folder for trial runs; then the Trash is $SNOWY_HOME/.Trash, and neither Finder
@@ -202,7 +212,7 @@ export type MainOpts = {
 type Parsed = { args: string[]; flags: Set<string>; values: Map<string, string>; days: number; help: boolean; version: boolean; error?: string; dashdash?: string[] };
 
 const VALUE_FLAGS = new Set(['--reveal', '--file', '--title', '--base', '--findings', '--driver', '--max-lines', '--reason', '--repo', '--width', '--pane']);
-const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model']);
+const KNOWN = new Set(['--dry-run', '--json', '--check', '--bench', '--quiet', '--offline', '--yes', '--unreviewed', '--all', '--once', '--compact', '--summary', '--color', '--no-color', '--model', '--recalibrate', '--apply']);
 
 function parse(argv: string[]): Parsed {
   const p: Parsed = { args: [], flags: new Set(), values: new Map(), days: 7, help: false, version: false };
@@ -483,6 +493,14 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         };
         // await, so a rejection lands in the catch below (exit 1)
         return await (cmd === 'scan' ? scanMain(o, p.args.slice(1), p.flags, p.values, rc) : reviewMain(o, p.args.slice(1), p.flags, p.values, rc));
+      }
+      case 'stats': {
+        if (p.args.length > 1) return usage(o, 'usage: snowy stats [--json] [--days N] [--recalibrate [--apply [--dry-run]]]');
+        if (!allow(o, p, ['--json', '--recalibrate', '--apply', '--dry-run'])) return 2;
+        if ((p.flags.has('--apply') || dry) && !p.flags.has('--recalibrate')) return usage(o, '--apply and --dry-run go with --recalibrate');
+        if (dry && !p.flags.has('--apply')) return usage(o, '--dry-run goes with --apply (without --apply nothing is written anyway)');
+        const days = argv.some((a) => a === '--days' || a.startsWith('--days=')) ? p.days : undefined;
+        return await statsCommand(ctx, { json: p.flags.has('--json'), days, recalibrate: p.flags.has('--recalibrate'), apply: p.flags.has('--apply'), dryRun: dry, cwd: opts.cwd ?? process.cwd(), now: ctx.now ? ctx.now() : new Date() });
       }
       default:
         return usage(o, `unknown command ${cmd}`);
