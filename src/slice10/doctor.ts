@@ -10,12 +10,11 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { featureOn } from '../core/journal.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
-import { isSecret } from '../env/dotenv.ts';
 import { loadDenyRules } from '../slice1/deny.ts';
 import { parseOverlay as parseSidebarRules } from '../slice8/sidebar.ts';
 import { ek, entryLabel, getEntry, KEYS, liveEntries, loadNames, loadOverlay, managedReason, managedSources, otherOwners, ownedEntries, same, workMatcher } from './overlay.ts';
 import type { Entry, Key } from './overlay.ts';
-import { proposals } from './capture.ts';
+import { proposals, workIds } from './capture.ts';
 import { findDuplicates } from './duplicates.ts';
 import type { Dupe } from './duplicates.ts';
 
@@ -57,6 +56,7 @@ export function overlayStatus(paths: Paths): OverlayStatus {
   const owned = new Map(ownedEntries(paths).map((e) => [ek(e), e]));
   const others = otherOwners(paths);
   const managed = managedSources(paths);
+  const work = workIds(data, match);
   const want = new Map((ov?.entries ?? []).map((e) => [ek(e), e]));
   const kept = new Set(ov?.kept ?? []);
   let deny: { core: Set<string>; overlay: Set<string> } = { core: new Set(), overlay: new Set() };
@@ -70,7 +70,6 @@ export function overlayStatus(paths: Paths): OverlayStatus {
   const push = (e: Entry, layer: OvEntry['layer'], state: string, warn = false): void => void s.entries.push({ entry: entryLabel(e), layer, state, warn });
   for (const e of liveEntries(data, [...KEYS, 'permissions.deny' as Key])) {
     const w = want.get(ek(e));
-    const secret = e.key === 'env' && isSecret(e.id, String(e.value));
     const refused = w ? (managedReason(managed, w) ? 'managed policy controls it' : others.has(ek(e)) ? `\`snowy switch ${others.get(ek(e))}\` owns it` : null) : null;
     if (w && refused) {
       s.drift++;
@@ -87,10 +86,10 @@ export function overlayStatus(paths: Paths): OverlayStatus {
       s.drift++;
       push(e, 'overlay', 'snowy\'s, but no longer in the overlay (`snowy sync` removes it)', true);
     } else {
-      const work = e.id !== '$defaults' && (match(e.id) || (!secret && typeof e.value === 'string' && match(e.value)) || (e.key === 'extraKnownMarketplaces' && match(JSON.stringify(e.value))));
-      const pinned = work && managedReason(managed, e);
-      if (work && !pinned) s.workOutside++;
-      push(e, 'personal', pinned ? 'looks like work, but managed policy sets it, so it stays as it is' : work ? 'looks like work (it names one of work-names.txt) but sits outside the overlay; `snowy overlay capture` moves it in' : e.id === '$defaults' ? 'Claude Code\'s built-in rules' : 'yours, not managed by snowy', !!work && !pinned);
+      const looks = work.has(ek(e));
+      const pinned = looks && !!managedReason(managed, e);
+      if (looks && !pinned) s.workOutside++;
+      push(e, 'personal', pinned ? 'looks like work, but managed policy sets it, so it stays as it is' : looks ? 'looks like work (it names one of work-names.txt) but sits outside the overlay; `snowy overlay capture` moves it in' : e.id === '$defaults' ? 'Claude Code\'s built-in rules' : 'yours, not managed by snowy', looks && !pinned);
     }
   }
   for (const w of want.values()) {

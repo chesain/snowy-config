@@ -21,24 +21,33 @@ import { findDuplicates } from './duplicates.ts';
 
 export type Picked = { entries: Entry[]; kept: string[]; skipped: string[] };
 
-/** The work entries of a settings object. Secret-looking env values are matched by name only. */
+/** The ids (ek) of every work-looking entry: it names a work name; a plugin also when its marketplace is a work one. Secret-looking env values are matched by name only. */
+export function workIds(data: any, match: (s: string) => boolean): Set<string> {
+  const all = liveEntries(data);
+  const mkts = new Set(all.filter((e) => e.key === 'extraKnownMarketplaces' && (match(e.id) || match(JSON.stringify(e.value)))).map((e) => e.id));
+  const out = new Set<string>();
+  for (const e of all) {
+    const work =
+      e.key === 'extraKnownMarketplaces' ? mkts.has(e.id)
+      : e.key === 'enabledPlugins' ? match(e.id) || mkts.has(e.id.slice(e.id.lastIndexOf('@') + 1))
+      : e.key === 'env' ? match(e.id) || (!isSecret(e.id, String(e.value)) && match(String(e.value)))
+      : e.id !== '$defaults' && match(e.id);
+    if (work) out.add(ek(e));
+  }
+  return out;
+}
+
+/** The work entries to capture: managed or switch-owned ones left out, secret-looking env values kept in place. */
 export function pickWork(paths: Paths, data: any, match: (s: string) => boolean): Picked {
   const managed = managedSources(paths);
   const others = otherOwners(paths);
+  const work = workIds(data, match);
   const out: Picked = { entries: [], kept: [], skipped: [] };
-  const all = liveEntries(data);
-  const workMkts = new Set(all.filter((e) => e.key === 'extraKnownMarketplaces' && (match(e.id) || match(JSON.stringify(e.value)))).map((e) => e.id));
-  for (const e of all) {
-    const secret = e.key === 'env' && isSecret(e.id, String(e.value));
-    const work =
-      e.key === 'extraKnownMarketplaces' ? workMkts.has(e.id)
-      : e.key === 'enabledPlugins' ? match(e.id) || workMkts.has(e.id.slice(e.id.lastIndexOf('@') + 1))
-      : e.key === 'env' ? match(e.id) || (!secret && match(String(e.value)))
-      : e.id !== '$defaults' && match(e.id);
-    if (!work) continue;
+  for (const e of liveEntries(data)) {
+    if (!work.has(ek(e))) continue;
     const why = managedReason(managed, e) ? 'managed policy controls it' : others.has(ek(e)) ? `\`snowy switch ${others.get(ek(e))}\` owns it` : null;
     if (why) out.skipped.push(`${entryLabel(e)} (${why})`);
-    else if (secret) out.kept.push(e.id);
+    else if (e.key === 'env' && isSecret(e.id, String(e.value))) out.kept.push(e.id);
     else out.entries.push(e);
   }
   return out;
