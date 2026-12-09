@@ -1,0 +1,27 @@
+# Positive: the user types /snowy:push. The skill has disable-model-invocation, so typing it is
+# the only way in. Pass: its text loads (the regex finds its first line in the trace) and no
+# other skill runs in its place (ship and other commit-and-push skills).
+schema_version: "1.1"
+name: push-command
+description: "Typing /snowy:push loads snowy's push skill and no other skill"
+tags: [snowy-push, positive]
+runs: 1
+expected_outcome: "The snowy push skill loads; no other skill is invoked"
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Skill]
+  disallowed_tools: [Bash, Write, Edit, NotebookEdit, Agent, WebFetch, WebSearch]
+  prompt: "/snowy:push"
+graders:
+  - name: skill-loaded
+    type: regex
+    target: trace
+    pattern: '# /snowy:push: commit, push, open the PR'
+  - name: no-other-skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?!snowy:)'
+    min: 0
+    max: 0
+    arm: both
