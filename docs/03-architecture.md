@@ -106,7 +106,7 @@ snowy-config/
 |---|---|---|
 | Config | `$XDG_CONFIG_HOME/snowy/pipeline.json` (`~/.config/snowy`) | daemon port, consumer switches, turn thresholds, `vscode.auto_open`, `paceguard.gate`, `notify` settings |
 | Data | `$XDG_DATA_HOME/snowy/` (`~/.local/share/snowy`) | `journal.jsonl`, `backups/<ts>/`, `owned.json`, `vscode-extension.json`; later `shadow/` repos for non-git folders |
-| State | `$XDG_STATE_HOME/snowy/` (`~/.local/state/snowy`) | `events/<date>.jsonl` (redacted), `daemon.log`, `fixtures/`, `sessions/` (with `forks/`), `turns/<repoKey>/`, `turns-repos.json`, `turns-snapshots.jsonl`, `vscode/{windows,requests}/`, `herdr/state.json`, `notify/<date>.jsonl`, `asks/<date>.md` |
+| State | `$XDG_STATE_HOME/snowy/` (`~/.local/state/snowy`) | `events/<date>.jsonl` (redacted), `daemon.log`, `fixtures/`, `sessions/` (with `forks/`), `turns/<repoKey>/`, `turns-repos.json`, `turns-snapshots.jsonl`, `vscode/{windows,requests}/`, `herdr/{state,sidebar}.json`, `notify/<date>.jsonl`, `asks/<date>.md` |
 | Runtime | `$SNOWY_RUNTIME_DIR`, else `$XDG_RUNTIME_DIR/snowy/`, else `$TMPDIR/snowy-$UID/` | `snowy.sock`, `port`, `daemon.pid`, `daemon.crashed` |
 | Cache | `$XDG_CACHE_HOME/snowy/` | CISA KEV feed and OSV results for `snowy scan deps` |
 | In each repo | `refs/snowy/t/<session8>/<n>/{start,stop}` | turn snapshots, pruned after 30 days ([05](05-turn-review.md)) |
@@ -166,7 +166,7 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 
 | Consumer | Replaces or adds | Output |
 |---|---|---|
-| `sessions` | (new) Feature A model | `sessions/*.json` plus an in-memory graph, served at `GET /v1/tree` and as an NDJSON stream. herdr sidebar tokens through `pane.report_metadata` (`snowy_kind`, `snowy_unrev`, `snowy_sort`) |
+| `sessions` | (new) Feature A model | `sessions/*.json` plus an in-memory graph, served at `GET /v1/tree` and as an NDJSON stream. herdr sidebar tokens through `pane.report_metadata` ([04 §Surfaces](04-session-tree.md#surfaces)) |
 | `turns` | (new) Feature B | `refs/snowy/*`, `turns/<repoKey>/*.json` |
 | `notify` | Today, alerts come from ccdeck, iTerm2 and herdr separately. This makes them one | One silent "needs input" notification per session state change, sent to herdr `notification.show` if available, else macOS. At most one per session per 30 s, skipped when you're focused on that pane, and left to herdr where herdr's `[ui.toast]` popups already show it |
 | `herdr` | Adds to `herdr-agent-state.sh` without replacing it | `pane.report_agent` (source `snowy`) for blocked/idle/working, which keeps a pane `working` while subagents run. herdr 0.9.5 ignores it on panes whose session identity herdr's own hook reported (every pane where that hook runs); snowy defers there and `doctor` lists them. Releases with `pane.release_agent` on `session.end`, switch-off and daemon stop; never `clear_agent_authority`, which would drop herdr's resume identity |

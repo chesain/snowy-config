@@ -16,5 +16,5 @@ caveman-optimize
 caveman-review
 caveman-setup
 caveman-stats
-# removed 2026-12-09: unused, overlaps the org's skill-scout, installs skills outside snowy
+# removed 2026-12-09: unused, overlaps an org skill, installs skills outside snowy
 find-skills
