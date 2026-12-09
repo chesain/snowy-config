@@ -188,7 +188,7 @@ function sum(source: string, items: Item[]): ListingRow {
   return { source, count: items.length, chars, tokens: Math.round(chars / 4) };
 }
 
-export function skillListing(paths: Paths, settings: any): Slice2Status['listing'] {
+function skillListing(paths: Paths, settings: any): Slice2Status['listing'] {
   const items = [...personalSkills(paths), ...pluginItems(paths, settings)];
   const sources = [...new Set(items.map((i) => i.source))];
   const rows = sources.map((s) => sum(s, items.filter((i) => i.source === s)));

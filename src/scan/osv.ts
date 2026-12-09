@@ -133,7 +133,7 @@ export async function vulnDetails(http: Http | null, cacheDir: string, refs: Vul
 export type KevEntry = { dateAdded: string; vulnerabilityName: string; knownRansomwareCampaignUse: string };
 export type Kev = { catalogVersion: string; fetchedAt: string; entries: Map<string, KevEntry>; note?: string };
 
-export function kevCacheFile(cacheDir: string): string {
+function kevCacheFile(cacheDir: string): string {
   return path.join(cacheDir, 'kev.json');
 }
 

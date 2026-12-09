@@ -109,7 +109,7 @@ const shellModel = (r: Routing, a: Agent, n: number): string => (a === 'claude' 
 
 const SRC = (repoDir: string): string => path.join(repoDir, 'content', 'skills');
 
-export function splitFrontmatter(text: string): { fm: Record<string, string>; body: string } {
+function splitFrontmatter(text: string): { fm: Record<string, string>; body: string } {
   const m = /^---\n[\s\S]*?\n---\n/.exec(text);
   if (!m) throw new Error('missing frontmatter');
   return { fm: frontmatter(text), body: text.slice(m[0].length) };
@@ -186,7 +186,7 @@ const q = (s: string): string => JSON.stringify(s);
 
 export type SkillSource = { name: string; description: string; argumentHint?: string; body: string; file: string };
 
-export function skillSources(repoDir: string): SkillSource[] {
+function skillSources(repoDir: string): SkillSource[] {
   return SKILLS.map((name) => {
     const file = path.join(SRC(repoDir), `snowy-${name}`, 'SKILL.md');
     const { fm, body } = splitFrontmatter(fs.readFileSync(file, 'utf8'));

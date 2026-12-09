@@ -58,7 +58,7 @@ export function registerBlock(b: MarkedBlock): MarkedBlock {
   return b;
 }
 
-export function blockFor(change: { block?: string }): MarkedBlock {
+function blockFor(change: { block?: string }): MarkedBlock {
   const b = BLOCKS.get(change.block ?? 'env');
   if (!b) throw new Error(`unknown snowy block ${change.block}`);
   return b;
@@ -75,7 +75,7 @@ export function addMarkedBlock(text: string | null, b: MarkedBlock): { text: str
 }
 
 /** Remove the block (and the separator snowy added). null means "delete the file". */
-export function removeMarkedBlock(text: string, change: BlockChange, b: MarkedBlock = blockFor(change)): { text: string | null; removed: boolean } {
+function removeMarkedBlock(text: string, change: BlockChange, b: MarkedBlock = blockFor(change)): { text: string | null; removed: boolean } {
   let out = text;
   let removed = false;
   const exact = change.sep + b.text + '\n';

@@ -28,7 +28,7 @@ export type ScanTools = {
   limited?: string;
 };
 
-export function whichOnPath(envPath: string | undefined): (cmd: string) => string | null {
+function whichOnPath(envPath: string | undefined): (cmd: string) => string | null {
   return (cmd) => {
     for (const dir of (envPath ?? '').split(path.delimiter)) {
       if (!dir) continue;
@@ -79,7 +79,7 @@ async function fetchJson(url: string, init: RequestInit): Promise<any> {
   return res.json();
 }
 
-export const realHttp: Http = {
+const realHttp: Http = {
   getJson: (url) => fetchJson(url, { method: 'GET' }),
   postJson: (url, body) => fetchJson(url, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
 };

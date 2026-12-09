@@ -60,7 +60,7 @@ export function writeEdit(ctx: Ctx, file: string, feature: string, read: string 
   return rec;
 }
 
-export function showDiff(ctx: Ctx, doc: JsonDoc, before: any, after: any): void {
+function showDiff(ctx: Ctx, doc: JsonDoc, before: any, after: any): void {
   const name = tilde(doc.file, ctx.paths);
   const a = doc.exists ? render(doc, redactSettings(before)) : '';
   const b = render(doc, redactSettings(after));

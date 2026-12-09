@@ -131,7 +131,7 @@ export function splitPnpmKey(key: string): { name: string; rest: string } | null
   return null;
 }
 
-export function parsePnpmLock(text: string): Dep[] {
+function parsePnpmLock(text: string): Dep[] {
   const lines = text.split('\n');
   const out: Dep[] = [];
   let i = lines.findIndex((l) => /^packages:\s*$/.test(l));
@@ -185,14 +185,14 @@ function splitSpecs(header: string): string[] {
 }
 
 /** "name@range", "@scope/name@range", "alias@npm:real@range" → package name. */
-export function nameFromSpec(spec: string): string {
+function nameFromSpec(spec: string): string {
   const alias = spec.indexOf('@npm:');
   const s = alias > 0 ? spec.slice(alias + 5) : spec;
   const at = s.lastIndexOf('@');
   return at > 0 ? s.slice(0, at) : s;
 }
 
-export function parseYarnClassic(text: string): Dep[] {
+function parseYarnClassic(text: string): Dep[] {
   const lines = text.split('\n');
   const out: Dep[] = [];
   let cur: { name: string; version?: string; vline?: number; resolved?: string } | null = null;
@@ -228,7 +228,7 @@ export function parseYarnClassic(text: string): Dep[] {
 
 // ---------- yarn.lock: berry (v2+, YAML) ----------
 
-export function parseYarnBerry(text: string): Dep[] {
+function parseYarnBerry(text: string): Dep[] {
   const lines = text.split('\n');
   const out: Dep[] = [];
   let cur: { header: string; version?: string; vline?: number; resolution?: string } | null = null;
@@ -322,7 +322,7 @@ function tomlPackages(text: string): TomlPackage[] {
   return out;
 }
 
-export function parseUvLock(text: string): Dep[] {
+function parseUvLock(text: string): Dep[] {
   const out: Dep[] = [];
   for (const p of tomlPackages(text)) {
     const name = tomlString(p.fields.name ?? '');
@@ -349,7 +349,7 @@ export function parseUvLock(text: string): Dep[] {
   return out;
 }
 
-export function parsePoetryLock(text: string): Dep[] {
+function parsePoetryLock(text: string): Dep[] {
   const out: Dep[] = [];
   for (const p of tomlPackages(text)) {
     const name = tomlString(p.fields.name ?? '');
@@ -381,7 +381,7 @@ export function parsePoetryLock(text: string): Dep[] {
  * queryable. A file that sets a non-PyPI `--index-url` or any `--extra-index-url` is
  * never sent, because its packages may come from a private index.
  */
-export function parseRequirements(text: string): Dep[] {
+function parseRequirements(text: string): Dep[] {
   const raw = text.split('\n');
   const logical: { text: string; line: number }[] = [];
   for (let i = 0; i < raw.length; i++) {

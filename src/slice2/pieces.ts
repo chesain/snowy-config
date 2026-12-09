@@ -20,9 +20,9 @@ export type Piece = (typeof SLICE2_PIECES)[number];
 
 export const HERDR_PLUGIN_ID = 'testy-cool.herdr-sidebar';
 
-export const HERDR_RULE_OLD =
+const HERDR_RULE_OLD =
   'When I give you a task inside Herdr (`HERDR_ENV=1`) and parts of it can run in parallel, use the `herdr` skill to start Claude Code helpers in their own visible panes:';
-export const HERDR_RULE_NEW =
+const HERDR_RULE_NEW =
   'When I give you a task inside Herdr (`HERDR_ENV=1`), give its long, independent parts to Claude Code helpers in their own visible panes (use the `herdr` skill), and use ordinary subagents for quick lookups:';
 
 export const ATTRIBUTION_BLOCK = registerBlock(
@@ -38,7 +38,7 @@ const NEVER_REMOVE = new Set(['herdr', 'synced']);
 // ---------- lists in content/ ----------
 
 /** One name per line, `#` comments; content/<rel> (required) plus the overlay's copy (optional). */
-export function loadList(paths: Paths, rel: string): { names: string[]; files: string[] } {
+function loadList(paths: Paths, rel: string): { names: string[]; files: string[] } {
   const core = path.join(paths.repoDir, 'content', rel);
   const overlay = path.join(paths.overlayDir, rel);
   if (!fs.existsSync(core)) throw new Error(`missing ${core}`);
@@ -83,7 +83,7 @@ function linkInfo(p: string): { raw: string; resolved: string } | null {
 }
 
 /** Content hash of a file or folder tree (names, link targets and file bytes; nothing is printed). */
-export function treeHash(p: string): string {
+function treeHash(p: string): string {
   const h = crypto.createHash('sha256');
   const walk = (abs: string, rel: string): void => {
     const st = fs.lstatSync(abs);
