@@ -82,7 +82,8 @@ snowy-config/
   adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
   vscode/    tui/    evals/
   test/      fixtures/{claude-2.1.339,codex-0.174.0}/   golden/{claude,codex}/   e2e/
-  local/     (gitignored) overlay/  machine.toml  inventory.*  evidence
+  local/     (gitignored) overlay/{claude/settings.json,work-names.txt,herdr/sidebar-rules.toml,permissions/deny-read.txt,instructions/}
+             machine.toml  inventory.*  evidence   # work-names.txt marks entries as work for capture and doctor; no work names in code
 ```
 
 ## Commands
@@ -92,10 +93,11 @@ snowy-config/
 | `snowy install [--dry-run]` | Applies every built slice: 1–8, then 11, then 9; building `snowy-hook` with `cc` is part of Slice 4 | yes, journaled |
 | `snowy sync [--dry-run] [--rebuild] [--replace a,b]` (Slice 9) | Regenerates the instructions blocks and skill links from `content/` plus the overlay, and refreshes the Slice 3 pieces that are on. Shows the diff; refuses hand-edited blocks and unowned files in link spots | yes, journaled |
 | `snowy update` (Slice 9) | `git pull --ff-only`, then `snowy sync --rebuild` (`snowy gen`, hook client rebuild, sync) from the pulled code | yes, journaled |
+| `snowy overlay capture [--dry-run]` (Slice 10) | Copies today's work entries in `~/.claude/settings.json` (those naming a line of `<overlay>/work-names.txt`) into `<overlay>/claude/settings.json`. Secret-looking env values stay in place, listed by name | no (the overlay folder only) |
 | `snowy vendor herdr` (Slice 9) | Refreshes `content/skills/herdr` and its `snowy.lock` pin from `herdr --skill` | in the repo only |
-| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between `content/` and the live files, per target, with each entry's layer (Slice 9 section)<br>• Codex hook trust<br>• git snapshot speed | no |
+| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between `content/` and the live files, per target, with each entry's layer (Slice 9 section)<br>• every settings entry with its layer (core, personal, overlay), and work-looking entries outside the overlay, including in published `content/instructions` (Slice 10 section)<br>• Codex hook trust<br>• git snapshot speed | no |
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
-| `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate` | yes, journaled |
+| `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate`. `work-overlay` is the overlay step of `snowy sync`; `org-duplicates` (opt-in) turns off the org-synced copy of plugins also installed from their marketplace | yes, journaled |
 | `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
 | `snowy gen`, `plans`, `scan`, `review`, `route`, `evals` | Workflow-command support ([07](07-workflow-commands.md)); `route` is read-only and runs `codex debug models`; `evals --run` keeps its reports in `~/.local/state/snowy/evals/` | in repos only |
 | `snowy turns list\|show\|diff\|review\|ack`, `snowy gc` | Turn records and snapshots ([05](05-turn-review.md)) | records, `refs/snowy/*` |
@@ -189,6 +191,7 @@ Merge rules:
 - Later layers can add entries or turn entries off by id, but can't edit them in place.
 - `doctor` lists the effective set and which layer each entry came from.
 - An overlay never writes a key that managed policy controls.
+- The overlay owns the entries it lists. An entry already present with the overlay's value is taken over without a write. An entry present with another value is refused, never edited. An entry the overlay drops is removed only if it still has the value snowy wrote. Secret-looking env values are never copied into the overlay; their names are listed under `keptInPlace`.
 
 Instructions are generated in layer order, core (`content/instructions/`) → personal (`content/instructions/personal/`) → work overlay (`local/overlay/instructions/`), each `global.md` before the agent's own file, into one marked block per agent file. The env, attribution and turns blocks stay owned by their switches. `snowy doctor` lists every entry with its layer and owner.
 
