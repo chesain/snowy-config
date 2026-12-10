@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, ROOT, journalLines, makeHome, readSettings, run, settingsPath, snapshot, tempDir } from './helpers.ts';
+import { assertGolden, FIX, ROOT, journalLines, makeHome, readSettings, run, settingsPath, snapshot, tempDir, withCodex } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './prune-helpers.ts';
 import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/pipeline/install.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../src/pipeline/claude.ts';
@@ -16,29 +16,17 @@ import { resolvePaths } from '../src/core/paths.ts';
 
 const S4 = path.join(FIX, 'pipeline');
 const HOOKS_IN = fs.readFileSync(path.join(S4, 'codex-hooks.json'), 'utf8');
-const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 const codexHooks = (home: string): string => path.join(home, '.codex', 'hooks.json');
 const hookBin = (home: string): string => path.join(home, '.local', 'bin', 'snowy-hook');
 
-function withCodex(home: string, text: string = HOOKS_IN): string {
-  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
-  fs.writeFileSync(codexHooks(home), text);
-  return home;
-}
-
-function golden(name: string, actual: string, home: string): void {
-  const file = path.join(S4, name);
-  const text = actual.replaceAll(home, '/HOME');
-  if (UPDATE) fs.writeFileSync(file, text);
-  assert.equal(text, fs.readFileSync(file, 'utf8'), `${name} differs from its golden file`);
-}
+const withHooks = (home: string, text = HOOKS_IN) => withCodex(home, { 'hooks.json': text });
 
 test('pipeline on: golden settings.json and hooks.json, the client installed, the trust step printed', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   const r = await run(home, ['switch', 'pipeline', 'on']);
   assert.equal(r.code, 0, r.err);
-  golden('settings.golden.json', readSettings(home), home);
-  golden('codex-hooks.golden.json', fs.readFileSync(codexHooks(home), 'utf8'), home);
+  assertGolden(path.join(S4, 'settings.golden.json'), readSettings(home).replaceAll(home, '/HOME'));
+  assertGolden(path.join(S4, 'codex-hooks.golden.json'), fs.readFileSync(codexHooks(home), 'utf8').replaceAll(home, '/HOME'));
   assert.match(r.out, /pipeline: Claude hooks in settings\.json: 14 added, 0 updated/);
   assert.match(r.out, /pipeline: allowedHttpHookUrls \+= "http:\/\/127\.0\.0\.1:\*" \(new key\)/);
   assert.match(r.out, /pipeline: Codex hooks\.json: 12 added/);
@@ -64,7 +52,7 @@ test('pipeline on: golden settings.json and hooks.json, the client installed, th
 });
 
 test('pipeline on --dry-run writes nothing and shows the diff', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   const before = snapshot(home);
   const r = await run(home, ['switch', 'pipeline', 'on', '--dry-run']);
   assert.equal(r.code, 0, r.err);
@@ -77,7 +65,7 @@ test('pipeline on --dry-run writes nothing and shows the diff', async () => {
 });
 
 test('slice 1 + 2 + 4 then uninstall: every file back byte for byte; pipeline off alone undoes only slice 4', async () => {
-  const home = withCodex(makeSlice2Home());
+  const home = withHooks(makeSlice2Home());
   const herdr = fakeHerdr(home);
   const skip = (rel: string): boolean => isSnowyData(rel) || rel === '.Trash' || rel.startsWith('.Trash/');
   const original = snapshot(home, skip);
@@ -102,7 +90,7 @@ test('slice 1 + 2 + 4 then uninstall: every file back byte for byte; pipeline of
 });
 
 test('user edits made after install survive pipeline off; only snowy entries go', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   assert.equal((await run(home, ['switch', 'pipeline', 'on'])).code, 0);
   const s = JSON.parse(readSettings(home));
   s.model = 'sonnet';
@@ -131,7 +119,7 @@ test('user edits made after install survive pipeline off; only snowy entries go'
 });
 
 test('managed policy conflicts are reported, never worked around', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   const managed = path.join(home, 'Library', 'Application Support', 'ClaudeCode', 'managed-settings.json');
   fs.mkdirSync(path.dirname(managed), { recursive: true });
   fs.writeFileSync(managed, JSON.stringify({ allowManagedHooksOnly: true, allowedHttpHookUrls: ['https://corp.example/*'], httpHookAllowedEnvVars: ['TMUX_PANE'] }));
@@ -146,7 +134,7 @@ test('managed policy conflicts are reported, never worked around', async () => {
 });
 
 test('the port comes from pipeline.json; changing it updates the URLs in place and uninstall still restores', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   const cfg = path.join(home, '.config', 'snowy', 'pipeline.json');
   fs.mkdirSync(path.dirname(cfg), { recursive: true });
   fs.writeFileSync(cfg, '{"port": 50123}\n');
@@ -164,7 +152,7 @@ test('the port comes from pipeline.json; changing it updates the URLs in place a
   assert.equal((await run(home, ['uninstall'])).code, 0);
   assert.equal(readSettings(home), original);
   // an unreadable Codex hooks.json stops the switch before anything is written
-  const broken = withCodex(makeHome(), '{"hooks": ');
+  const broken = withHooks(makeHome(), '{"hooks": ');
   const settingsBefore = readSettings(broken);
   const stop = await run(broken, ['switch', 'pipeline', 'on']);
   assert.equal(stop.code, 1);
@@ -205,7 +193,7 @@ test('without cc the sh fallback is installed; a foreign snowy-hook is never rep
 });
 
 test('doctor: wiring once per event, duplicates and the client; daemon stopped; latency from the log', async () => {
-  const home = withCodex(makeHome());
+  const home = withHooks(makeHome());
   let d = await run(home, ['doctor']);
   assert.match(d.out, /Event pipeline \(Slice 4, shadow\)/);
   assert.match(d.out, /Claude ~\/\.claude\/settings\.json: 0\/14 events wired/);

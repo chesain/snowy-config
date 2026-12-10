@@ -49,6 +49,13 @@ export function makeHome(opts: { settings?: string | null; leftovers?: boolean }
   return home;
 }
 
+export function withCodex(home: string, files: Record<string, string> = {}): string {
+  const dir = path.join(home, '.codex');
+  fs.mkdirSync(dir, { recursive: true });
+  write(dir, files);
+  return home;
+}
+
 export function seedLeftovers(home: string): void {
   const mk = (rel: string, file?: string): void => {
     fs.mkdirSync(path.join(home, rel), { recursive: true });

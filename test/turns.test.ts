@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, journalLines, makeHome, run, snapshot } from './helpers.ts';
+import { ROOT, journalLines, makeHome, run, snapshot, withCodex } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './prune-helpers.ts';
 import { DEFAULT_THRESHOLDS } from '../src/turns/config.ts';
 import { SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
@@ -14,7 +14,6 @@ import { SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
 const cfgFile = (home: string): string => path.join(home, '.config', 'snowy', 'pipeline.json');
 const agentsMd = (home: string): string => path.join(home, '.codex', 'AGENTS.md');
 const claudeMd = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
-const withCodex = (home: string): string => (fs.mkdirSync(path.join(home, '.codex'), { recursive: true }), home);
 const text = (f: string): string => fs.readFileSync(f, 'utf8');
 const json = (f: string): any => JSON.parse(text(f));
 

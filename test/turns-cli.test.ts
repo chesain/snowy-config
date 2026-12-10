@@ -40,8 +40,10 @@ const rewrite = (file: string, fn: (r: any) => void): void => {
   fs.writeFileSync(file, JSON.stringify(r, null, 2) + '\n');
 };
 
+// list and show only read this fixture. Each command that writes records or refs gets its own.
+let readOnly: ReturnType<typeof seeded>;
 test('turns list: --json shape, newest first, --unreviewed and --repo filters; text output', async () => {
-  const s = await seeded();
+  const s = await (readOnly ??= seeded());
   const all = await run(s.home, ['turns', 'list', '--json']);
   assert.equal(all.code, 0, all.err);
   const j = JSON.parse(all.out);
@@ -62,7 +64,7 @@ test('turns list: --json shape, newest first, --unreviewed and --repo filters; t
 });
 
 test('turns show: by id, by <session>-<n>, by prefix; --json is the record; ambiguity and misses exit 1', async () => {
-  const s = await seeded();
+  const s = await (readOnly ??= seeded());
   const r = s.recs.find((x) => x.prompt.uuid === 'pa1');
   for (const id of [r.id, `${r.session}-${r.turn}`, r.id.slice(0, 12)]) {
     const out = await run(s.home, ['turns', 'show', id, '--json']);

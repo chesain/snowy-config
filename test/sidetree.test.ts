@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, run, snapshot, tempDir } from './helpers.ts';
+import { assertGolden, ROOT, run, snapshot, tempDir } from './helpers.ts';
 import { RADAR_PID, SIDEBAR_CONFIG, sideHome } from './sidebar-helpers.ts';
 import { Feed, CL, CL_FORK, CX } from './tree-helpers.ts';
 import { FakeHerdrList, T0, drawList, listFixture } from './sidetree-helpers.ts';
@@ -42,8 +42,7 @@ test('the token values and the drawn Agents list match the golden file', () => {
   const { order, merged, snowy } = fixtureList();
   const lines = order.map((p) => `${p}\t${JSON.stringify(Object.fromEntries(Object.entries(snowy.get(p)!).filter(([, v]) => v !== null))).replace(/\u200b/g, '\\u200b')}`);
   const text = `# snowy's tokens, in the order herdr shows the panes\n${lines.join('\n')}\n\n# the Agents list as herdr draws it (snowy's tree layout around herdr-radar's cells)\n${drawList(order, merged)}`;
-  if (process.env.SNOWY_UPDATE_GOLDEN === '1') fs.writeFileSync(GOLD, text);
-  assert.equal(text, fs.readFileSync(GOLD, 'utf8'), 'golden sidebar/tree.txt (SNOWY_UPDATE_GOLDEN=1 rewrites it)');
+  assertGolden(GOLD, text);
 });
 
 test('the order: radar\'s head first, roots by radar\'s activity, forks under their parents, a moved pane found by its session', () => {

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
+import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath, snapshot, withCodex } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './prune-helpers.ts';
 import { genCodexAgents } from '../src/plugin/gen.ts';
 import { codexPluginBlock } from '../src/plugin/pieces.ts';
@@ -17,11 +17,8 @@ const cfg = (h: string): string => path.join(h, '.codex', 'config.toml');
 const agentsDir = (h: string): string => path.join(h, '.codex', 'agents');
 const read = (p: string): string => fs.readFileSync(p, 'utf8');
 
-function withCodex(home: string, config: string | null = CONFIG): string {
-  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
-  if (config !== null) fs.writeFileSync(cfg(home), config);
-  return home;
-}
+const withConfig = (home: string, config: string | null = CONFIG) =>
+  withCodex(home, config === null ? {} : { 'config.toml': config });
 
 /** The fixture settings with snowy's two owned keys added, as snowy writes them. */
 function expectedSettings(base: string = ORIGINAL): string {
@@ -32,7 +29,7 @@ function expectedSettings(base: string = ORIGINAL): string {
 }
 
 test('slice3 1. --dry-run writes nothing, not even the journal', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   const before = snapshot(home);
   let out = '';
   for (const argv of [['apply', 'slice3', '--dry-run'], ...['snowy-plugin-claude', 'snowy-plugin-codex', 'snowy-agents-codex'].flatMap((p) => [['switch', p, 'on', '--dry-run'], ['switch', p, 'off', '--dry-run']])]) {
@@ -49,7 +46,7 @@ test('slice3 1. --dry-run writes nothing, not even the journal', async () => {
 });
 
 test('slice3 2. apply: the end state, then a second run journals nothing', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   const r = await run3(home, ['apply', 'slice3']);
   assert.equal(r.code, 0, r.err);
   assert.equal(r.err, '');
@@ -74,7 +71,7 @@ test('slice3 2. apply: the end state, then a second run journals nothing', async
 });
 
 test('slice3 3. uninstall restores byte for byte, with the Slice 1 and 2 records before it', async () => {
-  const home = withCodex(makeSlice2Home());
+  const home = withConfig(makeSlice2Home());
   const before = snapshot(home);
   const h = fakeHerdr(home);
   assert.equal((await run(home, ['apply', 'slice1'])).code, 0);
@@ -95,7 +92,7 @@ test('slice3 3. uninstall restores byte for byte, with the Slice 1 and 2 records
 });
 
 test('slice3 4. a config.toml or agents folder that did not exist comes back as absent', async () => {
-  const home = withCodex(makeHome(), null);
+  const home = withConfig(makeHome(), null);
   const before = snapshot(home);
   assert.equal((await run3(home, ['apply', 'slice3'])).code, 0);
   assert.equal(read(cfg(home)), codexPluginBlock(ROOT).text);
@@ -104,7 +101,7 @@ test('slice3 4. a config.toml or agents folder that did not exist comes back as 
 });
 
 test('slice3 5. user edits made after apply survive uninstall; only snowy\'s parts go', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   assert.equal((await run3(home, ['apply', 'slice3'])).code, 0);
   // the user (or Claude / Codex) changes each file afterwards
   const s = JSON.parse(readSettings(home));
@@ -130,7 +127,7 @@ test('slice3 5. user edits made after apply survive uninstall; only snowy\'s par
 });
 
 test('slice3 6. switch off removes one piece; switch on again restores it', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   assert.equal((await run3(home, ['apply', 'slice3'])).code, 0);
   const off = await run3(home, ['switch', 'snowy-agents-codex', 'off']);
   assert.equal(off.code, 0, off.err);
@@ -145,7 +142,7 @@ test('slice3 6. switch off removes one piece; switch on again restores it', asyn
 });
 
 test('slice3 7. refusals: the plugin configured by hand, a foreign agent file, a damaged block', async () => {
-  const hand = withCodex(makeHome(), CONFIG + '\n[marketplaces.snowy-config]\nsource_type = "local"\nsource = "/elsewhere"\n');
+  const hand = withConfig(makeHome(), CONFIG + '\n[marketplaces.snowy-config]\nsource_type = "local"\nsource = "/elsewhere"\n');
   const before = read(cfg(hand));
   const r = await run3(hand, ['switch', 'snowy-plugin-codex', 'on']);
   assert.equal(r.code, 1);
@@ -154,15 +151,15 @@ test('slice3 7. refusals: the plugin configured by hand, a foreign agent file, a
   assert.equal(journalLines(hand).length, 0);
   // inline tables and dotted keys count too
   for (const extra of ['\nplugins = { "x@y" = { enabled = true } }\n', '\n[plugins]\n"snowy@snowy-config".enabled = false\n']) {
-    const h = withCodex(makeHome(), extra + CONFIG.replace('[plugins."helper@other-market"]\nenabled = true\n', ''));
+    const h = withConfig(makeHome(), extra + CONFIG.replace('[plugins."helper@other-market"]\nenabled = true\n', ''));
     const rr = await run3(h, ['switch', 'snowy-plugin-codex', 'on']);
     assert.equal(rr.code, 1, extra);
   }
   // a header inside a multi-line string is not a table (the fixture has one): no refusal there
-  const ok = withCodex(makeHome());
+  const ok = withConfig(makeHome());
   assert.equal((await run3(ok, ['switch', 'snowy-plugin-codex', 'on'])).code, 0);
 
-  const foreign = withCodex(makeHome());
+  const foreign = withConfig(makeHome());
   fs.mkdirSync(agentsDir(foreign));
   fs.writeFileSync(path.join(agentsDir(foreign), 'snowy-implementer.toml'), 'name = "snowy-implementer"\ndescription = "mine"\ndeveloper_instructions = "mine"\n');
   const f = await run3(foreign, ['switch', 'snowy-agents-codex', 'on']);
@@ -171,7 +168,7 @@ test('slice3 7. refusals: the plugin configured by hand, a foreign agent file, a
   assert.equal(read(path.join(agentsDir(foreign), 'snowy-implementer.toml')), 'name = "snowy-implementer"\ndescription = "mine"\ndeveloper_instructions = "mine"\n');
   assert.equal(fs.readdirSync(agentsDir(foreign)).length, 4, 'the other three are written');
 
-  const damaged = withCodex(makeHome(), CONFIG + '\n# snowy:begin snowy-plugin-codex\n[marketplaces.snowy-config]\n');
+  const damaged = withConfig(makeHome(), CONFIG + '\n# snowy:begin snowy-plugin-codex\n[marketplaces.snowy-config]\n');
   const d = await run3(damaged, ['switch', 'snowy-plugin-codex', 'on']);
   assert.equal(d.code, 1);
   assert.match(d.err, /damaged/);
@@ -187,7 +184,7 @@ test('slice3 8. no ~/.codex: the Codex pieces are skipped; a stale block or agen
   assert.equal(readSettings(home), expectedSettings());
 
   // an older snowy block (another repo path) and an older generated agent are updated, and undo puts them back
-  const old = withCodex(makeHome(), CONFIG + '\n' + codexPluginBlock('/old/repo').text);
+  const old = withConfig(makeHome(), CONFIG + '\n' + codexPluginBlock('/old/repo').text);
   fs.mkdirSync(agentsDir(old));
   const oldAgent = '# snowy:generated from content/agents/implementer.md (older)\nname = "snowy-implementer"\n';
   fs.writeFileSync(path.join(agentsDir(old), 'snowy-implementer.toml'), oldAgent);
@@ -225,7 +222,7 @@ test('slice3 9. a marketplace entry that pointed elsewhere is repointed, and und
 });
 
 test('slice3 10. missing marketplace files in the repo: refused before any change', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   const r = await run(home, ['apply', 'slice3'], { env: envFor(home) }); // the fixture repo has no plugins
   assert.equal(r.code, 1);
   assert.match(r.err, /marketplace\.json is missing; run `snowy gen`/);
@@ -234,7 +231,7 @@ test('slice3 10. missing marketplace files in the repo: refused before any chang
 });
 
 test('slice3 11. doctor reports Slice 3 before and after; install runs slice1, slice2 and slice3', async () => {
-  const home = withCodex(makeHome());
+  const home = withConfig(makeHome());
   const pre = await run3(home, ['doctor']);
   assert.equal(pre.code, 0, pre.err);
   assert.match(pre.out, /^8\. Workflow commands \(slice3\)$/m);
