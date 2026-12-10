@@ -1,10 +1,14 @@
-# Codex sessions in this repo (both Codex homes, once the folder is trusted): let the test
+# Codex sessions in this repo (any Codex home, once the folder is trusted): let the test
 # suite start its local daemon inside the sandbox. It listens on 127.0.0.1 and on unix
 # sockets, both blocked by default. The internet stays blocked: the network proxy allows
 # no domains. Unix sockets are allowed only under /private/tmp/snowy-test, where the test
 # helpers put theirs (SNOWY_TEST_TMP), so other apps' sockets (browser, ssh-agent, herdr)
-# stay out of reach. Builds on snowy's `snowy` profile (`snowy switch codex-perms on`).
+# stay out of reach.
+# A whole profile, not an addition to snowy's `snowy` one, so it loads in a Codex home
+# without snowy too; its deny rules match codex/deny.txt (test/codex-project.test.ts).
 # Docs: https://learn.chatgpt.com/codex/permissions (checked 2026-12-10).
+
+default_permissions = "snowy-dev"
 
 [features]
 network_proxy = true
@@ -12,9 +16,17 @@ network_proxy = true
 [shell_environment_policy]
 set = { SNOWY_TEST_TMP = "/private/tmp/snowy-test" }
 
-[permissions.snowy.network]
+[permissions.snowy-dev]
+description = "Workspace sandbox for this repo: login files unreadable, local ports for the tests"
+extends = ":workspace"
+
+[permissions.snowy-dev.filesystem]
+"~/.codex*/auth.json" = "deny"
+"~/.claude/.credentials*.json" = "deny"
+
+[permissions.snowy-dev.network]
 enabled = true
 allow_local_binding = true
 
-[permissions.snowy.network.unix_sockets]
+[permissions.snowy-dev.network.unix_sockets]
 "/private/tmp/snowy-test" = "allow"
