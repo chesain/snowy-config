@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
-import { ENV_BLOCK } from '../src/slice1/envmask.ts';
-import { ATTRIBUTION_BLOCK } from '../src/slice2/pieces.ts';
-import { claudeTransform } from '../src/slice4/install.ts';
-import { TURNS_BLOCK } from '../src/slice5/install.ts';
+import { ENV_BLOCK } from '../src/safety/envmask.ts';
+import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
+import { claudeTransform } from '../src/pipeline/install.ts';
+import { TURNS_BLOCK } from '../src/turns/install.ts';
 
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
 const link = (home: string): string => path.join(home, '.local', 'bin', 'snowy');

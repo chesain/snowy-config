@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
-import { SLICE11_PIECES } from '../src/slice11/pieces.ts';
+import { SLICE11_PIECES } from '../src/codex/pieces.ts';
 
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 const FIX11 = path.join(ROOT, 'test', 'fixtures', 'slice11');

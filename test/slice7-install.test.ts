@@ -11,7 +11,7 @@ import { NOW, envFor, journalLines, makeHome, run, snapshot } from './helpers.ts
 import { isSnowyData } from './slice2-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { HerdrCaller } from '../src/consumers/herdr-tokens.ts';
-import { herdrStateFile, notifyLogDir } from '../src/slice7/config.ts';
+import { herdrStateFile, notifyLogDir } from '../src/notify/config.ts';
 import { readHerdrState } from '../src/consumers/herdr-state.ts';
 import type { PaneRec } from '../src/consumers/herdr-state.ts';
 

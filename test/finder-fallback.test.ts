@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeHome, envFor, NOW } from './helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
-import { cleanupCcdeck } from '../src/slice1/ops.ts';
+import { cleanupCcdeck } from '../src/safety/ops.ts';
 import { readJournal } from '../src/core/journal.ts';
 
 test('Finder denied: the rest move straight into the Trash folder, journaled', () => {

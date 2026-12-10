@@ -13,7 +13,7 @@ import { Daemon } from '../src/daemon/server.ts';
 import type { Consumer } from '../src/daemon/bus.ts';
 import type { GitRunner } from '../src/pipeline/repo.ts';
 import { builtinConsumers } from '../src/consumers/index.ts';
-import { buildClient } from '../src/slice4/build.ts';
+import { buildClient } from '../src/pipeline/build.ts';
 
 export const CLAUDE_FIX = path.join(FIX, 'claude-2.1.339');
 export const CODEX_FIX = path.join(FIX, 'codex-0.174.0');

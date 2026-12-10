@@ -22,7 +22,7 @@ import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
 import type { GitExec } from '../git/exec.ts';
-import type { HerdrRunner } from '../slice2/herdr.ts';
+import type { HerdrRunner } from '../prune/herdr.ts';
 
 export type NewAgent = 'claude' | 'codex';
 export const NEW_AGENTS: NewAgent[] = ['claude', 'codex'];

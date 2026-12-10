@@ -10,7 +10,7 @@ import { localDate } from '../src/consumers/log.ts';
 import { diffLines, label } from '../src/stats/common.ts';
 import { historyCommands, isRealPrompt, scanClaude } from '../src/stats/claude.ts';
 import { neededDifficulty, parseTasks } from '../src/stats/calibration.ts';
-import { loadRouting } from '../src/slice3/gen.ts';
+import { loadRouting } from '../src/plugin/gen.ts';
 import { ROOT } from './helpers.ts';
 
 const TASKS = `# Tasks: ${MARK} plan

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { resolvePaths } from '../src/core/paths.ts';
-import { editSettings, switchOff } from '../src/slice1/ops.ts';
+import { editSettings, switchOff } from '../src/safety/ops.ts';
 import { envFor, journalLines, makeHome, readSettings, settingsPath } from './helpers.ts';
 
 test("a transform's details.mode never replaces the file mode; undo restores bytes and permissions", () => {

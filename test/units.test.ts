@@ -6,9 +6,9 @@ import { atomicWrite, detectIndent, parseJsonText, render, roundTrips } from '..
 import { unifiedDiff } from '../src/core/diff.ts';
 import { newId } from '../src/core/journal.ts';
 import { redactSettings, makeOutput } from '../src/core/redact.ts';
-import { classifyCommand, hookBasename, reinsertHooks, removeChains } from '../src/slice1/hooks.ts';
-import { addDeny, parseRuleLines, removeDeny } from '../src/slice1/deny.ts';
-import { finderTrashMover } from '../src/slice1/ccdeck.ts';
+import { classifyCommand, hookBasename, reinsertHooks, removeChains } from '../src/safety/hooks.ts';
+import { addDeny, parseRuleLines, removeDeny } from '../src/safety/deny.ts';
+import { finderTrashMover } from '../src/safety/ccdeck.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { FIX, tempDir } from './helpers.ts';
 

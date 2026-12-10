@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, makeHome, tempDir } from './helpers.ts';
-import type { HerdrRunner } from '../src/slice2/herdr.ts';
+import type { HerdrRunner } from '../src/prune/herdr.ts';
 
 export const S2 = path.join(FIX, 'slice2');
 export const S2_SETTINGS = fs.readFileSync(path.join(S2, 'settings.json'), 'utf8');

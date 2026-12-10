@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ROOT, journalLines, makeHome, readSettings, run, settingsPath, snapshot, tempDir } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
-import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/slice4/install.ts';
+import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/pipeline/install.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../src/pipeline/claude.ts';
 import { CODEX_EVENTS } from '../src/pipeline/codex.ts';
-import { buildClient } from '../src/slice4/build.ts';
+import { buildClient } from '../src/pipeline/build.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
 const S4 = path.join(FIX, 'slice4');

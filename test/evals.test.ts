@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ROOT, makeHome, run, tempDir } from './helpers.ts';
 import { caseProblems, checkSuite, parseCaseYaml } from '../src/review/evals.ts';
 import type { EvalRunner } from '../src/review/evals.ts';
-import { SKILLS, checkRepo, writeRepo } from '../src/slice3/gen.ts';
+import { SKILLS, checkRepo, writeRepo } from '../src/plugin/gen.ts';
 
 // one positive (1 run) and one near-miss (2 runs) per command skill
 const CASES = SKILLS.length * 2;

@@ -19,7 +19,7 @@ import type { Paths } from '../core/paths.ts';
 import { liveWindows, requestsDir, writeRevealRequest } from '../tree/actions.ts';
 import { recordListeners } from '../turns/record.ts';
 import type { TurnRecord } from '../turns/record.ts';
-import { readSlice6Config } from '../slice6/config.ts';
+import { readSlice6Config } from '../turn-review/config.ts';
 
 /** Opens VS Code on a folder; throws when it cannot (`code` missing). */
 export type CodeOpener = (dir: string) => void;

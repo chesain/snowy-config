@@ -22,12 +22,12 @@ import { SessionGraph } from './sessions-graph.ts';
 import { readCodexMeta } from './sessions-backfill.ts';
 import { HerdrTokenClient, herdrSocketPath } from './herdr-tokens.ts';
 import type { HerdrCaller } from './herdr-tokens.ts';
-import type { Why } from '../slice7/state.ts';
-import { notificationText, notifyWhy } from '../slice7/state.ts';
-import type { NotifySettings, ToastDelivery } from '../slice7/config.ts';
-import { NOTIFY_DEFAULTS, herdrToastDelivery, notifyLogDir, readNotifySettings } from '../slice7/config.ts';
-import type { Notifier } from '../slice7/notifier.ts';
-import { defaultNotifier } from '../slice7/notifier.ts';
+import type { Why } from '../notify/state.ts';
+import { notificationText, notifyWhy } from '../notify/state.ts';
+import type { NotifySettings, ToastDelivery } from '../notify/config.ts';
+import { NOTIFY_DEFAULTS, herdrToastDelivery, notifyLogDir, readNotifySettings } from '../notify/config.ts';
+import type { Notifier } from '../notify/notifier.ts';
+import { defaultNotifier } from '../notify/notifier.ts';
 
 const NOTIFY_KEEP_DAYS = 7;
 

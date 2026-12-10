@@ -9,7 +9,7 @@ import { run } from './helpers.ts';
 import { claude, harness, makeRepo, SID, write } from './turns-helpers.ts';
 import { fakeTools } from './scan-helpers.ts';
 import { buildPrompt, commandFor, reviewerModel } from '../src/review/cross.ts';
-import type { CodexRunner } from '../src/slice3/route.ts';
+import type { CodexRunner } from '../src/plugin/route.ts';
 
 /** A home with two recorded turns of one Claude session in one repo, then an edit after them. */
 async function turnsHome() {

@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, tempDir } from './helpers.ts';
-import { frontmatter } from '../src/slice2/doctor.ts';
-import { agentSources, checkRepo, codexAgentFile, driftCount, genClaudePlugin, genCodexAgents, genCodexPlugin, genMarketplaces, genRepoFiles, loadRouting, render, SKILLS, tomlText, writeRepo } from '../src/slice3/gen.ts';
-import type { GenFile } from '../src/slice3/gen.ts';
-import { codexPluginBlock } from '../src/slice3/pieces.ts';
-import { keyPath } from '../src/slice3/toml.ts';
+import { frontmatter } from '../src/prune/doctor.ts';
+import { agentSources, checkRepo, codexAgentFile, driftCount, genClaudePlugin, genCodexAgents, genCodexPlugin, genMarketplaces, genRepoFiles, loadRouting, render, SKILLS, tomlText, writeRepo } from '../src/plugin/gen.ts';
+import type { GenFile } from '../src/plugin/gen.ts';
+import { codexPluginBlock } from '../src/plugin/pieces.ts';
+import { keyPath } from '../src/plugin/toml.ts';
 
 const GOLD = path.join(ROOT, 'test', 'golden');
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';

@@ -23,7 +23,8 @@ This repo is the source for one setup of Claude Code and Codex. The `snowy` CLI 
 - Never read credential stores, auth or token files, or `.env` values. Usage evidence is aggregate counts only, never prompt or transcript text.
 
 ## Layout
-- `bin/` CLI entry points (`snowy`, and `snowy-config.mjs` for `npx`) · `src/` the CLI · `test/` tests and goldens
+- `bin/` CLI entry points (`snowy`, and `snowy-config.mjs` for `npx`) · `test/` tests and goldens
+- `src/` the CLI, one folder per feature: `cli` (commands), `core` (journal, paths), `safety` (deny rules, `.env` mask), `prune`, `plugin` (`snowy gen`), `sync`, `overlay`, `codex`, `pipeline` and `daemon` (hook events), `consumers` (what reacts to them), `turns`, `turn-review` (VS Code, pace guard), `notify`, `tree` (session tree, herdr sidebar), `review` and `scan` (review gate), `stats`, `new`, `env`, `git`, `plans`
 - `content/` what gets installed: instructions, skills, agents, permissions, Codex pieces
 - `plugins/`, `.claude-plugin/`, `.agents/` the generated snowy plugin and marketplaces
 - `adapters/` herdr plugin · `shim/` hook client · `vscode/` turn-review extension · `docs/` design (start at `docs/03-architecture.md`, plan in `docs/06-roadmap.md`)

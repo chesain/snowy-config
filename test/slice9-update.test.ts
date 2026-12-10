@@ -9,8 +9,8 @@ import path from 'node:path';
 import { ROOT, envFor, journalLines, run, snapshot, tempDir } from './helpers.ts';
 import { CLAUDE_MD, makeSlice9Home, skillMd, skillRepo } from './slice9-helpers.ts';
 import type { GitExec, GitResult } from '../src/git/exec.ts';
-import type { HerdrRunner } from '../src/slice2/herdr.ts';
-import { gitTree } from '../src/slice9/content.ts';
+import type { HerdrRunner } from '../src/prune/herdr.ts';
+import { gitTree } from '../src/sync/content.ts';
 
 /** The parts of this checkout that sync, gen and vendor read, copied into a temp folder. */
 function repoCopy(): string {

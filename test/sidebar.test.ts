@@ -12,9 +12,9 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { FIX, journalLines, run, snapshot, tempDir } from './helpers.ts';
 import { LAYOUT_FILE, OVERLAY, RADAR_PID, RADAR_SIDEBAR, SIDEBAR_CONFIG, fakeCaller, sideHome, sideOpts } from './sidebar-helpers.ts';
-import { RADAR_BLOCK, SNOWY_BLOCK, buildBlock, callerFor, checkTables, parseLayout, parseOverlay, planOn, realConfigCheck, revertSidebar, sidebarOwner } from '../src/slice8/sidebar.ts';
-import { VIEW } from '../src/slice8/sideview.ts';
-import { isTable, parseToml, toTable } from '../src/slice8/sidetoml.ts';
+import { RADAR_BLOCK, SNOWY_BLOCK, buildBlock, callerFor, checkTables, parseLayout, parseOverlay, planOn, realConfigCheck, revertSidebar, sidebarOwner } from '../src/tree/sidebar.ts';
+import { VIEW } from '../src/tree/sideview.ts';
+import { isTable, parseToml, toTable } from '../src/tree/sidetoml.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
 const GOLD = path.join(FIX, '..', 'golden', 'sidebar', 'block.toml');

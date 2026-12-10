@@ -9,9 +9,9 @@ import path from 'node:path';
 import { FIX, ROOT, envFor, makeHome, run, tempDir } from './helpers.ts';
 import type { RunResult } from './helpers.ts';
 import type { MainOpts } from '../src/cli/main.ts';
-import { ENV_BLOCK } from '../src/slice1/envmask.ts';
-import { ATTRIBUTION_BLOCK } from '../src/slice2/pieces.ts';
-import { TURNS_BLOCK } from '../src/slice5/install.ts';
+import { ENV_BLOCK } from '../src/safety/envmask.ts';
+import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
+import { TURNS_BLOCK } from '../src/turns/install.ts';
 
 export const S9 = path.join(FIX, 'slice9');
 export const SAMPLE_OVERLAY = path.join(S9, 'overlay');

@@ -10,8 +10,8 @@ import path from 'node:path';
 import { ROOT, FIX, envFor, journalLines, makeHome, run, snapshot, tempDir } from './helpers.ts';
 import { S2_REGISTRY } from './slice2-helpers.ts';
 import { FAKE_NODE, HERDR_CONFIG, HERDR_CONFIG_NO_KEY } from './tree-helpers.ts';
-import { BLOCK_END, BLOCK_START, applyHerdrConfig, herdrConfigState, planHerdrConfig, revertHerdrConfig, snowyCommand } from '../src/slice8/herdrconf.ts';
-import type { HerdrRunner } from '../src/slice2/herdr.ts';
+import { BLOCK_END, BLOCK_START, applyHerdrConfig, herdrConfigState, planHerdrConfig, revertHerdrConfig, snowyCommand } from '../src/tree/herdrconf.ts';
+import type { HerdrRunner } from '../src/prune/herdr.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
 /** A repo dir with the fixture content and the real adapters/herdr-plugin (what `herdr plugin link` gets). */

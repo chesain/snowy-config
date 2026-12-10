@@ -2,7 +2,7 @@
 // PreToolUse output, and a temp daemon answering fake Codex PreToolUse events end to end.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { check, commandOf, envFileArg, envguardConsumer, loadEnvNames, reason, split } from '../src/slice11/envguard.ts';
+import { check, commandOf, envFileArg, envguardConsumer, loadEnvNames, reason, split } from '../src/codex/envguard.ts';
 import { mapReply } from '../src/pipeline/reply.ts';
 import { matches } from '../src/daemon/bus.ts';
 import { ROOT } from './helpers.ts';

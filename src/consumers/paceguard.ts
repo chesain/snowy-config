@@ -19,7 +19,7 @@ import type { Paths } from '../core/paths.ts';
 import { readRecord, repoTurnsDir, safeName, updateRecord } from '../turns/record.ts';
 import type { Found, TurnRecord } from '../turns/record.ts';
 import { readTurnsConfig } from '../turns/config.ts';
-import { readSlice6Config } from '../slice6/config.ts';
+import { readSlice6Config } from '../turn-review/config.ts';
 
 export const SKIP = /^\s*!skip\b/i;
 

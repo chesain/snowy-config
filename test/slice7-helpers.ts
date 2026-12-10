@@ -14,7 +14,7 @@ import path from 'node:path';
 import type { ConsumerCtx } from '../src/daemon/bus.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { Paths } from '../src/core/paths.ts';
-import type { Note } from '../src/slice7/notifier.ts';
+import type { Note } from '../src/notify/notifier.ts';
 import { makeHome } from './helpers.ts';
 import { shortRuntime } from './pipeline-helpers.ts';
 

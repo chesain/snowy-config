@@ -8,7 +8,7 @@
 // start it backfills from `claude agents --json` and Codex's session index (structure only).
 // Branch ahead/behind and dirty counts come from git with GIT_OPTIONAL_LOCKS=0, cached, refreshed
 // on turn.end and at most every 30 s. herdr panes get sidebar tokens (herdr-tokens.ts): since
-// Slice 8d the tree under each session row and the list's order (src/slice8/sidetree.ts), from
+// Slice 8d the tree under each session row and the list's order (src/tree/sidetree.ts), from
 // herdr's `agent.list`; with snowy's tree layout in herdr's config, snowy's agent view is set on
 // start and after a herdr restart, and released (with the tokens) when the consumer stops.
 // Off by default: `snowy switch tree on` turns it on in pipeline.json.
@@ -30,10 +30,10 @@ import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, read
 import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
 import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts';
 import type { HerdrCaller, TokenSink, Tokens } from './herdr-tokens.ts';
-import { parseAgentList, sidebarTokens } from '../slice8/sidetree.ts';
-import type { AgentEntry } from '../slice8/sidetree.ts';
-import { clearView, setView, treeLayoutOn } from '../slice8/sideview.ts';
-import { runningSubagents } from '../slice7/state.ts';
+import { parseAgentList, sidebarTokens } from '../tree/sidetree.ts';
+import type { AgentEntry } from '../tree/sidetree.ts';
+import { clearView, setView, treeLayoutOn } from '../tree/sideview.ts';
+import { runningSubagents } from '../notify/state.ts';
 
 const GIT_REFRESH_MS = 30_000;
 /** Codex sessions from the index are backfilled when updated this recently */

@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, run, tempDir } from './helpers.ts';
-import { loadRouting } from '../src/slice3/gen.ts';
-import { compareVersions, newestByFamily, resolveCodex, routeCommand } from '../src/slice3/route.ts';
-import type { CodexRunner } from '../src/slice3/route.ts';
+import { loadRouting } from '../src/plugin/gen.ts';
+import { compareVersions, newestByFamily, resolveCodex, routeCommand } from '../src/plugin/route.ts';
+import type { CodexRunner } from '../src/plugin/route.ts';
 
 // Invented entries in the catalog's shape; the prompt text stands for the templates the real one carries.
 const PROMPT = 'PROMPT-TEMPLATE-must-never-be-printed';

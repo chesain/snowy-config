@@ -8,8 +8,8 @@
 // the current folder. Only counts leave this module: no title, path or plan name.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Agent, Routing } from '../slice3/gen.ts';
-import { CODEX_SLUG } from '../slice3/gen.ts';
+import type { Agent, Routing } from '../plugin/gen.ts';
+import { CODEX_SLUG } from '../plugin/gen.ts';
 
 export type Task = { assigned: number; agent: Agent | null; done: boolean; pass: { date: string; model: string; effort: string; attempts: number; needed: number | null } | null };
 

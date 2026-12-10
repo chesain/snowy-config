@@ -30,9 +30,9 @@ import { SessionGraph } from './sessions-graph.ts';
 import { readCodexMeta } from './sessions-backfill.ts';
 import { HerdrTokenClient, herdrSocketPath, seqClock } from './herdr-tokens.ts';
 import type { HerdrCaller } from './herdr-tokens.ts';
-import type { HerdrState } from '../slice7/state.ts';
-import { SUB_STALE_MS, herdrState } from '../slice7/state.ts';
-import { herdrStateFile } from '../slice7/config.ts';
+import type { HerdrState } from '../notify/state.ts';
+import { SUB_STALE_MS, herdrState } from '../notify/state.ts';
+import { herdrStateFile } from '../notify/config.ts';
 import { writeJsonAtomic } from '../core/jsonfile.ts';
 
 export const SOURCE = 'snowy';

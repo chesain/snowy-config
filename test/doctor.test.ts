@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, NOW, SECRET, makeHome, run } from './helpers.ts';
-import { hookCost } from '../src/slice1/doctor.ts';
+import { hookCost } from '../src/safety/doctor.ts';
 
 const PROJECTS = path.join(FIX, 'projects');
 

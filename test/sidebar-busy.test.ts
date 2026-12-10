@@ -11,7 +11,7 @@ import { CL, CX, CX_SUB, Feed, HOME, mockupSnapshot, writeRollout } from './tree
 import type { TokenSink, Tokens } from '../src/consumers/herdr-tokens.ts';
 import { TOKEN_NAMES } from '../src/consumers/herdr-tokens.ts';
 import { sessionsConsumer } from '../src/consumers/sessions.ts';
-import { SUB_STALE_MS, herdrState, runningSubagents } from '../src/slice7/state.ts';
+import { SUB_STALE_MS, herdrState, runningSubagents } from '../src/notify/state.ts';
 import { LOGOS, radarSettingsFile, treeMarks } from '../src/tree/marks.ts';
 import { newView, plainText, render } from '../src/tree/render.ts';
 import { reposFile, sessionFile } from '../src/tree/state.ts';

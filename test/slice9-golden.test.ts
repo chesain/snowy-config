@@ -7,8 +7,8 @@ import path from 'node:path';
 import { ROOT, tempDir } from './helpers.ts';
 import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './slice9-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
-import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/slice9/content.ts';
-import { blockText, planInstructions } from '../src/slice9/instructions.ts';
+import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/sync/content.ts';
+import { blockText, planInstructions } from '../src/sync/instructions.ts';
 
 const GOLD = path.join(ROOT, 'test', 'golden', 'slice9');
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, journalLines, snapshot, tempDir } from './helpers.ts';
 import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, PERSONAL_SKILL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, personalRepo, run9, TEST_REPO } from './slice9-helpers.ts';
-import { genCodexAgents } from '../src/slice3/gen.ts';
+import { genCodexAgents } from '../src/plugin/gen.ts';
 
 const claudeMd = (h: string): string => fs.readFileSync(path.join(h, '.claude', 'CLAUDE.md'), 'utf8');
 const agentsMd = (h: string): string => fs.readFileSync(path.join(h, '.codex', 'AGENTS.md'), 'utf8');

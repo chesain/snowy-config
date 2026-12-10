@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ROOT, envFor, journalLines, makeHome, run, snapshot, write } from './helpers.ts';
-import { codexHandler } from '../src/slice4/install.ts';
+import { codexHandler } from '../src/pipeline/install.ts';
 import { CODEX_EVENTS } from '../src/pipeline/codex.ts';
 
 const HOOKS_IN = fs.readFileSync(path.join(FIX, 'slice4', 'codex-hooks.json'), 'utf8');

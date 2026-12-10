@@ -12,7 +12,7 @@ import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import type { Output } from '../core/redact.ts';
-import { CLAUDE_PLUGIN_DIR, SKILLS, checkRepo, genClaudePlugin } from '../slice3/gen.ts';
+import { CLAUDE_PLUGIN_DIR, SKILLS, checkRepo, genClaudePlugin } from '../plugin/gen.ts';
 import { EVALS_SRC, evalSources } from './eval-files.ts';
 
 /** Runs a program with the terminal attached (the eval prints progress and may ask to trust the plugin); resolves to its exit code. */

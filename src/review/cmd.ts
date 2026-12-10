@@ -20,7 +20,7 @@ import type { ScanResult } from '../scan/deps.ts';
 import { scanSecrets } from '../scan/secrets.ts';
 import { scanHygiene } from '../scan/hygiene.ts';
 import type { ScanTools } from '../scan/tools.ts';
-import type { CodexRunner } from '../slice3/route.ts';
+import type { CodexRunner } from '../plugin/route.ts';
 import { findTurn, turnTarget } from './turn.ts';
 
 export type ReviewCtx = {

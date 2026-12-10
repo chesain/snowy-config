@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, GOLDEN, ORIGINAL, SECRET, envFor, tempDir, exists, journalLines, journalPath, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
-import { finderTrashMover, defaultTrashMover } from '../src/slice1/ccdeck.ts';
+import { finderTrashMover, defaultTrashMover } from '../src/safety/ccdeck.ts';
 const ENV_DENY = ['Read(//**/.env)', 'Read(//**/.env.local)', 'Read(//**/.env.*.local)', 'Read(//**/.env.development)', 'Read(//**/.env.production)', 'Read(//**/.env.staging)', 'Read(//**/.env.test)'];
 const ASK = ['Bash(snowy env --reveal *)', 'Bash(*/snowy env --reveal *)'];
 const SNOWY_RULES = [

@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GitExec, GitResult } from '../src/git/exec.ts';
-import type { HerdrRunner } from '../src/slice2/herdr.ts';
+import type { HerdrRunner } from '../src/prune/herdr.ts';
 
 type Repo = { top: string; branches: Map<string, string>; worktrees: Map<string, string> };
 

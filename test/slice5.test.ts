@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { journalLines, makeHome, run, snapshot } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
-import { TURNS_BLOCK } from '../src/slice5/install.ts';
+import { TURNS_BLOCK } from '../src/turns/install.ts';
 import { DEFAULT_THRESHOLDS } from '../src/turns/config.ts';
 import { SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
 

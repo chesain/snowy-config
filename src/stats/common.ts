@@ -78,7 +78,7 @@ export function diffLines(lines: unknown): number {
 export const textLines = (s: unknown): number => (typeof s === 'string' && s.length ? s.split('\n').length - (s.endsWith('\n') ? 1 : 0) : 0);
 
 /** Every .jsonl file under a folder changed inside the window (older files can't hold rows in it). */
-export { listJsonl as jsonlFiles } from '../slice1/doctor.ts';
+export { listJsonl as jsonlFiles } from '../safety/doctor.ts';
 
 /** Parsed rows of a JSONL file (torn lines skipped), objects only. */
 export const rows = (file: string): any[] => (readJsonl(file) ?? []).filter((r) => r && typeof r === 'object');

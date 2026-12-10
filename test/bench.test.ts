@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolvePaths } from '../src/core/paths.ts';
-import { BENCH_THRESHOLD_MS, formatBench, runBench } from '../src/slice4/bench.ts';
+import { BENCH_THRESHOLD_MS, formatBench, runBench } from '../src/pipeline/bench.ts';
 import { makeHome, run } from './helpers.ts';
 
 const RELAXED_MS = 250;

@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ROOT, SECRET, envFor, journalLines, journalPath, readSettings, run, settingsPath, tempDir, snapshot } from './helpers.ts';
 import { HERDR_SKILL, KEPT, REMOVED, S2, S2_CLAUDE_MD, S2_LOCK, S2_REGISTRY, S2_SETTINGS, fakeHerdr, isSnowyData, makeSlice2Home, repoCopy, skillMd } from './slice2-helpers.ts';
-import { frontmatter } from '../src/slice2/doctor.ts';
-import { reinsertLockEntries, removeLockEntries } from '../src/slice2/pieces.ts';
-import { realHerdrRunner } from '../src/slice2/herdr.ts';
+import { frontmatter } from '../src/prune/doctor.ts';
+import { reinsertLockEntries, removeLockEntries } from '../src/prune/pieces.ts';
+import { realHerdrRunner } from '../src/prune/herdr.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
 const GOLD_SETTINGS = fs.readFileSync(path.join(S2, 'settings.golden.json'), 'utf8');

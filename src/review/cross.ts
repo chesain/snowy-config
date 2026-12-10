@@ -22,9 +22,9 @@ import { SEVERITIES, findingId, normalizeCwe, normalizeOwasp, sortFindings } fro
 import type { Base } from './git.ts';
 import { MAX_TEXT, changedLineCount, git, isBinary, untrackedFiles } from './git.ts';
 import type { ScanTools } from '../scan/tools.ts';
-import { level, loadRouting } from '../slice3/gen.ts';
-import { resolveCodex } from '../slice3/route.ts';
-import type { CodexRunner } from '../slice3/route.ts';
+import { level, loadRouting } from '../plugin/gen.ts';
+import { resolveCodex } from '../plugin/route.ts';
+import type { CodexRunner } from '../plugin/route.ts';
 
 const CONTENT = (f: string): string => fileURLToPath(new URL(`../../content/review/${f}`, import.meta.url));
 const CODE_REPO = fileURLToPath(new URL('../..', import.meta.url));

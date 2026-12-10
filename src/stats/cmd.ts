@@ -6,9 +6,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { percentile } from '../core/stats.ts';
-import type { Ctx } from '../slice1/ops.ts';
-import { logLatency } from '../slice4/doctor.ts';
-import { loadRouting } from '../slice3/gen.ts';
+import type { Ctx } from '../safety/ops.ts';
+import { logLatency } from '../pipeline/doctor.ts';
+import { loadRouting } from '../plugin/gen.ts';
 import { readRepos } from '../turns/record.ts';
 import { readTurnsConfig } from '../turns/config.ts';
 import type { Threshold } from '../turns/config.ts';

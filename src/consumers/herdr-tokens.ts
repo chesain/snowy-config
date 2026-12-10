@@ -4,7 +4,7 @@
 //   snowy_unrev  unreviewed turns, e.g. "●3" (cleared when 0)
 //   snowy_busy   subagents still running, e.g. "⋯2" (cleared when 0; Slice 8c)
 //   snowy_sort   the pane's place in its workspace, for snowy's `agent.view.set` order (Slice 8d)
-// Slice 8d, the tree under each session row (src/slice8/sidetree.ts): snowy_tree (a fork's └─ ⑂),
+// Slice 8d, the tree under each session row (src/tree/sidetree.ts): snowy_tree (a fork's └─ ⑂),
 // snowy_sub1..3 and snowy_sub_more (running subagents), snowy_turn, snowy_turn_state (the turn
 // line; snowy_unrev then reads "●N unreviewed"), snowy_gap (the blank row under a workspace).
 // herdr takes at most 16 tokens in one report (src/app/api_helpers.rs MAX_METADATA_TOKEN_KEYS_PER_REQUEST

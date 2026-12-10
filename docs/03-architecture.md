@@ -59,7 +59,7 @@ There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `
 
 ## Repository layout
 
-Target layout. Today's code lives in `src/{cli,core,env,daemon,pipeline,consumers,git,turns,tree,plans,review,scan}`, plus one `src/sliceN/` folder per slice for its install pieces and doctor section.
+Target layout. Today's code lives in `src/{cli,core,env,daemon,pipeline,consumers,git,turns,tree,plans,review,scan,stats,new,bootstrap,turnpane}`, plus one folder per feature for its install pieces and doctor section, named by what it does (they were `src/sliceN/` until 2026-12-10): `safety` (Slice 1), `prune` (2), `plugin` (3), `turn-review` (6), `notify` (7), `sync` (9), `overlay` (10) and `codex` (11). Slices 4, 5 and 8 live in `pipeline`, `turns` and `tree`.
 
 ```
 snowy-config/

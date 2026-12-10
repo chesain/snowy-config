@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
-import { genCodexAgents } from '../src/slice3/gen.ts';
-import { codexPluginBlock } from '../src/slice3/pieces.ts';
+import { genCodexAgents } from '../src/plugin/gen.ts';
+import { codexPluginBlock } from '../src/plugin/pieces.ts';
 
 const S3 = path.join(FIX, 'slice3');
 const CONFIG = fs.readFileSync(path.join(S3, 'config.toml'), 'utf8');
