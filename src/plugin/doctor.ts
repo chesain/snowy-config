@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
-import { tilde } from '../core/paths.ts';
+import { otherCodexHomes, tilde, withCodexHome } from '../core/paths.ts';
 import { frontmatter } from '../prune/doctor.ts';
 import { checkRepo, CLAUDE_PLUGIN_DIR, CODEX_PLUGIN_DIR, driftCount, MARKETPLACE, PLUGIN_ID, SKILLS } from './gen.ts';
 import type { Drift } from './gen.ts';
@@ -18,6 +18,8 @@ export type Slice3Status = {
   claude: { marketplace: 'ours' | 'other' | 'absent'; enabled: string; known: 'yes' | 'no' | 'unknown' };
   codex: { home: boolean; config: 'block' | 'outside-block' | 'absent' | 'stale-block' | 'no-file' };
   agents: { home: boolean; files: AgentFileState[]; extra: string[]; error?: string };
+  /** the other Codex homes snowy covers (~/.codex-personal), each with its own codex and agents parts */
+  others?: Array<{ dir: string } & Pick<Slice3Status, 'codex' | 'agents'>>;
 };
 
 function skillDirs(dir: string): string[] {
@@ -62,6 +64,12 @@ export function slice3Status(paths: Paths, settings: any): Slice3Status {
     }
   }
 
+  const others = otherCodexHomes(paths).map((dir) => ({ dir, ...codexStatus(withCodexHome(paths, dir)) }));
+  return { repo, claude: { marketplace, enabled: ev === undefined ? 'absent' : JSON.stringify(ev), known }, ...codexStatus(paths), others };
+}
+
+/** The Codex part of the status for one Codex home. */
+function codexStatus(paths: Paths): Pick<Slice3Status, 'codex' | 'agents'> {
   const codexHome = fs.existsSync(paths.codexDir);
   let config: Slice3Status['codex']['config'] = 'no-file';
   const toml = readTextOrNull(paths.codexConfig);
@@ -78,7 +86,7 @@ export function slice3Status(paths: Paths, settings: any): Slice3Status {
   } catch (e: any) {
     agents.error = e.message;
   }
-  return { repo, claude: { marketplace, enabled: ev === undefined ? 'absent' : JSON.stringify(ev), known }, codex: { home: codexHome, config }, agents };
+  return { codex: { home: codexHome, config }, agents };
 }
 
 export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
@@ -98,6 +106,15 @@ export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
   out.push(`   ${ok(c.marketplace === 'ours')}  Claude extraKnownMarketplaces["${MARKETPLACE}"]: ${c.marketplace === 'ours' ? `this repo (${t(paths.repoDir)})` : c.marketplace === 'other' ? 'points somewhere else' : 'absent'}`);
   out.push(`   ${ok(c.enabled === 'true')}  Claude enabledPlugins["${PLUGIN_ID}"]: ${c.enabled}`);
   out.push(`   info  Claude has fetched the marketplace (${t(paths.knownMarketplaces)}): ${c.known}`);
+  out.push(...formatCodex(r, paths));
+  for (const h of r.others ?? []) out.push(...formatCodex(h, withCodexHome(paths, h.dir)));
+  return out;
+}
+
+function formatCodex(r: Pick<Slice3Status, 'codex' | 'agents'>, paths: Paths): string[] {
+  const t = (p: string): string => tilde(p, paths);
+  const ok = (b: boolean): string => (b ? 'ok  ' : 'WARN');
+  const out: string[] = [];
   const x = r.codex;
   if (!x.home) out.push(`   info  ${t(paths.codexDir)} does not exist; Codex pieces are skipped`);
   else {

@@ -8,7 +8,7 @@
 //   snowy-agents-codex   the generated ~/.codex/agents/snowy-<name>.toml files
 import fs from 'node:fs';
 import path from 'node:path';
-import { tilde } from '../core/paths.ts';
+import { otherCodexHomes, tilde, withCodexHome } from '../core/paths.ts';
 import { clone, readTextOrNull } from '../core/jsonfile.ts';
 import { removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, registerUndo, switchOff, writeEdit } from '../safety/ops.ts';
@@ -284,10 +284,17 @@ registerUndo('codex-agent', {
 
 // ---------- dispatch ----------
 
+/** A Codex piece runs once per Codex home, as `CODEX_HOME=<home> snowy …` would; off undoes every home's records. */
+const everyCodexHome = (on: (ctx: Ctx, dryRun: boolean) => number) => (ctx: Ctx, dryRun: boolean): number => {
+  let code = on(ctx, dryRun);
+  for (const dir of otherCodexHomes(ctx.paths)) if (!code) code = on({ ...ctx, paths: withCodexHome(ctx.paths, dir) }, dryRun);
+  return code;
+};
+
 const ON: Record<Slice3Piece, (ctx: Ctx, dryRun: boolean) => number> = {
   'snowy-plugin-claude': claudeOn,
-  'snowy-plugin-codex': codexConfigOn,
-  'snowy-agents-codex': agentsOn,
+  'snowy-plugin-codex': everyCodexHome(codexConfigOn),
+  'snowy-agents-codex': everyCodexHome(agentsOn),
 };
 
 export function slice3Switch(ctx: Ctx, piece: Slice3Piece, on: boolean, dryRun: boolean): number {

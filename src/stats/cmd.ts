@@ -5,6 +5,7 @@
 // No cost: snowy has no price list it can cite with a date, so it shows tokens only.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { otherCodexHomes } from '../core/paths.ts';
 import { percentile } from '../core/stats.ts';
 import type { Ctx } from '../safety/ops.ts';
 import { logLatency } from '../pipeline/doctor.ts';
@@ -61,7 +62,7 @@ export async function statsCommand(ctx: Ctx, a: StatsArgs): Promise<number> {
   const typed = historyCommands(path.join(paths.claudeDir, 'history.jsonl'), w);
   if (typed) claude.stats.commands = typed;
   const commandsFrom = typed ? 'history.jsonl' : 'transcripts';
-  const codex = scanCodex(path.join(paths.codexDir, 'sessions'), w);
+  const codex = scanCodex([paths.codexDir, ...otherCodexHomes(paths)].map((d) => path.join(d, 'sessions')), w);
   const window = { days, from: new Date(w.from).toISOString(), to: new Date(w.to).toISOString() };
 
   if (a.recalibrate) {

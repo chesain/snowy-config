@@ -1,4 +1,4 @@
-// Codex usage from $CODEX_HOME/sessions/**/rollout-*.jsonl, read by structure only (see common.ts).
+// Codex usage from <each Codex home>/sessions/**/rollout-*.jsonl, read by structure only (see common.ts).
 //   Thread: one rollout (session_meta.id). Subagent threads (source {subagent: …}, or
 //     thread_source subagent / guardian_review) count as subagents by agent_role; their rows
 //     before subagent_history_start_ordinal are the parent's history, replayed, and skipped.
@@ -28,14 +28,14 @@ function patchStats(text: string, t: T): void {
   }
 }
 
-export function scanCodex(sessionsDir: string, w: Window): Scan {
+export function scanCodex(sessionsDirs: string[], w: Window): Scan {
   const stats = emptyStats();
   const cwds = new Set<string>();
   const sizes: TurnSize[] = [];
   const seenThread = new Set<string>();
   const seenCall = new Set<string>();
   const sessions = new Set<string>();
-  for (const f of jsonlFiles(sessionsDir, w.from).filter((x) => path.basename(x).startsWith('rollout-'))) {
+  for (const f of sessionsDirs.flatMap((d) => jsonlFiles(d, w.from)).filter((x) => path.basename(x).startsWith('rollout-'))) {
     const all = rows(f);
     const meta = all.find((r) => r.type === 'session_meta')?.payload ?? {};
     const id = typeof meta.id === 'string' ? meta.id : f;

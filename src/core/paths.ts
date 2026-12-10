@@ -23,6 +23,8 @@ export type Paths = {
   claudeDir: string;
   claudeSettings: string;
   claudeMd: string;
+  /** Claude's global config file (~/.claude.json; inside $CLAUDE_CONFIG_DIR when that is set) */
+  claudeJson: string;
   claudeProjects: string;
   /** ~/.local/bin/snowy, and the launcher it should point to */
   linkPath: string;
@@ -116,7 +118,8 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
           : path.join(home, '.local', 'run', 'snowy');
   const cacheHome = xdg('XDG_CACHE_HOME', path.join(home, '.cache'));
   const dataDir = path.join(dataHome, 'snowy');
-  const claudeDir = path.join(home, '.claude');
+  // CLAUDE_CONFIG_DIR moves Claude's whole config folder, as CODEX_HOME does Codex's.
+  const claudeDir = xdg('CLAUDE_CONFIG_DIR', path.join(home, '.claude'));
   // The managed policy file is a system path. In a sandboxed home it is looked up
   // under SNOWY_HOME instead, so tests are deterministic.
   const sysRoot = isRealHome ? '/' : home;
@@ -136,6 +139,9 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     claudeDir,
     claudeSettings: path.join(claudeDir, 'settings.json'),
     claudeMd: path.join(claudeDir, 'CLAUDE.md'),
+    // With CLAUDE_CONFIG_DIR, .claude.json is read inside that folder only, so a moved home
+    // never reads the default home's file.
+    claudeJson: claudeDir === path.join(home, '.claude') ? path.join(home, '.claude.json') : path.join(claudeDir, '.claude.json'),
     linkPath: path.join(home, '.local', 'bin', 'snowy'),
     linkTarget: path.join(REPO_DIR, 'bin', 'snowy'),
     claudeProjects: path.join(claudeDir, 'projects'),
@@ -150,10 +156,7 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     herdrPlugins: path.join(home, '.config', 'herdr', 'plugins.json'),
     herdrPluginConfigDir: path.join(home, '.config', 'herdr', 'plugins', 'config'),
     postmanLeftovers: [path.join(home, 'AGENTS.md'), path.join(home, 'postman')],
-    codexDir,
-    codexConfig: path.join(codexDir, 'config.toml'),
-    codexHooks: path.join(codexDir, 'hooks.json'),
-    codexAgentsDir: path.join(codexDir, 'agents'),
+    ...codexPaths(codexDir),
     knownMarketplaces: path.join(claudeDir, 'plugins', 'known_marketplaces.json'),
     runtimeDir,
     hookBinPath: path.join(home, '.local', 'bin', 'snowy-hook'),
@@ -162,6 +165,22 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     codexPersonalDir: path.join(home, '.codex-personal'),
     codexpPath: path.join(home, '.local', 'bin', 'codexp'),
   };
+}
+
+/** A Codex home's own paths: resolvePaths uses it for $CODEX_HOME, withCodexHome for the others. */
+function codexPaths(dir: string): Pick<Paths, 'codexDir' | 'codexConfig' | 'codexHooks' | 'codexAgentsDir'> {
+  return { codexDir: dir, codexConfig: path.join(dir, 'config.toml'), codexHooks: path.join(dir, 'hooks.json'), codexAgentsDir: path.join(dir, 'agents') };
+}
+
+/** The paths `CODEX_HOME=<dir> snowy …` would see: how a Codex piece covers another Codex home. */
+export function withCodexHome(paths: Paths, dir: string): Paths {
+  return { ...paths, ...codexPaths(dir) };
+}
+
+/** The Codex homes besides $CODEX_HOME that snowy also covers: ~/.codex-personal, when it exists. */
+export function otherCodexHomes(paths: Paths): string[] {
+  const p = paths.codexPersonalDir;
+  return path.resolve(p) !== path.resolve(paths.codexDir) && fs.existsSync(p) ? [p] : [];
 }
 
 /** Display form: the snowy home folder is shown as `~`, other files in the repo relative to it. */

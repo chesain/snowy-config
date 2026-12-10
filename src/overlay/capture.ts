@@ -87,7 +87,7 @@ export function proposals(paths: Paths, match: (s: string) => boolean): { codex:
   }
   const mcp = new Set<string>();
   try {
-    const d = JSON.parse(readTextOrNull(path.join(paths.home, '.claude.json')) ?? '{}');
+    const d = JSON.parse(readTextOrNull(paths.claudeJson) ?? '{}');
     const names = [...Object.keys(isObj(d?.mcpServers) ? d.mcpServers : {}), ...Object.values<any>(isObj(d?.projects) ? d.projects : {}).flatMap((p) => Object.keys(isObj(p?.mcpServers) ? p.mcpServers : {}))];
     for (const n of names) if (match(n)) mcp.add(n);
   } catch {
