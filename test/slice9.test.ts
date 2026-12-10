@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, journalLines, snapshot, tempDir } from './helpers.ts';
-import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, PERSONAL_SKILL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, personalRepo, run9 } from './slice9-helpers.ts';
+import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, PERSONAL_SKILL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, personalRepo, run9, TEST_REPO } from './slice9-helpers.ts';
 import { genCodexAgents } from '../src/slice3/gen.ts';
 
 const claudeMd = (h: string): string => fs.readFileSync(path.join(h, '.claude', 'CLAUDE.md'), 'utf8');
@@ -82,7 +82,7 @@ test('slice9 4. a fresh home: CLAUDE.md is made, folders made for the links go a
   assert.equal(r.code, 0, r.err);
   assert.ok(claudeMd(home).startsWith('<!-- snowy:instructions:begin -->\n# Personal preferences'));
   assert.match(agentsMd(home), /^<!-- snowy:instructions:begin -->\n## Work notes \(sample overlay\)/);
-  assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(ROOT, 'content', 'skills', 'herdr'));
+  assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(TEST_REPO(), 'content', 'skills', 'herdr'));
   assert.equal((await run9(home, ['uninstall'])).code, 0);
   assert.deepEqual(homeState(home), before);
   assert.ok(!fs.existsSync(path.join(home, '.agents')));
@@ -105,7 +105,7 @@ test('slice9 5. a user edit since the sync is kept', async () => {
   assert.match(off.err, /undoing only snowy's part/);
   // an edit inside the block: sync refuses that file and leaves it alone
   assert.equal((await run9(home, ['sync'])).code, 0);
-  const edited = claudeMd(home).replace('- Give each helper', '- Give every helper');
+  const edited = claudeMd(home).replace('Hand long, independent parts', 'Hand long, separate parts');
   fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), edited);
   const r = await run9(home, ['sync'], { overlay: SAMPLE_OVERLAY });
   assert.equal(r.code, 1);
@@ -135,7 +135,7 @@ test('slice9 6. refusals: an unowned file, folder or link in a link spot stops s
     assert.deepEqual(snapshot(home), before, 'nothing written, not even the journal');
     // --replace moves it into the backup folder, and off puts it back exactly
     assert.equal((await run9(home, ['switch', 'skill-links', 'on', '--replace', 'caveman'])).code, 0);
-    assert.equal(linkOf(spot), path.join(ROOT, 'content', 'skills', 'caveman'));
+    assert.equal(linkOf(spot), path.join(TEST_REPO(), 'content', 'skills', 'caveman'));
     assert.equal((await run9(home, ['switch', 'skill-links', 'off'])).code, 0);
     const after = snapshot(home, (rel) => rel === '.local' || rel.startsWith('.local/'));
     const want = Object.fromEntries(Object.entries(before).filter(([rel]) => !(rel === '.local' || rel.startsWith('.local/'))));

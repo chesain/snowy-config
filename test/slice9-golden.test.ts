@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, tempDir } from './helpers.ts';
-import { CLAUDE_MD, SAMPLE_OVERLAY } from './slice9-helpers.ts';
+import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './slice9-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/slice9/content.ts';
 import { blockText, planInstructions } from '../src/slice9/instructions.ts';
@@ -22,7 +22,7 @@ function golden(rel: string, text: string): void {
   assert.equal(fs.readFileSync(file, 'utf8'), text, `test/golden/slice9/${rel} differs from what content/ generates`);
 }
 
-const pathsWith = (overlay: string) => resolvePaths({ SNOWY_HOME: tempDir('home-'), SNOWY_REPO_DIR: ROOT, SNOWY_OVERLAY_DIR: overlay });
+const pathsWith = (overlay: string) => resolvePaths({ SNOWY_HOME: tempDir('home-'), SNOWY_REPO_DIR: TEST_REPO(), SNOWY_OVERLAY_DIR: overlay });
 
 test('slice9 golden 1. instructions blocks from content/ plus the sample overlay', () => {
   const p = pathsWith(SAMPLE_OVERLAY);

@@ -15,7 +15,22 @@ import { TURNS_BLOCK } from '../src/slice5/install.ts';
 
 export const S9 = path.join(FIX, 'slice9');
 export const SAMPLE_OVERLAY = path.join(S9, 'overlay');
-export const PERSONAL = fs.readFileSync(path.join(ROOT, 'content', 'instructions', 'personal', 'claude.md'), 'utf8');
+/** The tests' own personal instructions (claude.md only), so editing yours in content/ breaks nothing. */
+export const PERSONAL = '# Personal preferences\n\n## Parallel work\nHand long, independent parts to helpers in their own panes, and collect their results here.\n';
+const SYNC_PARTS = ['content', 'plugins', '.claude-plugin', '.agents', 'snowy.lock'];
+
+/** A copy of the parts of this checkout that sync reads, with PERSONAL as its only instructions. */
+function syncCopy(prefix: string): string {
+  const dir = tempDir(prefix);
+  for (const rel of SYNC_PARTS) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
+  const personal = path.join(dir, 'content', 'instructions', 'personal');
+  fs.rmSync(personal, { recursive: true, force: true });
+  write(path.join(personal, 'claude.md'), PERSONAL);
+  return dir;
+}
+let testRepo: string | null = null;
+/** syncCopy() made once per test file: the repo every Slice 9 test syncs from unless it passes another. */
+export const TEST_REPO = (): string => (testRepo ??= syncCopy('repo9t-'));
 export const KEPT = fs.readdirSync(path.join(ROOT, 'content', 'skills')).filter((n) => !n.startsWith('snowy-') && !n.startsWith('_') && fs.statSync(path.join(ROOT, 'content', 'skills', n)).isDirectory()).sort();
 const LOCK = JSON.parse(fs.readFileSync(path.join(ROOT, 'snowy.lock'), 'utf8'));
 export const THIRD_PARTY = KEPT.filter((n) => LOCK.skills[n]?.source !== 'personal');
@@ -26,8 +41,7 @@ const PERSONAL_SKILL_MD = `---\nname: ${PERSONAL_SKILL}\ndescription: Synthetic 
 
 /** The parts of this checkout that sync reads, copied, plus PERSONAL_SKILL in content/skills and snowy.lock. */
 export function personalRepo(): string {
-  const dir = tempDir('repo9p-');
-  for (const rel of ['content', 'plugins', '.claude-plugin', '.agents', 'snowy.lock']) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
+  const dir = syncCopy('repo9p-');
   write(path.join(dir, 'content', 'skills', PERSONAL_SKILL, 'SKILL.md'), PERSONAL_SKILL_MD);
   const lock = JSON.parse(fs.readFileSync(path.join(dir, 'snowy.lock'), 'utf8'));
   lock.skills[PERSONAL_SKILL] = { source: 'personal' };
@@ -78,8 +92,8 @@ export function makeSlice9Home(opts: S9Opts = {}): string {
   return home;
 }
 
-/** Environment with this checkout (or the given repo) as the repo and no overlay (or the given one). */
-export const env9 = (home: string, overlay: string = path.join(home, 'no-overlay'), repo: string = ROOT): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: overlay });
+/** Environment with TEST_REPO (or the given repo) as the repo and no overlay (or the given one). */
+export const env9 = (home: string, overlay: string = path.join(home, 'no-overlay'), repo: string = TEST_REPO()): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: overlay });
 
 export const run9 = (home: string, argv: string[], opts: Partial<MainOpts> & { overlay?: string; repo?: string } = {}): Promise<RunResult> => run(home, argv, { env: env9(home, opts.overlay, opts.repo), herdr: null, ...opts });
 
