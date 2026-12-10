@@ -14,7 +14,7 @@ import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
 import { genCodexRules } from '../src/plugin/gen.ts';
 import { TURNS_BLOCK } from '../src/turns/install.ts';
 
-export const S9 = path.join(FIX, 'slice9');
+export const S9 = path.join(FIX, 'sync');
 export const SAMPLE_OVERLAY = path.join(S9, 'overlay');
 /** The tests' own global rules (claude/CLAUDE.md), so editing yours breaks nothing. */
 export const PERSONAL = '# Personal preferences\n\n## Parallel work\nHand long, independent parts to helpers in their own panes, and collect their results here.\n';

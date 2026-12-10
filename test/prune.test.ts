@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ROOT, SECRET, envFor, journalLines, journalPath, readSettings, run, settingsPath, tempDir, snapshot } from './helpers.ts';
-import { HERDR_SKILL, KEPT, REMOVED, S2, S2_CLAUDE_MD, S2_LOCK, S2_REGISTRY, S2_SETTINGS, fakeHerdr, isSnowyData, makeSlice2Home, repoCopy, skillMd } from './slice2-helpers.ts';
+import { HERDR_SKILL, KEPT, REMOVED, S2, S2_CLAUDE_MD, S2_LOCK, S2_REGISTRY, S2_SETTINGS, fakeHerdr, isSnowyData, makeSlice2Home, repoCopy, skillMd } from './prune-helpers.ts';
 import { frontmatter } from '../src/prune/doctor.ts';
 import { reinsertLockEntries, removeLockEntries } from '../src/prune/pieces.ts';
 import { realHerdrRunner } from '../src/prune/herdr.ts';

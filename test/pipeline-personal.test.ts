@@ -9,7 +9,7 @@ import { FIX, ROOT, envFor, journalLines, makeHome, run, snapshot, write } from 
 import { codexHandler } from '../src/pipeline/install.ts';
 import { CODEX_EVENTS } from '../src/pipeline/codex.ts';
 
-const HOOKS_IN = fs.readFileSync(path.join(FIX, 'slice4', 'codex-hooks.json'), 'utf8');
+const HOOKS_IN = fs.readFileSync(path.join(FIX, 'pipeline', 'codex-hooks.json'), 'utf8');
 const MINE = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'my-own-stop-hook' }] }] } }, null, 2) + '\n';
 const workHooks = (home: string): string => path.join(home, '.codex', 'hooks.json');
 const personalHooks = (home: string): string => path.join(home, '.codex-personal', 'hooks.json');

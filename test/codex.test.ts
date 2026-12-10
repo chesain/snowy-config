@@ -11,8 +11,8 @@ import { envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } f
 import { SLICE11_PIECES } from '../src/codex/pieces.ts';
 
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
-const FIX11 = path.join(ROOT, 'test', 'fixtures', 'slice11');
-const GOLD = path.join(ROOT, 'test', 'golden', 'slice11');
+const FIX11 = path.join(ROOT, 'test', 'fixtures', 'codex-homes');
+const GOLD = path.join(ROOT, 'test', 'golden', 'codex-homes');
 const WORK = fs.readFileSync(path.join(FIX11, 'config.toml'), 'utf8');
 const PERSONAL = fs.readFileSync(path.join(FIX11, 'personal.toml'), 'utf8');
 const env11 = (home: string): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: ROOT });
@@ -45,7 +45,7 @@ function golden(name: string, text: string, home: string): void {
     fs.mkdirSync(GOLD, { recursive: true });
     fs.writeFileSync(file, got);
   }
-  assert.equal(got, read(file), `golden slice11/${name} (SNOWY_UPDATE_GOLDEN=1 rewrites it)`);
+  assert.equal(got, read(file), `golden codex-homes/${name} (SNOWY_UPDATE_GOLDEN=1 rewrites it)`);
 }
 
 async function allOff(home: string): Promise<void> {

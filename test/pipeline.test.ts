@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ROOT, journalLines, makeHome, readSettings, run, settingsPath, snapshot, tempDir } from './helpers.ts';
-import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
+import { fakeHerdr, isSnowyData, makeSlice2Home } from './prune-helpers.ts';
 import { claudeTransform, codexHandler, isSnowyClaude, isSnowyCodex, wildcardMatch } from '../src/pipeline/install.ts';
 import { CLAUDE_COMMAND_EVENTS, CLAUDE_HTTP_EVENTS } from '../src/pipeline/claude.ts';
 import { CODEX_EVENTS } from '../src/pipeline/codex.ts';
 import { buildClient } from '../src/pipeline/build.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 
-const S4 = path.join(FIX, 'slice4');
+const S4 = path.join(FIX, 'pipeline');
 const HOOKS_IN = fs.readFileSync(path.join(S4, 'codex-hooks.json'), 'utf8');
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 const codexHooks = (home: string): string => path.join(home, '.codex', 'hooks.json');

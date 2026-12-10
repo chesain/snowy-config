@@ -8,7 +8,7 @@ import path from 'node:path';
 import { tempDir } from './helpers.ts';
 import { shortRuntime } from './pipeline-helpers.ts';
 import { CL, CL_FORK, CX, Feed } from './tree-helpers.ts';
-import { FakeHerdr } from './slice7-helpers.ts';
+import { FakeHerdr } from './herdr-helpers.ts';
 import { HerdrTokenClient, TOKEN_NAMES, TOKEN_SOURCE, TokenSync, herdrSocketPath, seqClock } from '../src/consumers/herdr-tokens.ts';
 import type { TokenSink, Tokens } from '../src/consumers/herdr-tokens.ts';
 import { sessionsConsumer } from '../src/consumers/sessions.ts';

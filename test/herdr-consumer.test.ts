@@ -15,8 +15,8 @@ import { herdrStateFile } from '../src/notify/config.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { herdrState } from '../src/notify/state.ts';
 import { CL, CX, Feed } from './tree-helpers.ts';
-import { FakeHerdr, clock, consumerCtx } from './slice7-helpers.ts';
-import type { Clock } from './slice7-helpers.ts';
+import { FakeHerdr, clock, consumerCtx } from './herdr-helpers.ts';
+import type { Clock } from './herdr-helpers.ts';
 import { startDaemon } from './pipeline-helpers.ts';
 import { notifyConsumer } from '../src/consumers/notify.ts';
 

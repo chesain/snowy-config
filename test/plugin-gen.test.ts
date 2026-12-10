@@ -1,6 +1,6 @@
 // Slice 3 generator: shared/ → both plugins, the marketplaces and the Codex agents.
 // Golden files live in test/golden/{claude,codex}/; refresh them after an intended change
-// with `SNOWY_UPDATE_GOLDEN=1 node --test test/slice3-gen.test.ts`.
+// with `SNOWY_UPDATE_GOLDEN=1 node --test test/plugin-gen.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

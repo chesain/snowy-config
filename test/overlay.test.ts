@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { journalLines, snapshot } from './helpers.ts';
-import { makeSlice9Home } from './slice9-helpers.ts';
-import { GOLDEN_OVERLAY, MARKERS, SETTINGS, makeOverlay, makeSlice10Home, overlayFile, run10, settingsOf } from './slice10-helpers.ts';
+import { makeSlice9Home } from './sync-helpers.ts';
+import { GOLDEN_OVERLAY, MARKERS, SETTINGS, makeOverlay, makeSlice10Home, overlayFile, run10, settingsOf } from './overlay-helpers.ts';
 
 const writeOverlay = (ov: string, doc: any): void => {
   fs.mkdirSync(path.join(ov, 'claude'), { recursive: true });

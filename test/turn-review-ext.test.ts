@@ -22,7 +22,7 @@ import { session8 } from '../src/git/snapshot.ts';
 import { GIT_ENV, git, makeRepo, testRunner, write } from './turns-helpers.ts';
 import { makeHome, tempDir } from './helpers.ts';
 import { deadPid } from './pipeline-helpers.ts';
-import { rec } from './slice6-helpers.ts';
+import { rec } from './turn-review-helpers.ts';
 
 const extGit: GitRun = (args, cwd) =>
   new Promise((resolve, reject) => execFile('git', args, { cwd, env: GIT_ENV, encoding: 'buffer' }, (err, out, errOut) => (err ? reject(Object.assign(err, { stderr: String(errOut) })) : resolve(out))));

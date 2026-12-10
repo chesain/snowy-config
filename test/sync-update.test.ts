@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, envFor, journalLines, run, snapshot, tempDir } from './helpers.ts';
-import { CLAUDE_MD, makeSlice9Home, skillMd, skillRepo } from './slice9-helpers.ts';
+import { CLAUDE_MD, makeSlice9Home, skillMd, skillRepo } from './sync-helpers.ts';
 import type { GitExec, GitResult } from '../src/git/exec.ts';
 import type { HerdrRunner } from '../src/prune/herdr.ts';
 import { gitTree } from '../src/sync/content.ts';

@@ -14,8 +14,8 @@ import { notifyLogDir, parseToastDelivery, readNotifySettings } from '../src/not
 import { notificationText, placeName } from '../src/notify/state.ts';
 import { macNotifier, osascriptArgs } from '../src/notify/notifier.ts';
 import { CL, CX, Feed } from './tree-helpers.ts';
-import { FakeHerdr, clock, consumerCtx, recorder } from './slice7-helpers.ts';
-import type { Clock } from './slice7-helpers.ts';
+import { FakeHerdr, clock, consumerCtx, recorder } from './herdr-helpers.ts';
+import type { Clock } from './herdr-helpers.ts';
 import { shortRuntime } from './pipeline-helpers.ts';
 
 const PROMPT = 'SYNTHETIC-PROMPT-TEXT-7f3a';

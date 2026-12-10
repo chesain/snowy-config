@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, ORIGINAL, ROOT, envFor, journalLines, makeHome, readSettings, run, settingsPath, snapshot } from './helpers.ts';
-import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
+import { fakeHerdr, isSnowyData, makeSlice2Home } from './prune-helpers.ts';
 import { genCodexAgents } from '../src/plugin/gen.ts';
 import { codexPluginBlock } from '../src/plugin/pieces.ts';
 
-const S3 = path.join(FIX, 'slice3');
+const S3 = path.join(FIX, 'plugin');
 const CONFIG = fs.readFileSync(path.join(S3, 'config.toml'), 'utf8');
 const env3 = (home: string) => envFor(home, { SNOWY_REPO_DIR: ROOT });
 const run3 = (home: string, argv: string[]) => run(home, argv, { env: env3(home) });

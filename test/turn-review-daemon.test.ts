@@ -19,7 +19,7 @@ import * as core from '../vscode/src/core.ts';
 import { makeHome, run } from './helpers.ts';
 import { SID, claude, harness, makeRepo, write } from './turns-helpers.ts';
 import { fixture, startDaemon } from './pipeline-helpers.ts';
-import { rec as mkRec } from './slice6-helpers.ts';
+import { rec as mkRec } from './turn-review-helpers.ts';
 
 function setup(config: any = { consumers: { vscode: true } }): { home: string; paths: Paths } {
   const home = makeHome();

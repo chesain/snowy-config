@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, NOW, ROOT, envFor, journalLines, makeHome, run, snapshot, tempDir } from './helpers.ts';
-import { isSnowyData } from './slice2-helpers.ts';
+import { isSnowyData } from './prune-helpers.ts';
 import { codexRollout, writeJsonl } from './stats-helpers.ts';
 import { genCodexAgents } from '../src/plugin/gen.ts';
 import { codexPluginBlock } from '../src/plugin/pieces.ts';
 import { otherCodexHomes, resolvePaths } from '../src/core/paths.ts';
 
-const CONFIG = fs.readFileSync(path.join(FIX, 'slice3', 'config.toml'), 'utf8');
+const CONFIG = fs.readFileSync(path.join(FIX, 'plugin', 'config.toml'), 'utf8');
 const run3 = (home: string, argv: string[]) => run(home, argv, { env: envFor(home, { SNOWY_REPO_DIR: ROOT }) });
 const read = (p: string): string => fs.readFileSync(p, 'utf8');
 

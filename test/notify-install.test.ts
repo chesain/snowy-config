@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NOW, envFor, journalLines, makeHome, run, snapshot } from './helpers.ts';
-import { isSnowyData } from './slice2-helpers.ts';
+import { isSnowyData } from './prune-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { HerdrCaller } from '../src/consumers/herdr-tokens.ts';
 import { herdrStateFile, notifyLogDir } from '../src/notify/config.ts';

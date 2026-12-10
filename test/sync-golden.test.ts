@@ -1,16 +1,16 @@
-// Slice 9 generator: content/ plus a sample overlay give exactly test/golden/slice9/.
-// Refresh after an intended change with `SNOWY_UPDATE_GOLDEN=1 node --test test/slice9-golden.test.ts`.
+// Slice 9 generator: claude/CLAUDE.md and shared/skills plus a sample overlay give exactly test/golden/sync/.
+// Refresh after an intended change with `SNOWY_UPDATE_GOLDEN=1 node --test test/sync-golden.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, tempDir } from './helpers.ts';
-import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './slice9-helpers.ts';
+import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './sync-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/sync/content.ts';
 import { planInstructions, wholeText } from '../src/sync/instructions.ts';
 
-const GOLD = path.join(ROOT, 'test', 'golden', 'slice9');
+const GOLD = path.join(ROOT, 'test', 'golden', 'sync');
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 
 function golden(rel: string, text: string): void {
@@ -19,7 +19,7 @@ function golden(rel: string, text: string): void {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
   }
-  assert.equal(fs.readFileSync(file, 'utf8'), text, `test/golden/slice9/${rel} differs from what content/ generates`);
+  assert.equal(fs.readFileSync(file, 'utf8'), text, `test/golden/sync/${rel} differs from what the repo generates`);
 }
 
 const pathsWith = (overlay: string) => resolvePaths({ SNOWY_HOME: tempDir('home-'), SNOWY_REPO_DIR: TEST_REPO(), SNOWY_OVERLAY_DIR: overlay });

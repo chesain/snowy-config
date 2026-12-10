@@ -96,7 +96,7 @@ test('install is apply slice1, slice2, slice4, slice5, slice6, slice7, then slic
   assert.equal((await run(b, ['install'])).code, 0);
   const golden = JSON.parse(GOLDEN);
   golden.attribution = { pr: '' };
-  // Slice 4 adds its hooks and allowedHttpHookUrls on top (its own golden file is in slice4.test.ts)
+  // Slice 4 adds its hooks and allowedHttpHookUrls on top (its own golden file is in pipeline.test.ts)
   const withPipeline = claudeTransform(47615, path.join(b, '.local', 'bin', 'snowy-hook'))(golden).data;
   assert.equal(readSettings(b), JSON.stringify(withPipeline, null, 2) + '\n');
   assert.equal(fs.existsSync(md(b)), false, 'no switch writes CLAUDE.md now; snowy sync writes it from claude/CLAUDE.md');

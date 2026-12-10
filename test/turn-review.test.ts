@@ -13,7 +13,7 @@ import { repoLookup } from '../src/pipeline/repo.ts';
 import { requestsDir } from '../src/tree/actions.ts';
 import * as core from '../vscode/src/core.ts';
 import { makeRepo, testRunner } from './turns-helpers.ts';
-import { rec } from './slice6-helpers.ts';
+import { rec } from './turn-review-helpers.ts';
 
 const VSIX = path.join(FIX, 'repo', 'vscode', 'dist', 'snowy-turns-0.1.0.vsix');
 

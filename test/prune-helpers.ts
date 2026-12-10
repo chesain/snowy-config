@@ -9,7 +9,7 @@ import path from 'node:path';
 import { FIX, makeHome, tempDir } from './helpers.ts';
 import type { HerdrRunner } from '../src/prune/herdr.ts';
 
-export const S2 = path.join(FIX, 'slice2');
+export const S2 = path.join(FIX, 'prune');
 export const S2_SETTINGS = fs.readFileSync(path.join(S2, 'settings.json'), 'utf8');
 export const S2_CLAUDE_MD = fs.readFileSync(path.join(S2, 'CLAUDE.md'), 'utf8');
 export const S2_LOCK = fs.readFileSync(path.join(S2, 'skill-lock.json'), 'utf8');

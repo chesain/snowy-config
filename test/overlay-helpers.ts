@@ -9,9 +9,9 @@ import { FIX, ROOT, envFor, makeHome, run, tempDir } from './helpers.ts';
 import type { RunResult } from './helpers.ts';
 import type { MainOpts } from '../src/cli/main.ts';
 
-export const S10 = path.join(FIX, 'slice10');
+export const S10 = path.join(FIX, 'overlay-capture');
 export const SETTINGS = fs.readFileSync(path.join(S10, 'settings.json'), 'utf8');
-export const GOLDEN_OVERLAY = path.join(ROOT, 'test', 'golden', 'slice10', 'overlay-settings.json');
+export const GOLDEN_OVERLAY = path.join(ROOT, 'test', 'golden', 'overlay', 'overlay-settings.json');
 /** Secret-looking values in the fixture: neither may ever reach the overlay, output or the journal. */
 export const MARKERS = ['Zq8vR2mX9kL4pT7wY1nB6cD3fG5hJ0sAqW', 'marker-token-5be1c0de', 'mcp-env-marker-77aa21'];
 
