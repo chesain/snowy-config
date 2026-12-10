@@ -28,7 +28,7 @@ import { STALE_MS, SessionGraph } from './sessions-graph.ts';
 import type { BranchMeta } from './sessions-graph.ts';
 import { codexBackfill, readClaudeFork, readClaudeSubagents, readCodexMeta, readSpawned, parseClaudeAgents, realClaudeAgents } from './sessions-backfill.ts';
 import type { ClaudeAgentsRunner } from './sessions-backfill.ts';
-import { HerdrTokenClient, TokenSync, herdrSocketPath } from './herdr-tokens.ts';
+import { HerdrTokenClient, TokenSync, herdrClientFor } from './herdr-tokens.ts';
 import type { HerdrCaller, TokenSink, Tokens } from './herdr-tokens.ts';
 import { parseAgentList, sidebarTokens } from '../tree/sidetree.ts';
 import type { AgentEntry } from '../tree/sidetree.ts';
@@ -41,7 +41,7 @@ const CODEX_BACKFILL_MS = 12 * 3600_000;
 /** Before a stale Claude session is pruned, `claude agents --json` is asked again, at most this often */
 const ROSTER_RECHECK_MS = 10 * 60_000;
 
-export type SessionsOpts = {
+type SessionsOpts = {
   /** git for ahead/behind/dirty (default: real git with GIT_OPTIONAL_LOCKS=0) */
   git?: GitRunner;
   /** `claude agents --json`; default: the real CLI only in the real home; null = never */
@@ -55,7 +55,7 @@ export type SessionsOpts = {
   flushMs?: number;
 };
 
-export type SessionsConsumer = Consumer & {
+type SessionsConsumer = Consumer & {
   graph: SessionGraph;
   tree: () => TreeSnapshot;
   flush: () => void;
@@ -431,7 +431,7 @@ export function sessionsConsumer(opts: SessionsOpts = {}): SessionsConsumer {
       for (const b of saved.branches) graph.branches.set(b.worktree, { ...b, refreshed: 0 });
       // with a Claude roster, the backfill prunes once the roster has said which saved sessions still live
       if (!rosterRunner()) prune();
-      sink = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
+      sink = herdrClientFor(c.paths, opts.herdr, opts.env);
       tokens = sink ? new TokenSync(sink) : null;
       // a restarted herdr holds no view: set it again
       sink?.onReset?.(() => (viewWanted = true));

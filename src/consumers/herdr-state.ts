@@ -28,7 +28,7 @@ import type { SessionNode } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
 import { SessionGraph } from './sessions-graph.ts';
 import { readCodexMeta } from './sessions-backfill.ts';
-import { HerdrTokenClient, herdrSocketPath, seqClock } from './herdr-tokens.ts';
+import { HerdrTokenClient, herdrClientFor, seqClock } from './herdr-tokens.ts';
 import type { HerdrCaller } from './herdr-tokens.ts';
 import type { HerdrState } from '../notify/state.ts';
 import { SUB_STALE_MS, herdrState } from '../notify/state.ts';
@@ -54,9 +54,9 @@ export type PaneRec = {
   stale?: boolean;
 };
 
-export type HerdrStateFile = { v: 1; panes: PaneRec[]; owners: [string, string][]; sessions: SessionNode[] };
+type HerdrStateFile = { v: 1; panes: PaneRec[]; owners: [string, string][]; sessions: SessionNode[] };
 
-export type HerdrStateOpts = {
+type HerdrStateOpts = {
   /** herdr socket client; default: herdr's socket only in the real home; null = never */
   herdr?: HerdrCaller | null;
   env?: NodeJS.ProcessEnv;
@@ -275,7 +275,7 @@ export function herdrStateConsumer(opts: HerdrStateOpts = {}): HerdrStateConsume
         for (const [p, k] of saved.owners) owners.set(p, k);
         for (const r of saved.panes) recs.set(r.pane, r);
       }
-      if (!caller) caller = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
+      if (!caller) caller = herdrClientFor(c.paths, opts.herdr, opts.env);
       // herdr keeps no report across its own restart: after a reconnect, send every held pane again
       caller?.onReset?.(() => {
         for (const r of recs.values()) r.stale = true;

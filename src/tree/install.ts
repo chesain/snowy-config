@@ -14,7 +14,7 @@ import { clone, fileSha } from '../core/jsonfile.ts';
 import { appendRecord, newId, saveBackup } from '../core/journal.ts';
 import { editSettings, editText, now, registerUndo, switchOff } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
-import { callHerdr, herdrFor } from '../prune/herdr.ts';
+import { callHerdr, herdrFor, herdrPluginEntry } from '../prune/herdr.ts';
 import { daemonState } from '../daemon/control.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
 import { herdrConfigPath } from '../notify/config.ts';
@@ -24,7 +24,7 @@ import { applyHerdrConfig, planHerdrConfig, revertHerdrConfig, snowyCommand } fr
 export const FEATURE = 'tree';
 export const PLUGIN_ID = 'snowy';
 
-export type Slice8Ctx = Ctx & { env?: NodeJS.ProcessEnv; node?: string };
+type Slice8Ctx = Ctx & { env?: NodeJS.ProcessEnv; node?: string };
 
 export const pluginDir = (paths: Paths): string => path.join(paths.repoDir, 'adapters', 'herdr-plugin');
 export const mainTs = (paths: Paths): string => path.join(paths.repoDir, 'src', 'cli', 'main.ts');
@@ -59,15 +59,9 @@ registerUndo('pipeline-sessions', {
 // ---------- 2. the herdr plugin ----------
 
 export function snowyPluginState(paths: Paths): { state: 'linked' | 'not linked' | 'no registry' | 'unreadable'; root?: string; enabled?: boolean } {
-  let list: any;
-  try {
-    list = JSON.parse(fs.readFileSync(paths.herdrPlugins, 'utf8'));
-  } catch (e: any) {
-    return { state: e.code === 'ENOENT' ? 'no registry' : 'unreadable' };
-  }
-  if (!Array.isArray(list)) return { state: 'unreadable' };
-  const e = list.find((x: any) => x?.plugin_id === PLUGIN_ID);
-  if (!e) return { state: 'not linked' };
+  const plugin = herdrPluginEntry(paths, PLUGIN_ID);
+  if (plugin.state !== 'linked') return plugin;
+  const e = plugin.entry;
   return { state: 'linked', root: typeof e.plugin_root === 'string' ? e.plugin_root : undefined, enabled: e.enabled === true };
 }
 

@@ -63,6 +63,12 @@ export type HerdrCaller = {
   check?: () => void;
 };
 
+/** Trial homes use only an injected client. An explicit null also disables the real socket. */
+export function herdrClientFor<T extends HerdrCaller | TokenSink>(paths: Paths, injected: T | null | undefined, env = process.env, timeoutMs?: number): T | HerdrTokenClient | null {
+  if (injected !== undefined) return injected;
+  return paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(paths, env), { timeoutMs }) : null;
+}
+
 /**
  * A small NDJSON client. herdr 0.9.5 answers one request per connection and then closes it (checked
  * live 2026-12-09: a second request on the same connection gets no reply and a broken pipe), so each

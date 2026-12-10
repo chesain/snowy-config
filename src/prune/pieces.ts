@@ -13,11 +13,11 @@ import { diskUsage, human, moveBack } from '../safety/ccdeck.ts';
 import { markedBlock, registerBlock } from '../safety/envmask.ts';
 import { editSettings, editText, loadSettings, now, registerUndo, switchOff, writeEdit } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
-import { callHerdr, herdrFor } from './herdr.ts';
+import { callHerdr, herdrFor, herdrPluginEntry } from './herdr.ts';
 import { repoPath } from '../core/layout.ts';
 
 export const SLICE2_PIECES = ['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin'] as const;
-export type Piece = (typeof SLICE2_PIECES)[number];
+type Piece = (typeof SLICE2_PIECES)[number];
 
 export const HERDR_PLUGIN_ID = 'testy-cool.herdr-sidebar';
 
@@ -125,7 +125,7 @@ function lockSkills(data: any): Record<string, any> | null {
   return s && typeof s === 'object' && !Array.isArray(s) ? s : null;
 }
 
-export type LockRemoved = { name: string; index: number; entry: any };
+type LockRemoved = { name: string; index: number; entry: any };
 
 export function removeLockEntries(input: any, names: string[]): { data: any; removed: LockRemoved[] } {
   const data = clone(input);
@@ -288,7 +288,7 @@ registerUndo('skill-md', { leaveNote: 'it was edited after snowy refreshed it fr
 
 // ---------- plugins ----------
 
-export type PluginChange = { id: string; value: unknown };
+type PluginChange = { id: string; value: unknown };
 
 function pluginsTransform(ctx: Ctx): Transform {
   const { names, files } = pluginsToDisable(ctx.paths);
@@ -332,7 +332,7 @@ registerUndo('plugins', {
 
 // ---------- pr-attribution ----------
 
-export type AttributionChange = { part: 'attribution'; created: boolean; hadPr: boolean; prev?: unknown };
+type AttributionChange = { part: 'attribution'; created: boolean; hadPr: boolean; prev?: unknown };
 
 function attributionTransform(ctx: Ctx): Transform {
   return (input) => {
@@ -457,15 +457,9 @@ function postmanOn(ctx: Ctx, dryRun: boolean): number {
 // ---------- herdr-plugin ----------
 
 export function herdrPluginState(paths: Paths): { state: 'linked' | 'not linked' | 'no registry' | 'unreadable'; enabled?: boolean; source?: string } {
-  let list: any;
-  try {
-    list = JSON.parse(fs.readFileSync(paths.herdrPlugins, 'utf8'));
-  } catch (e: any) {
-    return { state: e.code === 'ENOENT' ? 'no registry' : 'unreadable' };
-  }
-  if (!Array.isArray(list)) return { state: 'unreadable' };
-  const e = list.find((x: any) => x?.plugin_id === HERDR_PLUGIN_ID);
-  if (!e) return { state: 'not linked' };
+  const plugin = herdrPluginEntry(paths, HERDR_PLUGIN_ID);
+  if (plugin.state !== 'linked') return plugin;
+  const e = plugin.entry;
   return { state: 'linked', enabled: e.enabled === true, source: typeof e.source?.kind === 'string' ? e.source.kind : undefined };
 }
 

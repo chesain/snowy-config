@@ -12,16 +12,16 @@ import { editSettings, registerUndo, switchOff } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
 import { reloadDaemon } from '../daemon/control.ts';
-import { HerdrTokenClient, herdrSocketPath, seqClock } from '../consumers/herdr-tokens.ts';
+import { herdrClientFor, seqClock } from '../consumers/herdr-tokens.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { readHerdrState, releasePanes } from '../consumers/herdr-state.ts';
 import { herdrStateFile } from './config.ts';
 
-export type Piece = 'herdr' | 'notify';
+type Piece = 'herdr' | 'notify';
 const SLICE7_PIECES: Piece[] = ['herdr', 'notify'];
 export const isSlice7Piece = (p: string): p is Piece => (SLICE7_PIECES as string[]).includes(p);
 
-export type Slice7Ctx = Ctx & {
+type Slice7Ctx = Ctx & {
   env?: NodeJS.ProcessEnv;
   /** herdr's socket for releasing panes; default: the real one only in the real home; null = never */
   herdrCaller?: HerdrCaller | null;
@@ -67,9 +67,6 @@ for (const name of SLICE7_PIECES) {
   });
 }
 
-const callerFor = (ctx: Slice7Ctx): HerdrCaller | null =>
-  ctx.herdrCaller !== undefined ? ctx.herdrCaller : ctx.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(ctx.paths, ctx.env ?? process.env)) : null;
-
 /** Release the panes snowy's state file says snowy reported, and mark them released there. */
 async function releaseFromStateFile(ctx: Slice7Ctx, dryRun: boolean): Promise<number> {
   const file = herdrStateFile(ctx.paths);
@@ -81,7 +78,7 @@ async function releaseFromStateFile(ctx: Slice7Ctx, dryRun: boolean): Promise<nu
     ctx.o.out(`herdr: would release ${held.length} pane${held.length === 1 ? '' : 's'} snowy reported: ${list}`);
     return 0;
   }
-  const caller = callerFor(ctx);
+  const caller = herdrClientFor(ctx.paths, ctx.herdrCaller, ctx.env);
   if (!caller) {
     ctx.o.out(`herdr: ${held.length} pane${held.length === 1 ? '' : 's'} left as reported (${list}): herdr is never called outside the real home`);
     return 0;

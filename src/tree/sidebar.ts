@@ -34,7 +34,8 @@ import { editText, now, registerUndo, switchOff } from '../safety/ops.ts';
 import type { Ctx } from '../safety/ops.ts';
 import { findBlock, findConflicts, blockLines } from '../plugin/toml.ts';
 import type { CodexBlock } from '../plugin/toml.ts';
-import { HerdrTokenClient, herdrSocketPath } from '../consumers/herdr-tokens.ts';
+import { herdrPluginEntry } from '../prune/herdr.ts';
+import { herdrClientFor } from '../consumers/herdr-tokens.ts';
 import type { HerdrCaller } from '../consumers/herdr-tokens.ts';
 import { herdrConfigPath } from '../notify/config.ts';
 import { RADAR_ID } from './marks.ts';
@@ -71,8 +72,8 @@ export const sidebarStateFile = (paths: Paths): string => path.join(paths.stateD
 
 // ---------- the layout, the overlay ----------
 
-export type Style = { fg?: string; bold?: boolean; dim?: boolean };
-export type Layout = {
+type Style = { fg?: string; bold?: boolean; dim?: boolean };
+type Layout = {
   before: string;
   workspaceTokens: string[];
   /** before the title row's first `before` cell */
@@ -86,7 +87,7 @@ export type Layout = {
   style: Record<string, Style>;
   byAgent: Record<string, Record<string, Style>>;
 };
-export type Overlay = Record<string, TomlTable[]>;
+type Overlay = Record<string, TomlTable[]>;
 
 const styleOf = (t: TomlValue): Style => {
   const s: Style = {};
@@ -251,7 +252,7 @@ function layoutRows(where: string, rows: TomlValue, style: Record<string, Style>
   throw new Error(`${where}: no ${layout.before}… cell to put snowy's cells before (herdr-radar's layout changed?)`);
 }
 
-export type Built = { block: string; notes: string[]; tables: TomlTable };
+type Built = { block: string; notes: string[]; tables: TomlTable };
 
 /** snowy's block from herdr-radar's block text (markers included or not). Throws when it can't be built. */
 export function buildBlock(radarText: string, layout: Layout, overlay: Overlay | null): Built {
@@ -327,7 +328,7 @@ export function sidebarOwner(text: string | null): Owner {
   return s.state === 'present' ? 'snowy' : r.state === 'present' ? 'herdr-radar' : 'nobody';
 }
 
-export type OnPlan = { ok: false; why: string[] } | { ok: true; next: string; radar: string; block: string; notes: string[] };
+type OnPlan = { ok: false; why: string[] } | { ok: true; next: string; radar: string; block: string; notes: string[] };
 
 /** The one write `on` makes: herdr-radar's block → snowy's, in the same spot. */
 export function planOn(text: string, layout: Layout, overlay: Overlay | null): OnPlan {
@@ -377,13 +378,8 @@ export type RadarState = { installed: boolean; enabled: boolean | null; daemon: 
 
 /** herdr-radar's registry entry and its daemon's pid file (<XDG_STATE_HOME>/herdr/plugins/<id>/animator.pid, its lib/state.js LOCK). */
 export function radarState(paths: Paths, alive: (pid: number) => boolean = pidAlive): RadarState {
-  let entry: any = null;
-  try {
-    const list = JSON.parse(fs.readFileSync(paths.herdrPlugins, 'utf8'));
-    entry = Array.isArray(list) ? list.find((x: any) => x?.plugin_id === RADAR_ID) : null;
-  } catch {
-    /* no registry */
-  }
+  const plugin = herdrPluginEntry(paths, RADAR_ID);
+  const entry = plugin.state === 'linked' ? plugin.entry : null;
   let pid: number | null = null;
   try {
     pid = Number.parseInt(fs.readFileSync(path.join(path.dirname(paths.stateDir), 'herdr', 'plugins', RADAR_ID, 'animator.pid'), 'utf8').trim(), 10);
@@ -411,7 +407,7 @@ export function realConfigCheck(paths: Paths): ConfigCheck {
   };
 }
 
-export type SidebarCtx = Ctx & {
+type SidebarCtx = Ctx & {
   env?: NodeJS.ProcessEnv;
   /** herdr's socket (reload, pane.list); null = never. Default: the real one only in the real home */
   herdrCaller?: HerdrCaller | null;
@@ -420,9 +416,10 @@ export type SidebarCtx = Ctx & {
   alive?: (pid: number) => boolean;
 };
 
-export const callerFor = (ctx: { paths: Paths; herdrCaller?: HerdrCaller | null; env?: NodeJS.ProcessEnv }): HerdrCaller | null => (ctx.herdrCaller !== undefined ? ctx.herdrCaller : ctx.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(ctx.paths, ctx.env ?? process.env), { timeoutMs: 5000 }) : null);
+export const callerFor = (ctx: { paths: Paths; herdrCaller?: HerdrCaller | null; env?: NodeJS.ProcessEnv }): HerdrCaller | null =>
+  herdrClientFor(ctx.paths, ctx.herdrCaller, ctx.env, 5000);
 
-export type ReloadResult = { status: 'applied' | 'partial' | 'failed' | 'no answer'; diagnostics: string[] };
+type ReloadResult = { status: 'applied' | 'partial' | 'failed' | 'no answer'; diagnostics: string[] };
 
 async function reloadConfig(caller: HerdrCaller): Promise<ReloadResult> {
   const r = await caller.call('server.reload_config', {});

@@ -1,6 +1,7 @@
 // How snowy runs herdr. The real binary runs only when SNOWY_HOME is the user's real
 // home folder (the same rule as osascript); trial and test homes get no runner unless
 // one is injected, so they can never touch the user's running herdr.
+import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import type { Paths } from '../core/paths.ts';
 
@@ -20,7 +21,7 @@ export function herdrFor(paths: Paths, injected: HerdrRunner | null | undefined)
   return paths.isRealHome ? realHerdrRunner(paths) : null;
 }
 
-export type HerdrCall = { ok: true; out: string } | { ok: false; why: string; missing: boolean };
+type HerdrCall = { ok: true; out: string } | { ok: false; why: string; missing: boolean };
 
 /** Run herdr, turning "no runner" and "not installed" into a reason instead of an exception. */
 export function callHerdr(run: HerdrRunner | null, args: string[]): HerdrCall {
@@ -32,4 +33,17 @@ export function callHerdr(run: HerdrRunner | null, args: string[]): HerdrCall {
     const msg = String(e?.stderr || e?.message || e).trim().split('\n')[0];
     return { ok: false, why: `\`herdr ${args.join(' ')}\` failed: ${msg}`, missing: false };
   }
+}
+
+/** Look up a plugin without treating a broken registry as an empty one. */
+export function herdrPluginEntry(paths: Paths, id: string): { state: 'linked'; entry: any } | { state: 'no registry' | 'unreadable' | 'not linked' } {
+  let list: any;
+  try {
+    list = JSON.parse(fs.readFileSync(paths.herdrPlugins, 'utf8'));
+  } catch (e: any) {
+    return { state: e.code === 'ENOENT' ? 'no registry' : 'unreadable' };
+  }
+  if (!Array.isArray(list)) return { state: 'unreadable' };
+  const entry = list.find((p: any) => p?.plugin_id === id);
+  return entry ? { state: 'linked', entry } : { state: 'not linked' };
 }

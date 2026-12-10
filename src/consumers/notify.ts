@@ -20,7 +20,7 @@ import { sessionKey } from '../tree/model.ts';
 import { localDate } from './log.ts';
 import { SessionGraph } from './sessions-graph.ts';
 import { readCodexMeta } from './sessions-backfill.ts';
-import { HerdrTokenClient, herdrSocketPath } from './herdr-tokens.ts';
+import { HerdrTokenClient, herdrClientFor } from './herdr-tokens.ts';
 import type { HerdrCaller } from './herdr-tokens.ts';
 import type { Why } from '../notify/state.ts';
 import { notificationText, notifyWhy } from '../notify/state.ts';
@@ -182,7 +182,7 @@ export function notifyConsumer(opts: NotifyOpts = {}): NotifyConsumer {
       track.clear();
       delivery = null;
       settings = { ...readNotifySettings(c.paths), ...(opts.settings ?? {}) };
-      if (!caller) caller = opts.herdr === undefined ? (c.paths.isRealHome ? new HerdrTokenClient(herdrSocketPath(c.paths, opts.env ?? process.env)) : null) : opts.herdr;
+      if (!caller) caller = herdrClientFor(c.paths, opts.herdr, opts.env);
       notifier = opts.notifier === undefined ? defaultNotifier(c.paths) : opts.notifier;
     },
     async stop() {
