@@ -17,7 +17,7 @@ import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import { sendJson } from '../daemon/bus.ts';
 import type { SessionStatus } from '../tree/model.ts';
 import { sessionKey } from '../tree/model.ts';
-import { localDate } from './log.ts';
+import { localDate, pruneDailyLogs } from './log.ts';
 import { SessionGraph } from './sessions-graph.ts';
 import { readCodexMeta } from './sessions-backfill.ts';
 import { HerdrTokenClient, herdrClientFor } from './herdr-tokens.ts';
@@ -105,10 +105,7 @@ export function notifyConsumer(opts: NotifyOpts = {}): NotifyConsumer {
       if (pruned !== day) {
         pruned = day;
         const cutoff = localDate(new Date(now().getTime() - NOTIFY_KEEP_DAYS * 86_400_000));
-        for (const f of fs.readdirSync(dir)) {
-          const m = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
-          if (m && m[1] < cutoff) fs.rmSync(path.join(dir, f), { force: true });
-        }
+        pruneDailyLogs(dir, cutoff);
       }
       fs.appendFileSync(path.join(dir, `${day}.jsonl`), JSON.stringify(d) + '\n', { mode: 0o600 });
     } catch (e: any) {

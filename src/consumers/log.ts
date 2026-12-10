@@ -14,23 +14,17 @@ export function localDate(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+export function pruneDailyLogs(dir: string, cutoff: string): void {
+  for (const f of fs.readdirSync(dir)) {
+    const m = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
+    if (m && m[1] < cutoff) fs.rmSync(path.join(dir, f), { force: true });
+  }
+}
+
 export function logConsumer(): Consumer {
   let ctx: ConsumerCtx;
   let dir = '';
   let pruned = '';
-  const prune = (today: string): void => {
-    if (pruned === today) return;
-    pruned = today;
-    const cutoff = localDate(new Date(ctx.now().getTime() - RETENTION_DAYS * 86_400_000));
-    try {
-      for (const f of fs.readdirSync(dir)) {
-        const m = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
-        if (m && m[1] < cutoff) fs.rmSync(path.join(dir, f), { force: true });
-      }
-    } catch {
-      /* nothing to prune */
-    }
-  };
   return {
     name: 'log',
     defaultOn: true,
@@ -42,7 +36,15 @@ export function logConsumer(): Consumer {
     },
     async handle(d) {
       const day = localDate(ctx.now());
-      prune(day);
+      if (pruned !== day) {
+        pruned = day;
+        const cutoff = localDate(new Date(ctx.now().getTime() - RETENTION_DAYS * 86_400_000));
+        try {
+          pruneDailyLogs(dir, cutoff);
+        } catch {
+          /* still append the event */
+        }
+      }
       await fs.promises.appendFile(path.join(dir, `${day}.jsonl`), JSON.stringify(d.event) + '\n', { mode: 0o600 });
     },
   };

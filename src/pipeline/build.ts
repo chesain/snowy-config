@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
 import { sha256 } from '../core/jsonfile.ts';
 import { missingDirs, removeCreatedDirs } from '../core/journal.ts';
@@ -47,7 +48,7 @@ export function buildClient(paths: Paths, cc: CcRunner | null = realCc, node: st
       fs.rmSync(tmp, { force: true });
       removeCreatedDirs(made); // no cc on a fresh clone: leave no empty build/ behind
       if (e?.code === 'ENOENT') return fallback('cc is not installed');
-      return fallback(`cc failed: ${String(e?.stderr || e?.message || e).trim().split('\n')[0]}`);
+      return fallback(`cc failed: ${commandErrorLine(e)}`);
     }
   }
   return { kind: 'c', file: out, sha: sha256(fs.readFileSync(out))! };

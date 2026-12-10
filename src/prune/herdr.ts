@@ -3,6 +3,7 @@
 // one is injected, so they can never touch the user's running herdr.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
 
 /** Runs `herdr <args>` and returns its stdout. Throws on failure; err.code ENOENT when herdr is not installed. */
@@ -30,7 +31,7 @@ export function callHerdr(run: HerdrRunner | null, args: string[]): HerdrCall {
     return { ok: true, out: run(args) };
   } catch (e: any) {
     if (e?.code === 'ENOENT') return { ok: false, why: 'herdr is not installed', missing: true };
-    const msg = String(e?.stderr || e?.message || e).trim().split('\n')[0];
+    const msg = commandErrorLine(e);
     return { ok: false, why: `\`herdr ${args.join(' ')}\` failed: ${msg}`, missing: false };
   }
 }

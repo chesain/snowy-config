@@ -54,6 +54,9 @@ export function makeOutput(write: (s: string) => void, writeErr: (s: string) => 
   };
 }
 
+/** First diagnostic line from a failed command, before output scrubbing. */
+export const commandErrorLine = (e: any): string => String(e?.stderr || e?.message || e).trim().split('\n')[0];
+
 /** A usage error: the message, a pointer to --help, exit code 2. */
 export function usage(o: Output, msg: string): number {
   o.err(`snowy: ${msg}`);

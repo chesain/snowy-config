@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { commandErrorLine } from '../core/redact.ts';
 
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -19,7 +20,7 @@ export function git(cwd: string, args: string[], opts: { allowFail?: boolean; ma
     });
   } catch (e: any) {
     if (opts.allowFail) return null;
-    const msg = String(e?.stderr || e?.message || e).trim().split('\n')[0];
+    const msg = commandErrorLine(e);
     throw new Error(`git ${args[0]} failed: ${msg}`);
   }
 }
@@ -58,7 +59,7 @@ export function resolveBase(root: string, asked?: string): Base {
   return { ref, commit: mb || verify(ref)!, how };
 }
 
-export type AddedLine = { line: number; text: string };
+type AddedLine = { line: number; text: string };
 export type FileChange = {
   file: string;
   /** lines that are new or changed in the working tree compared with the base */

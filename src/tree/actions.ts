@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
 import { pidAlive } from '../daemon/control.ts';
 import type { HerdrRunner } from '../prune/herdr.ts';
@@ -53,7 +54,7 @@ export function focusSession(s: SessionNode, r: Runners, env: NodeJS.ProcessEnv 
       r.herdr(['agent', 'focus', pane]);
       return { ok: true, message: `focused herdr pane ${pane}`, done: true };
     } catch (e: any) {
-      const msg = String(e?.stderr || e?.message || e).trim().split('\n')[0];
+      const msg = commandErrorLine(e);
       if (!s.terminal.tmux_pane) return { ok: false, message: `herdr could not focus ${pane} (${msg}); resume with: ${resumeCommand(s)}` };
     }
   }
@@ -78,7 +79,7 @@ export const windowsDir = (paths: Paths): string => path.join(paths.stateDir, 'v
 /** a window heartbeat older than this is a closed window */
 export const HEARTBEAT_MS = 90_000;
 
-export type RevealRequest = {
+type RevealRequest = {
   v: 1;
   id: string;
   ts: string;

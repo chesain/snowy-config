@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
@@ -28,9 +29,9 @@ const VSCODE_FEATURE = 'vscode';
 const PACE_FEATURE = 'paceguard';
 
 /** Runs `code <args>` and returns stdout; throws on failure (err.code ENOENT: not installed). */
-export type CodeCli = (args: string[]) => string;
+type CodeCli = (args: string[]) => string;
 
-export type Slice6Ctx = Ctx & { code?: CodeCli | null };
+type Slice6Ctx = Ctx & { code?: CodeCli | null };
 
 function codeCliFor(paths: Paths, injected: CodeCli | null | undefined): CodeCli | null {
   if (injected !== undefined) return injected;
@@ -61,7 +62,7 @@ function installedVersion(run: CodeCli): string | null {
   return null;
 }
 
-const why = (e: any): string => (e?.code === 'ENOENT' ? '`code` is not installed or not on PATH' : String(e?.stderr || e?.message || e).trim().split('\n')[0]);
+const why = (e: any): string => (e?.code === 'ENOENT' ? '`code` is not installed or not on PATH' : commandErrorLine(e));
 
 function checkObject(data: any, key: string): void {
   if (data[key] !== undefined && (data[key] === null || typeof data[key] !== 'object' || Array.isArray(data[key]))) throw new Error(`pipeline.json "${key}" is not an object; snowy will not touch it`);
