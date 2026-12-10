@@ -20,7 +20,11 @@ export const CODEX_FIX = path.join(FIX, 'codex-0.174.0');
 export const SNOWY_BIN = path.join(ROOT, 'bin', 'snowy');
 export const SH_CLIENT = path.join(ROOT, 'shim', 'snowy-hook.sh');
 
-const SHORT_BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'snw-'));
+// Unix sockets need short paths, so these folders skip helpers.ts's TMP_ROOT; they still follow
+// SNOWY_TEST_TMP (Codex sessions in this repo set it: see .codex/config.toml).
+const SHORT_TMP = process.env.SNOWY_TEST_TMP || os.tmpdir();
+fs.mkdirSync(SHORT_TMP, { recursive: true });
+const SHORT_BASE = fs.mkdtempSync(path.join(SHORT_TMP, 'snw-'));
 const pidsToKill = new Set<number>();
 process.on('exit', () => {
   for (const pid of pidsToKill) {

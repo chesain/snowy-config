@@ -1,0 +1,20 @@
+# Codex sessions in this repo (both Codex homes, once the folder is trusted): let the test
+# suite start its local daemon inside the sandbox. It listens on 127.0.0.1 and on unix
+# sockets, both blocked by default. The internet stays blocked: the network proxy allows
+# no domains. Unix sockets are allowed only under /private/tmp/snowy-test, where the test
+# helpers put theirs (SNOWY_TEST_TMP), so other apps' sockets (browser, ssh-agent, herdr)
+# stay out of reach. Builds on snowy's `snowy` profile (`snowy switch codex-perms on`).
+# Docs: https://learn.chatgpt.com/codex/permissions (checked 2026-12-10).
+
+[features]
+network_proxy = true
+
+[shell_environment_policy]
+set = { SNOWY_TEST_TMP = "/private/tmp/snowy-test" }
+
+[permissions.snowy.network]
+enabled = true
+allow_local_binding = true
+
+[permissions.snowy.network.unix_sockets]
+"/private/tmp/snowy-test" = "allow"
