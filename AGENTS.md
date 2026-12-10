@@ -16,6 +16,7 @@ This repo is the source for one setup of Claude Code and Codex. The `snowy` CLI 
 - Every write to a home goes through the journal: back up first, support `--dry-run`, and come with an off path (`snowy switch <piece> off`, `snowy backup restore <id>`, `snowy uninstall`).
 - Install and sync fail loudly and stop. Hooks fail open, so a broken snowy never blocks an agent.
 - Keep Claude and Codex at parity: when you add or change something for one, check whether the other needs it.
+- Cover every agent home, not just the default one: Claude's `$CLAUDE_CONFIG_DIR` (default `~/.claude`), and Codex's `$CODEX_HOME` (default `~/.codex`) plus `~/.codex-personal` when it exists. Work overlay entries go to the work home only. Known gaps: the instructions and turn-size section, the snowy plugin, the worker agents and `snowy stats` cover only the first Codex home, and nothing reads `$CLAUDE_CONFIG_DIR` yet.
 - On the user's real machine, show the `--dry-run` first and apply only with their OK.
 
 ## Privacy
