@@ -6,18 +6,18 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
-import { FIX, ROOT, makeHome } from './helpers.ts';
+import { BIN, FIX, ROOT, envFor, makeHome } from './helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import type { Paths } from '../src/core/paths.ts';
 import { Daemon } from '../src/daemon/server.ts';
-import type { Consumer } from '../src/daemon/bus.ts';
+import type { DaemonOpts } from '../src/daemon/server.ts';
 import type { GitRunner } from '../src/pipeline/repo.ts';
 import { builtinConsumers } from '../src/consumers/index.ts';
 import { buildClient } from '../src/pipeline/build.ts';
 
 export const CLAUDE_FIX = path.join(FIX, 'claude-2.1.339');
 export const CODEX_FIX = path.join(FIX, 'codex-0.174.0');
-export const SNOWY_BIN = path.join(ROOT, 'bin', 'snowy');
+export { BIN as SNOWY_BIN };
 export const SH_CLIENT = path.join(ROOT, 'shim', 'snowy-hook.sh');
 
 // Unix sockets need short paths, so these folders skip helpers.ts's TMP_ROOT; they still follow
@@ -57,16 +57,12 @@ export type Env = NodeJS.ProcessEnv;
 export function pipelineHome(opts: { settings?: string | null } = {}): { home: string; rt: string; env: Env; paths: Paths } {
   const home = makeHome({ settings: opts.settings });
   const rt = shortRuntime();
-  const env: Env = {
-    PATH: process.env.PATH,
+  const env = envFor(home, {
     HOME: home,
-    SNOWY_HOME: home,
     SNOWY_RUNTIME_DIR: rt,
-    SNOWY_REPO_DIR: path.join(FIX, 'repo'),
-    SNOWY_OVERLAY_DIR: path.join(FIX, 'overlay'),
     SNOWY_AGENT_VERSIONS: 'claude=2.1.339,codex=0.174.0',
     SNOWY_PORT: '0',
-  };
+  });
   return { home, rt, env, paths: resolvePaths(env) };
 }
 
@@ -82,7 +78,7 @@ export type TestDaemon = {
   stop: () => Promise<void>;
 };
 
-export async function startDaemon(opts: { consumers?: Consumer[]; builtins?: boolean; config?: any } = {}): Promise<TestDaemon> {
+export async function startDaemon(opts: Pick<DaemonOpts, 'consumers' | 'git' | 'versions'> & { builtins?: boolean; config?: any } = {}): Promise<TestDaemon> {
   const h = pipelineHome();
   if (opts.config) {
     fs.mkdirSync(path.dirname(h.paths.pipelineConfig), { recursive: true });
@@ -93,8 +89,8 @@ export async function startDaemon(opts: { consumers?: Consumer[]; builtins?: boo
     env: h.env,
     port: 0,
     consumers: [...(opts.builtins === false ? [] : builtinConsumers()), ...(opts.consumers ?? [])],
-    git: fakeGit,
-    versions: (a) => (a === 'claude' ? '2.1.339' : '0.174.0'),
+    git: opts.git ?? fakeGit,
+    versions: opts.versions ?? ((a) => a === 'claude' ? '2.1.339' : '0.174.0'),
   });
   await daemon.start();
   const raw = (o: http.RequestOptions, body?: string): Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }> =>

@@ -5,40 +5,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import http from 'node:http';
-import { pipelineHome } from './pipeline-helpers.ts';
+import { startDaemon } from './pipeline-helpers.ts';
 import { SID, claude, makeRepo, testGit, testRunner, write } from './turns-helpers.ts';
-import { Daemon } from '../src/daemon/server.ts';
 import { turnsConsumer } from '../src/consumers/turns.ts';
 import type { GitExec } from '../src/git/exec.ts';
 
-type D = { daemon: Daemon; post: (event: string, body: any) => Promise<{ status: number; ms: number }>; stop: () => Promise<void>; consumer: ReturnType<typeof turnsConsumer> };
-
-async function start(on: boolean, delay: { ms: number }): Promise<D> {
-  const h = pipelineHome();
-  fs.mkdirSync(path.dirname(h.paths.pipelineConfig), { recursive: true });
-  fs.writeFileSync(h.paths.pipelineConfig, JSON.stringify({ consumers: { turns: on } }));
+async function start(on: boolean, delay: { ms: number }) {
   // the start snapshot's `git add` takes `delay.ms` longer than it would
   const slow: GitExec = async (args, o) => {
     if (args.includes('add') && delay.ms) await new Promise((r) => setTimeout(r, delay.ms));
     return testGit(args, o);
   };
   const consumer = turnsConsumer({ git: slow, tickMs: 3_600_000 });
-  const daemon = new Daemon({ paths: h.paths, env: h.env, port: 0, consumers: [consumer], git: testRunner, versions: () => null });
-  await daemon.start();
-  const post = (event: string, body: any): Promise<{ status: number; ms: number }> =>
-    new Promise((resolve, reject) => {
-      const t0 = performance.now();
-      const req = http.request({ host: '127.0.0.1', port: daemon.port, method: 'POST', path: `/v1/hook/claude/${event}`, agent: false, headers: { 'X-Snowy': '1', 'Content-Type': 'application/json' } }, (res) => {
-        res.resume();
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, ms: performance.now() - t0 }));
-      });
-      req.on('error', reject);
-      req.end(JSON.stringify({ hook_event_name: event, ...body }));
-    });
-  return { daemon, post, consumer, stop: () => daemon.stop('test') };
+  const d = await startDaemon({ builtins: false, consumers: [consumer], config: { consumers: { turns: on } }, git: testRunner, versions: () => null });
+  const post = async (event: string, body: any) => {
+    const t0 = performance.now();
+    const { status } = await d.post('claude', event, JSON.stringify({ hook_event_name: event, ...body }));
+    return { status, ms: performance.now() - t0 };
+  };
+  return { ...d, consumer, post };
 }
 
+type D = Awaited<ReturnType<typeof start>>;
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 /** The daemon answers a hook before it emits the event: wait until queues are idle and `done()` holds. */
@@ -133,13 +121,7 @@ test('switching the consumer on with a reload (SIGHUP) starts it without a daemo
   await d.post('Stop', claude.stop(SID.a, repo));
   await settle(d, () => d.consumer.engine.status().records === 1);
   assert.equal(d.consumer.engine.status().records, 1);
-  const route = await new Promise<string>((resolve) => {
-    http.get({ host: '127.0.0.1', port: d.daemon.port, path: '/v1/turns', headers: { 'X-Snowy': '1' } }, (res) => {
-      let b = '';
-      res.on('data', (c) => (b += c));
-      res.on('end', () => resolve(b));
-    });
-  });
-  assert.equal(JSON.parse(route).records, 1);
+  const route = await d.raw({ path: '/v1/turns', headers: { 'X-Snowy': '1' } });
+  assert.equal(JSON.parse(route.body).records, 1);
   await d.stop();
 });

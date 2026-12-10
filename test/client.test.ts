@@ -17,7 +17,7 @@ const CLIENTS: [string, () => string][] = [
   ['sh fallback', () => SH_CLIENT],
 ];
 
-function fakeNotifier(): { cmd: string; log: string } {
+function fakeNotifier(): { cmd: string; log: string; called: () => boolean } {
   const dir = tempDir('notify-');
   const log = path.join(dir, 'calls.log');
   const cmd = path.join(dir, 'notify');
@@ -25,7 +25,7 @@ function fakeNotifier(): { cmd: string; log: string } {
   // run it once: macOS checks a freshly written executable at its first exec, which can take seconds under load
   spawnSync(cmd, ['warm-up']);
   fs.rmSync(log, { force: true });
-  return { cmd, log };
+  return { cmd, log, called: () => fs.existsSync(log) && fs.readFileSync(log, 'utf8').endsWith('\n') };
 }
 
 for (const [label, bin] of CLIENTS) {
@@ -76,7 +76,7 @@ for (const [label, bin] of CLIENTS) {
     const msg = JSON.parse(r.stdout).systemMessage;
     assert.match(msg, /^snowy: the event daemon stopped unexpectedly \(last alive (\d\d:\d\d|\?)\); restart failed, run `snowy daemon start`$/);
     // the first exec of a freshly written script can take seconds on macOS under load (first-launch checks)
-    assert.ok(await waitFor(() => fs.existsSync(n.log), 10_000), 'notifier called');
+    assert.ok(await waitFor(n.called, 10_000), 'notifier called');
     assert.match(fs.readFileSync(n.log, 'utf8'), /^snowy\|snowy: the event daemon stopped unexpectedly/);
     assert.equal(fs.existsSync(path.join(h.rt, 'daemon.pid')), false);
     assert.equal(fs.existsSync(path.join(h.rt, 'daemon.crashed')), true);
@@ -147,7 +147,7 @@ for (const [label, bin] of CLIENTS) {
       delete env.SNOWY_NOTIFY_CMD;
       const r = await runClient(bin(), ['codex', 'Stop'], fixture('codex', 'Stop'), env);
       assert.equal(r.code, 0);
-      return waitFor(() => fs.existsSync(n.log), extra.HOME ? 1500 : 10_000);
+      return extra.HOME ? waitFor(() => fs.existsSync(n.log), 1500) : waitFor(n.called, 10_000);
     };
     assert.equal(await run({ HOME: '/Users/someone-else' }), false, 'SNOWY_HOME differs from HOME: no osascript');
     assert.equal(await run({}), true, 'SNOWY_HOME equals HOME: osascript (here a fake) runs');

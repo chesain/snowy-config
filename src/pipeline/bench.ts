@@ -61,11 +61,11 @@ function runClient(cmd: string, args: string[], body: string, env: NodeJS.Proces
   });
 }
 
-export async function runBench(paths: Paths, opts: { n?: number; threshold?: number; cc?: CcRunner | null; fixturesRoot?: string } = {}): Promise<BenchResult> {
-  const n = opts.n ?? 200;
-  const threshold = opts.threshold ?? BENCH_THRESHOLD_MS;
-  const built = buildClient(paths, opts.cc === undefined ? undefined : opts.cc);
-  const jobs = loadFixtures(opts.fixturesRoot ?? path.join(path.dirname(paths.buildDir), 'test', 'fixtures'));
+export async function runBench(paths: Paths, cc?: CcRunner | null): Promise<BenchResult> {
+  const n = 200;
+  const threshold = BENCH_THRESHOLD_MS;
+  const built = buildClient(paths, cc);
+  const jobs = loadFixtures(path.join(path.dirname(paths.buildDir), 'test', 'fixtures'));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'snowy-bench-'));
   const rt = path.join(tmp, 'rt');
   const env: NodeJS.ProcessEnv = {

@@ -5,7 +5,7 @@ This repo is the source for one setup of Claude Code and Codex. The `snowy` CLI 
 ## Run it
 - Node ≥ 22.18 runs the TypeScript directly: `bin/snowy <command>`. No build step, and no npm dependencies in the CLI (the VS Code extension in `vscode/` has its own).
 - Tests: `node --test test/` (all; a few minutes) or `node --test test/<file>.test.ts`. Expected outputs live in `test/golden/`; regenerate them with `SNOWY_UPDATE_GOLDEN=1` and read the diff before committing.
-- In Codex, `.codex/config.toml` lets the suite start its daemon inside the sandbox (local ports, and test sockets under `/private/tmp/snowy-test`; the internet stays blocked). `test/bench.test.ts` still fails there, and commits still need your approval.
+- In Codex, `.codex/config.toml` lets the suite start its daemon inside the sandbox (local ports, and test sockets under `/private/tmp/snowy-test`; the internet stays blocked). Commits need your approval.
 - `bin/snowy gen --check` must pass. `bin/snowy gen` rebuilds the generated files from `shared/`: `plugins/claude-plugin` (except its hand-written `hooks/`), `plugins/codex-plugin`, and both marketplace files. Never edit those by hand.
 
 ## Tests never touch the real home

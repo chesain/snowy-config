@@ -360,7 +360,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (p.args.length > 1) return usage(o, 'doctor takes no arguments');
         if (!allow(o, p, ['--json', '--bench'])) return 2;
         if (p.flags.has('--bench')) {
-          const r = await runBench(paths, { cc: opts.cc });
+          const r = await runBench(paths, opts.cc);
           if (p.flags.has('--json')) o.out(JSON.stringify(r, null, 2));
           else for (const line of formatBench(r)) o.out(line);
           return r.ok ? 0 : 1;
