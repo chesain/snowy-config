@@ -1,11 +1,11 @@
-// `snowy turns list|show|diff|review|ack` and `snowy gc`. They read and write files only
-// (records, and git in the repos for diff and gc), so they work with the daemon down.
+// Commands for turn records and Git snapshots. `turns last` also reports daemon health.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import type { Output } from '../core/redact.ts';
 import type { GitExec } from '../git/exec.ts';
 import { gitExec } from '../git/exec.ts';
+import { consumerState, daemonState } from '../daemon/control.ts';
 import { session8 } from '../git/snapshot.ts';
 import { repoLookup } from '../pipeline/repo.ts';
 import { readTurnsConfig } from './config.ts';
@@ -32,13 +32,53 @@ function local(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const turnSize = (r: TurnRecord): string => `${r.stats.files} file${r.stats.files === 1 ? '' : 's'} +${r.stats.add} -${r.stats.del}`;
+
 function line(r: TurnRecord): string {
   const who = `${r.agent} ${session8(r.session)}#${r.turn}`;
-  const size = `${r.stats.files} file${r.stats.files === 1 ? '' : 's'} +${r.stats.add} -${r.stats.del}`;
   const flags = r.flags.length ? ` [${r.flags.join(',')}]` : '';
   const mark = r.reviewed ? 'reviewed' : 'open';
   const text = r.summary?.changed || r.prompt.summary;
-  return `${r.id.slice(0, 10)}  ${local(r.ended)}  ${pad(who, 22)} ${pad(size, 20)} ${pad(mark, 8)} ${r.level}${flags}  ${text}`;
+  return `${r.id.slice(0, 10)}  ${local(r.ended)}  ${pad(who, 22)} ${pad(turnSize(r), 20)} ${pad(mark, 8)} ${r.level}${flags}  ${text}`;
+}
+
+/** Latest turn and recorder state for the Claude turn pane and the CLI. */
+type TurnLast = { v: 1; state: 'on' | 'off'; why: string | null; daemon: string; session: string; turn: TurnRecord | null };
+
+export async function turnLast(paths: Paths, session: string): Promise<TurnLast> {
+  const st = await daemonState(paths);
+  const { c } = await consumerState(paths, 'turns', st, '/v1/turns');
+  let why: string | null = null;
+  if (c.config !== true) why = 'snowy turns are off (`snowy switch turns on`)';
+  else if (st.state !== 'running') why = `the snowy daemon is ${st.state} (it starts with the next prompt, or \`snowy daemon start\`)`;
+  else if (c.enabled === false) why = 'the daemon has the turns consumer off (`snowy daemon restart`)';
+  const turn = listRecords(paths).find((f) => f.rec.session === session)?.rec ?? null;
+  return { v: 1, state: why ? 'off' : 'on', why, daemon: st.state, session, turn };
+}
+
+export function formatTurnLast(t: TurnLast): string[] {
+  const out: string[] = [];
+  if (t.why) out.push(`off: ${t.why}`);
+  const r = t.turn;
+  if (!r) {
+    out.push(`no turn of session ${session8(t.session)} changed files yet`);
+    return out;
+  }
+  out.push(`turn ${r.turn} of ${r.agent} ${session8(r.session)} · ended ${r.ended} · ${turnSize(r)} · ${r.reviewed ? 'reviewed' : 'not reviewed'}`);
+  for (const f of r.files) out.push(`  ${f.status.padEnd(2)} ${f.path}  ${f.binary ? 'binary' : `+${f.add} -${f.del}`}`);
+  if (r.summary) out.push(`Changed: ${r.summary.changed}`, `Why: ${r.summary.why}`, `Check: ${r.summary.check}`);
+  return out;
+}
+
+export async function turnLastCommand(o: Output, paths: Paths, session: string | undefined, json: boolean): Promise<number> {
+  if (!session) {
+    o.err('usage: snowy turns last --session <id> [--json]');
+    return 2;
+  }
+  const t = await turnLast(paths, session);
+  if (json) o.out(JSON.stringify(t, null, 2));
+  else for (const line of formatTurnLast(t)) o.out(line);
+  return 0;
 }
 
 async function repoKey(dir: string): Promise<string | null> {

@@ -30,7 +30,7 @@ import { toolsFor } from '../scan/tools.ts';
 import type { ScanTools } from '../scan/tools.ts';
 import { applySlice5, turnsSwitch } from '../turns/install.ts';
 import { formatTurns, turnsStatus } from '../turns/doctor.ts';
-import { gcCommand, turnsCommand } from '../turns/cli.ts';
+import { gcCommand, turnLastCommand, turnsCommand } from '../turns/cli.ts';
 import { treeCommand } from '../tree/command.ts';
 import { realRunners } from '../tree/actions.ts';
 import type { Runner } from '../tree/actions.ts';
@@ -62,7 +62,6 @@ import { evalsCommand, realEvalRunner } from '../review/evals.ts';
 import type { EvalRunner } from '../review/evals.ts';
 import { NEW_AGENTS, newTask } from '../new/new.ts';
 import type { NewAgent } from '../new/new.ts';
-import { turnLastCommand } from '../turnpane/last.ts';
 import { dryRunNotes, dryState } from '../bootstrap/notes.ts';
 
 export const VERSION = '0.1.0';

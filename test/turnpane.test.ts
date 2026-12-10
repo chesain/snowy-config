@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { turnLast, formatTurnLast } from '../src/turnpane/last.ts';
+import { turnLast, formatTurnLast } from '../src/turns/cli.ts';
 import { writeRecord } from '../src/turns/record.ts';
 import type { TurnRecord } from '../src/turns/record.ts';
 import { pipelineHome, startDaemon } from './pipeline-helpers.ts';
