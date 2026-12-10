@@ -192,7 +192,7 @@ Slice 11, Codex parity and the personal home (each piece covers both Codex homes
   codex-env          the envguard consumer (Codex PreToolUse: direct .env reads point to \`snowy env\`)
                      and rules/snowy.rules (forbids \`snowy env --reveal\`: you run it in your own shell)
   codex-trust        drop the [projects] trust entries in codex/untrust.txt (~ and ~/code)
-  codex-stale        drop keys Codex no longer reads (features.js_repl) and stale [hooks.state] trust
+  codex-stale        drop old Codex keys (features.js_repl, features.multi_agent) and stale [hooks.state] trust
   codex-ui           [tui] status_line and notifications from codex/tui.toml
   codexp             ~/.local/bin/codexp: codex with CODEX_HOME=~/.codex-personal
   snowy apply slice11 [--dry-run]             every piece above, in that order

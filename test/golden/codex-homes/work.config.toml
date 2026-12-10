@@ -22,7 +22,6 @@ extends = ":workspace"
 
 [features]
 hooks = true
-multi_agent = true
 
 [projects."@HOME@/code/alpha"]
 trust_level = "trusted"

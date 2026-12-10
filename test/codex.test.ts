@@ -178,7 +178,7 @@ test('doctor shows each piece per home, before and after', async () => {
   assert.equal(w.perms, 'off');
   assert.deepEqual(w.trust.drop, ['~', '~/code']);
   assert.deepEqual(w.trust.keep, ['~/code/alpha', '~/code/beta']);
-  assert.deepEqual(w.stale, ['features.js_repl', 'hooks.state "~/code/gone/.codex/hooks.json:stop:0:0"', 'hooks.state "helper@example-market:hooks/codex-hooks.json:session_start:0:0"']);
+  assert.deepEqual(w.stale, ['features.js_repl', 'features.multi_agent', 'hooks.state "~/code/gone/.codex/hooks.json:stop:0:0"', 'hooks.state "helper@example-market:hooks/codex-hooks.json:session_start:0:0"']);
   assert.deepEqual(p.trust.drop, ['~']);
   assert.equal(before.codexp, 'missing');
   assert.equal((await run11(home, ['apply', 'slice11'])).code, 0);

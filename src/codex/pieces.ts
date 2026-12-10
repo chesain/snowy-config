@@ -8,8 +8,8 @@
 //                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
 //   codex-trust  drops the [projects."<path>"] trust entries in codex/untrust.txt (plus the
 //                overlay's, in both homes) and every entry whose folder no longer exists
-//   codex-stale  drops keys Codex no longer reads (features.js_repl) and hook trust whose hooks
-//                file is gone ([hooks.state."…"])
+//   codex-stale  drops keys Codex no longer reads or only warns about (features.js_repl,
+//                features.multi_agent) and hook trust whose hooks file is gone ([hooks.state."…"])
 //   codex-ui     a marked block in [tui]: status_line and notifications
 //   codexp       ~/.local/bin/codexp, which runs codex with CODEX_HOME=~/.codex-personal
 import fs from 'node:fs';

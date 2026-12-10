@@ -1,5 +1,8 @@
 # Keys snowy removes from every Codex home's config.toml because Codex no longer reads
-# them. `codex features list` (0.175.0) shows js_repl as "removed".
+# them, or reads them only to warn. `codex features list` (0.175.0) shows js_repl as
+# "removed"; 0.176.0 warns at startup that multi_agent is deprecated, and an empty home
+# already has it on, so dropping `multi_agent = true` changes nothing else.
 # Stale hook trust ([hooks.state."<source>:<event>:<group>:<handler>"] whose hooks file
 # no longer exists) is found from the files on disk, not listed here.
 features.js_repl
+features.multi_agent
