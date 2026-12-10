@@ -1,4 +1,4 @@
-// Skill trigger evals for the snowy plugin: one case.yaml per case in content/evals/<case>/,
+// Skill trigger evals for the snowy plugin: one case.yaml per case in shared/evals/<case>/,
 // in the format `claude plugin eval` reads (https://code.claude.com/docs/en/plugin-evals,
 // checked 2026-12-09). `snowy gen` copies them into plugins/claude-plugin/evals/.
 //   `snowy evals [--json]`  lists the cases and checks their structure; no model runs

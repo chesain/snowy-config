@@ -3,7 +3,7 @@
 //   Assigned: the task header, "### T3 · <title>   wave 2 · difficulty 4 · claude opus/max".
 //   Needed:   the routing row the task passed at, from its history line
 //             "- <date> pass at <model>/<effort> after <n> attempts": the lowest difficulty whose
-//             model and effort are at least that high on the ladders in content/routing.json.
+//             model and effort are at least that high on the ladders in shared/routing.json.
 // Repos come from snowy's list of snapshotted repos, the working folders of recent sessions and
 // the current folder. Only counts leave this module: no title, path or plan name.
 import fs from 'node:fs';

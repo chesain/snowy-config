@@ -3,7 +3,7 @@
 // string the model wrote (codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs at
 // rust-v0.175.0). A command that reads a common .env file directly is denied with a pointer to
 // `snowy env`; programs that load .env themselves are untouched. The names come from
-// content/permissions/env-deny.txt, the list Claude's deny rules use, so `.env.example`,
+// shared/permissions/env-deny.txt, the list Claude's deny rules use, so `.env.example`,
 // `.sample` and `.template` stay readable.
 //
 // A guardrail, not a vault (docs/03 §Credentials): it parses the command the way a shell splits

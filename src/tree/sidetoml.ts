@@ -1,7 +1,7 @@
 // A small reader and writer for the TOML that herdr's sidebar tables use (Slice 8c): table
 // headers, `key = value` with basic and literal strings, integers, booleans, arrays (over several
 // lines, trailing comma allowed) and inline tables, and comments. Enough to copy herdr-radar's
-// sidebar block cell for cell and to read content/herdr/sidebar.toml; not a general TOML parser
+// sidebar block cell for cell and to read herdr/sidebar.toml; not a general TOML parser
 // (no arrays of tables, multi-line strings, floats or dates: those are refused with a line number).
 // Format: https://toml.io/en/v1.0.0 (checked 2026-12-09).
 

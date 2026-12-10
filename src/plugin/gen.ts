@@ -1,9 +1,9 @@
-// Slice 3 generator: one source in content/ (skills, agents, routing) becomes
+// Slice 3 generator: one source in shared/ (skills, agents, routing) becomes
 //   plugins/claude-plugin/   the Claude plugin (skills, agents, manifest, evals; its mod in hooks/ is hand-written)
 //   plugins/codex-plugin/    the Codex plugin (skills with agents/openai.yaml, manifest)
 //   .claude-plugin/marketplace.json, .agents/plugins/marketplace.json
 //   ~/.codex/agents/snowy-<name>.toml (written by `snowy switch snowy-agents-codex on`)
-// Pure functions of the repo's content/; nothing here touches the home folder.
+// Pure functions of the repo's files; nothing here touches the home folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -122,7 +122,7 @@ function splitFrontmatter(text: string): { fm: Record<string, string>; body: str
  * {{#claude}}…{{/claude}} and {{#codex}}…{{/codex}} (whole lines, or inline), {{cmd:x}},
  * {{agent:x}}, {{driver}}, {{other}}, {{args}}, {{routing}}, {{escalation}},
  * {{unavailable}} (what to do when a model can't be used),
- * {{include:name}} (content/skills/_partials/name.md). Anything else is an error.
+ * {{include:name}} (shared/skills/_partials/name.md). Anything else is an error.
  * Difficulty N's route, for this agent or the other one:
  *   {{model:N}} {{othermodel:N}}            the tier: a Claude alias (`fable`) or a Codex family (`astra`)
  *   {{effort:N}} {{othereffort:N}}          the effort (`max`)

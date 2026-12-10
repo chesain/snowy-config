@@ -1,5 +1,5 @@
 // `snowy doctor`, Slice 9 section ("source of truth"): for each target snowy generates from
-// content/, how many entries differ from what `snowy sync` would write (0 when synced), and
+// the repo, how many entries differ from what `snowy sync` would write (0 when synced), and
 // which layer each entry comes from. Read-only; prints names, states and counts, never
 // file contents.
 import fs from 'node:fs';

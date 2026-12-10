@@ -1,6 +1,6 @@
 // `snowy scan secrets` (review stage 2): the added lines of the diff and new untracked
 // files against ~30 provider-prefixed rules vendored from gitleaks
-// (content/review/secret-rules.json, MIT), plus gitleaks or betterleaks when on PATH.
+// (shared/review/secret-rules.json, MIT), plus gitleaks or betterleaks when on PATH.
 // A tracked .env file is HIGH. A match is never printed or stored whole: findings carry
 // the rule, file:line and a masked preview (src/env masking), and every matched value
 // goes into the output scrubber.

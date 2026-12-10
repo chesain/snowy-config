@@ -1,6 +1,6 @@
 // `snowy doctor`, Slice 3 section: is the snowy plugin known and enabled in each agent,
 // are the generated Codex agents present and current, and do the plugin files in the
-// repo match content/. Read-only; prints states and counts, never file contents.
+// repo match their sources in shared/. Read-only; prints states and counts, never file contents.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';

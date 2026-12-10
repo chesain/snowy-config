@@ -1,5 +1,5 @@
 // `snowy sync [--dry-run] [--rebuild] [--replace a,b]` and `snowy update`.
-// sync makes the home match content/: the Slice 9 pieces (instructions, skill-links) are
+// sync makes the home match the repo: the Slice 9 pieces (instructions, skill-links) are
 // switched on, and the generated pieces from Slice 3 (the Claude plugin keys, the Codex
 // config.toml block, the Codex agent files) are refreshed through their own switches when
 // they are on. Pieces that were switched off stay off. Every write is journaled by the

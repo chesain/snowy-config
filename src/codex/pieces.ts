@@ -1,12 +1,12 @@
 // Slice 11, Codex parity and the personal Codex home. Each piece is a journaled
 // `snowy switch <piece> on|off [--dry-run]` over both Codex homes (work: $CODEX_HOME, default
-// ~/.codex; personal: ~/.codex-personal), generated from content/codex/ (Slice 1's backup and
+// ~/.codex; personal: ~/.codex-personal), generated from codex/ (Slice 1's backup and
 // journal; off restores the file when it is unchanged, else takes out only snowy's part):
 //   codex-perms  a marked block above the first table of config.toml: default_permissions = "snowy"
 //                and [permissions.snowy] (extends :workspace, denies the agents' login files)
 //   codex-env    the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
 //                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
-//   codex-trust  drops the [projects."<path>"] trust entries in content/codex/untrust.txt (plus the
+//   codex-trust  drops the [projects."<path>"] trust entries in codex/untrust.txt (plus the
 //                overlay's, in both homes) and every entry whose folder no longer exists
 //   codex-stale  drops keys Codex no longer reads (features.js_repl) and hook trust whose hooks
 //                file is gone ([hooks.state."…"])

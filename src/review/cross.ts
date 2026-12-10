@@ -11,7 +11,7 @@
 // (exec/src/lib.rs), and the last message is the rendered review text
 // (protocol/src/review_format.rs). So snowy names the merge base in its prompt and parses
 // the rendered findings. The runner is injectable: tests use a fake; a trial home never
-// runs a real model. Every reviewer runs at the difficulty-5 tier of content/routing.json
+// runs a real model. Every reviewer runs at the difficulty-5 tier of shared/routing.json
 // (reviewerModel). With a TurnTarget the diff is one agent turn's (review/turn.ts).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -102,7 +102,7 @@ export type Command = { cmd: string; args: string[]; input: string };
 export type Tier = { model: string; effort: string };
 
 /**
- * The model and effort the reviewer runs at: the difficulty-5 tier of content/routing.json (docs/07
+ * The model and effort the reviewer runs at: the difficulty-5 tier of shared/routing.json (docs/07
  * §Routing). Claude's is an alias, passed as it is. Codex's is a family, resolved to today's slug
  * with `codex debug models` (the runner; null = never run it, as in a trial home, so the family's
  * last-known slug stands in). Antigravity takes no model here.

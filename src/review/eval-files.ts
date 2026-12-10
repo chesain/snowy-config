@@ -1,4 +1,4 @@
-// The skill trigger eval cases in content/evals/, as files for `snowy gen` to copy into the Claude
+// The skill trigger eval cases in shared/evals/, as files for `snowy gen` to copy into the Claude
 // plugin's evals/ folder, where `claude plugin eval` looks by default. Kept apart from evals.ts,
 // which imports the generator, so gen.ts can import this without a cycle.
 import fs from 'node:fs';

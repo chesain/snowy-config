@@ -1,10 +1,9 @@
-// Slice 9 content: what `snowy sync` generates from. Reads the repo (content/, snowy.lock)
+// Slice 9 content: what `snowy sync` generates from. Reads the repo (claude/, shared/skills, snowy.lock)
 // and the overlay folder; nothing here touches the home folder.
-//   content/instructions/{global,claude,codex}.md            core
-//   content/instructions/personal/{global,claude,codex}.md   personal
-//   <overlay>/instructions/{global,claude,codex}.md          work overlay (Slice 10 fills it)
-//   content/skills/<name>/                                   skills linked into both agents,
-//                                                            each listed in snowy.lock
+//   claude/CLAUDE.md                                  the global rules, for both agents
+//   <overlay>/instructions/{global,claude,codex}.md   work overlay, work homes only (Slice 10 fills it)
+//   shared/skills/<name>/                             skills linked into both agents,
+//                                                     each listed in snowy.lock
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

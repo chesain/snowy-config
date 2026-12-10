@@ -2,7 +2,7 @@
 // ~/.claude/settings.json with its layer (core, personal or overlay) and state, the overlay's
 // other files (herdr colour rules, deny rules, instructions), org-synced duplicates, and a
 // warning for each work-looking entry outside the overlay (by <overlay>/work-names.txt: no work
-// names live in code), including published content/instructions. Read-only; never prints an
+// names live in code), including the published claude/CLAUDE.md and codex/AGENTS.md. Read-only; never prints an
 // env value.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,7 +82,7 @@ export function overlayStatus(paths: Paths): OverlayStatus {
       push(e, 'overlay', ok ? 'snowy\'s' : same(w.value, e.value) ? 'taken over at the next `snowy sync`' : 'differs from the overlay (`snowy sync --dry-run` says what it would do)', !ok);
     } else if (e.key === 'env' && kept.has(e.id)) push(e, 'overlay', 'kept in place: its value looks like a secret, so it is never copied');
     else if (others.has(ek(e))) push(e, others.get(ek(e)) === 'org-duplicates' ? 'overlay' : 'core', `\`snowy switch ${others.get(ek(e))}\``);
-    else if (e.key === 'permissions.deny' && (deny.core.has(e.id) || deny.overlay.has(e.id))) push(e, deny.core.has(e.id) ? 'core' : 'overlay', `\`snowy switch cred-deny\` (${deny.core.has(e.id) ? 'content/' : 'overlay'} permissions/deny-read.txt)`);
+    else if (e.key === 'permissions.deny' && (deny.core.has(e.id) || deny.overlay.has(e.id))) push(e, deny.core.has(e.id) ? 'core' : 'overlay', `\`snowy switch cred-deny\` (${deny.core.has(e.id) ? 'shared/' : 'overlay '}permissions/deny-read.txt)`);
     else if (owned.has(ek(e))) {
       s.drift++;
       push(e, 'overlay', 'snowy\'s, but no longer in the overlay (`snowy sync` removes it)', true);

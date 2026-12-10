@@ -3,7 +3,7 @@
 // herdr-radar's managed block, which herdr-radar rewrites. So `on` takes the layout over in one
 // write: herdr-radar's sidebar block (only the text between its markers) becomes a
 // `# >>> snowy sidebar` block in the same spot, with the same tables cell for cell, today's dark
-// styles (content/herdr/sidebar.toml), the workspace colour rules from the private overlay, and
+// styles (herdr/sidebar.toml), the workspace colour rules from the private overlay, and
 // snowy's cells on each agent layout's title row. Slice 8d adds the tree under each session row
 // (child rows after the title row, a fork's corner in front of its logo, snowy's own gap), sets
 // herdr-radar's order to `off` (its flag file, journaled with the config edit) and puts snowy's

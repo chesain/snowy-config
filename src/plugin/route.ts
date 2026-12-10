@@ -1,5 +1,5 @@
 // `snowy route [claude|codex] [1-5] [--model] [--json]`: today's model and effort for each
-// difficulty in content/routing.json.
+// difficulty in shared/routing.json.
 //   Claude: the model is an alias, and Claude Code resolves it to the newest model of its family,
 //     so it prints as it is.
 //   Codex: there are no aliases, so each family resolves now, at the time of use, to the newest

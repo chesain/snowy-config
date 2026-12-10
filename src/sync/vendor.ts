@@ -1,4 +1,4 @@
-// `snowy vendor herdr [--dry-run]`: refresh content/skills/herdr/SKILL.md from the installed
+// `snowy vendor herdr [--dry-run]`: refresh shared/skills/herdr/SKILL.md from the installed
 // herdr (`herdr --skill`) and pin it in snowy.lock to that herdr version. Writes into the repo
 // only (like `snowy gen`); commit the result, then `snowy sync` links it as before.
 import fs from 'node:fs';
