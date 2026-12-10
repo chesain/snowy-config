@@ -1,4 +1,4 @@
-# Consumers: how later slices plug into the event pipeline
+# Writing an event consumer
 
 The daemon (`src/daemon/`) turns every hook call from Claude Code and Codex into one
 `snowy.event.v1` envelope (`src/pipeline/event.ts`) and hands it to **consumers**. A consumer is a
@@ -137,19 +137,19 @@ and late-reply counts.
 
 ## Shipped consumers
 
-- `log` (on): redacted daily NDJSON in `$XDG_STATE_HOME/snowy/events/<date>.jsonl`, kept 30 days.
-- `fixtures` (off): one redacted native payload per agent, version and event in
+Only `log` is on by default. Each consumer has a switch in `pipeline.json`.
+
+- `log` writes redacted daily NDJSON in `$XDG_STATE_HOME/snowy/events/<date>.jsonl`, kept 30 days.
+- `fixtures` writes one redacted native payload per agent, version and event in
   `$XDG_STATE_HOME/snowy/fixtures/<agent>-<version>/<Event>.json`, for normalizer tests after an
   agent update.
-- `turns` (off; Slice 5): start and stop snapshots, the `PreToolUse` barrier, turn records. Route `GET /v1/turns`.
-- `sessions` (off; Slice 8): the session graph and herdr sidebar tokens. Since Slice 8d each sync reads herdr's `agent.list` and sends the tree under each session (`snowy_sub1`–`3`, `snowy_sub_more`, `snowy_turn`, `snowy_turn_state`, `snowy_unrev`), a fork's corner (`snowy_tree`), `snowy_kind`, `snowy_gap` and `snowy_sort` (src/slice8/sidetree.ts); `snowy_busy` (running subagents, Slice 7's count with its 2-hour cutoff) stays as data. With snowy's tree layout in herdr's config it sets snowy's agent view on start and after a herdr restart, and releases it with its tokens on stop. Routes `/v1/tree`, `/v1/tree/stream`, `/v1/tree/health` (now with `agentList` and `view`), `POST /v1/tree/seen`.
-  `snowy_busy`: running subagents, counted as Slice 7 does, with a 2-hour cutoff; a Claude subagent that sends no
-  SubagentStop, such as a web-fetch stand-in, is settled from its meta file). Routes `/v1/tree`, `/v1/tree/stream`,
-  `/v1/tree/health`, `POST /v1/tree/seen`. The tokens show in herdr's sidebar after `snowy switch sidebar on` (Slice 8c).
-- `vscode` (off; Slice 6): opens VS Code for a turn no window shows. Route `GET /v1/vscode`.
-- `paceguard` (off; Slice 6): sync on `turn.start`; warns or blocks after a large unreviewed turn. Route `GET /v1/paceguard`.
-- `herdr` (off; Slice 7): `pane.report_agent` state per herdr pane, deferring to herdr's own identity. Route `GET /v1/herdr`.
-- `notify` (off; Slice 7): one "needs you" notification per change, through herdr or macOS. Route `GET /v1/notify`.
+- `turns` takes start and stop snapshots, enforces the `PreToolUse` barrier and writes turn records. Route `GET /v1/turns`.
+- `sessions` maintains the graph and publishes Herdr sidebar tokens. It sets the sidebar view on start and after a Herdr restart, and releases it on stop. Routes include `GET /v1/tree`, `/v1/tree/stream`, `/v1/tree/health` and `POST /v1/tree/seen`. [Sidebar and surfaces](../../docs/04-session-tree.md#surfaces)
+- `vscode` opens VS Code for a turn no window shows. Route `GET /v1/vscode`.
+- `paceguard` replies synchronously on `turn.start` to warn or block after a large unreviewed turn. Route `GET /v1/paceguard`.
+- `herdr` reports pane state with `pane.report_agent` and defers to Herdr's own identity. Route `GET /v1/herdr`.
+- `notify` sends one "needs you" notification per change, through herdr or macOS. Route `GET /v1/notify`.
+- `envguard` checks direct dotenv reads on Codex `PreToolUse`. Route `GET /v1/envguard`.
 
 ## Testing a consumer
 

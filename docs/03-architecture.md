@@ -2,16 +2,15 @@
 
 ## Conclusions
 
-- **Shape.** snowy is **a TypeScript CLI + daemon**, a **~200-line C hook client**, content in neutral formats, generators that write each agent's native config, and optional surface adapters (herdr, VS Code, TUI, Claude mods).
-- **One event pipeline replaces three hook chains.**
-  - Claude Code posts hook events straight to the daemon over `http` (no process spawn). Codex calls the C client.
+- **Shape.** snowy is **a TypeScript CLI + daemon**, a **C hook client**, content in neutral formats, generators that write each agent's native config, and optional surface adapters (herdr, VS Code, TUI, Claude mods).
+- **Both agents feed one event pipeline.**
+  - Claude uses the hook client for session start and prompt submission, then posts its other events over HTTP. Codex calls the client for every configured hook.
   - The daemon normalizes every event to `snowy.event.v1` and fans it out to consumers.
-  - Two of today's chains are dead weight. They are measured, not guessed (below).
 - **No Node in the hot path.** On this Mac `node -e 0` takes 172 ms (p50) and 184–211 ms (p95, two runs; see [01](01-portability.md)), so the hook budget is met by not spawning Node at all.
 - **Everything is reversible.**
   - Every write outside the repo goes through a journal: back up first, record the hash before and after.
   - `snowy uninstall` walks the journal backwards.
-  - snowy owns specific keys in shared files, never whole files.
+  - snowy owns individual entries in shared settings and the whole instruction files it generates.
 - **Layers stack** in this order: core (publishable) → personal → work overlay (`local/`, never published). Managed org policy sits above them all; snowy reads it and never writes it.
 
 ## Principles
@@ -24,28 +23,28 @@
 6. **Local and private by default.** Event logs hold no prompt text; turn records keep at most an 80-character prompt summary. Nothing leaves the machine. If managed policy exports telemetry, snowy adds no new channel.
 7. **Evidence-driven defaults.** Thresholds and the skill set come from `snowy stats` and can be recalibrated.
 
-## Today's three hook chains, measured (inventory 2026-12-08)
+## Hook chains before installation (2026-12-08)
 
-| Chain | Owner | Events | Cost per event | What it achieves today | Verdict |
+| Chain | Owner | Events | Cost per event | Purpose at inventory | Verdict |
 |---|---|---|---|---|---|
 | `~/.config/iterm2/cc-status` → `it2 handle-agent-hook` | third-party (ships inside iTerm2 3.7.9) | 10 | ~50–100 ms (Stop median 57 ms, SessionStart 135 ms) | **Nothing here.** iTerm2 isn't running, `ITERM_SESSION_ID` is unset in herdr panes, and Claude also reports to iTerm2 natively (OSC 7501) | Retire. Optional iTerm2 adapter later |
 | `~/.claude/agent-dag/hook.js` (ccdeck forwarder) | third-party (ccdeck, AGPL) | 12 | **1.26 s median at normal load, 4.8 s under load**, 3 s timeout. 786 PreToolUse timeouts on one busy day | **Nothing.** No ccdeck deck has run since 2026-10-28. Its log kept raw prompts (43 MB) | Retire now |
 | `herdr-agent-state.sh` (Claude v11, Codex v10) | third-party (written by herdr's integration) | SessionStart | ~40–60 ms, once per session | Session identity, so herdr can resume a pane | Keep, owned by herdr. snowy adds state reporting beside it |
 
-There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `contextctl` hook that failed on 73 of 73 runs. A Bash tool call currently spawns about **17 processes** across hook chains. Hooks on the same event run in parallel, so the slowest hook (ccdeck) sets the delay.
+The inventory also found plugin hooks, including one that failed on all 73 recorded runs. A Bash tool call then spawned about **17 processes** across hook chains. Hooks on the same event run in parallel, so the slowest hook (ccdeck) set the delay.
 
 ## Layers
 
 ```
- content/ (core + personal, publishable)     local/overlay/ (work, gitignored)     managed policy (read-only)
+ shared/, claude/, codex/, herdr/            local/overlay/ (work, gitignored)     managed policy (read-only)
             └──────────────┬──────────────────────────┘                                   │
                      snowy sync  ── generators + journal + owned-keys manifest ◄───── doctor checks
             ┌──────────────┴──────────────┐
    Claude adapter                     Codex adapter
    settings.json: http hooks,         hooks.json: command → snowy-hook (C)
-   permissions, statusLine, env       config.toml: [permissions.snowy], [mcp_servers.*], status items
-   ~/.claude/CLAUDE.md stub           ~/.codex/AGENTS.md, agents/*.toml
-   skills/agents symlinks             ~/.agents/skills symlinks
+   permissions, statusLine, env       config.toml: permission profile, plugins, TUI settings
+   ~/.claude/CLAUDE.md                ~/.codex/AGENTS.md, agents/*.toml
+   skill symlinks                     ~/.agents/skills symlinks
             └──────────────┬──────────────┘
               snowy daemon (TS): normalize → snowy.event.v1 → bus
    ┌──────────┬───────────┬──────────┬─────────────┬───────────┬──────────────┐
@@ -59,42 +58,18 @@ There are also plugin hooks (org `guard.py` and `pretooluse.py`, Python) and a `
 
 ## Repository layout
 
-Target layout. Today's code lives in `src/{cli,core,env,daemon,pipeline,consumers,git,turns,tree,plans,review,scan,stats,new,bootstrap,turnpane}`, plus one folder per feature for its install pieces and doctor section, named by what it does (they were `src/sliceN/` until 2026-12-10): `safety` (Slice 1), `prune` (2), `plugin` (3), `turn-review` (6), `notify` (7), `sync` (9), `overlay` (10) and `codex` (11). Slices 4, 5 and 8 live in `pipeline`, `turns` and `tree`.
-
-```
-snowy-config/
-  README.md  docs/  package.json  tsconfig.json  snowy.lock      # snowy.lock: linked skills; third-party ones pinned by repo, commit, tree SHA and license
-  bin/snowy                       # sh launcher: checks Node ≥ 22.18, then runs src/cli/main.ts directly (type stripping, no build)
-  src/
-    cli/        install sync update doctor uninstall status stats switch backup turns tree
-    daemon/     http (127.0.0.1) + unix socket server, normalizers, bus, per-worktree job queues
-    pipeline/   snowy.event.v1 schema, claude.ts, codex.ts
-    consumers/  sessions.ts turns.ts notify.ts herdr-state.ts vscode.ts paceguard.ts log.ts fixtures.ts
-    gen/        claude.ts codex.ts  (instructions, skills, agents, hooks, mcp, permissions, status)
-    journal/    backups, journal.jsonl, owned-keys manifest
-    git/        snapshot.ts (temp index, write-tree, refs/snowy), diff.ts
-  shim/snowy-hook.c  shim/snowy-hook.sh            # Codex client, plus a sh+curl fallback
-  shared/     skills/<name>/   agents/<name>.md   evals/<case>/case.yaml   licenses/<upstream>/   permissions/   review/   routing.json
-  claude/     disable-plugins.txt          codex/   deny.txt snowy.rules stale.txt tui.toml untrust.txt          herdr/   sidebar.toml
-  claude/CLAUDE.md                # your global rules, for both agents (codex/AGENTS.md is generated from it); content/ until 2026-12-10
-  plugins/{claude-plugin,codex-plugin}/     .claude-plugin/marketplace.json   .agents/plugins/marketplace.json
-  adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
-  vscode/    tui/    evals/
-  test/      fixtures/{claude-2.1.339,codex-0.174.0}/   golden/{claude,codex}/   e2e/
-  local/     (gitignored) overlay/{claude/settings.json,work-names.txt,herdr/sidebar-rules.toml,permissions/deny-read.txt,instructions/}
-             machine.toml  inventory.*  evidence   # work-names.txt marks entries as work for capture and doctor; no work names in code
-```
+The [repository map](../README.md#repository-layout) lists the top-level folders. The installer resolves its source paths in [layout.ts](../src/core/layout.ts). The [contributor guide](../AGENTS.md#layout) maps CLI features to source directories.
 
 ## Commands
 
 | Command | Does | Writes outside the repo |
 |---|---|---|
 | `snowy install [--dry-run]` | Applies every built slice: 1–8, then 11, then 9; building `snowy-hook` with `cc` is part of Slice 4 | yes, journaled |
-| `snowy sync [--dry-run] [--rebuild] [--replace a,b]` (Slice 9) | Regenerates the instructions blocks and skill links from `content/` plus the overlay, and refreshes the Slice 3 pieces that are on. Shows the diff; refuses hand-edited blocks and unowned files in link spots | yes, journaled |
+| `snowy sync [--dry-run] [--rebuild] [--replace a,b]` (Slice 9) | Writes whole instruction files and links skills from the repo, applies the work overlay and refreshes enabled workflow pieces. Refuses edits to generated instructions and conflicts at link targets | yes, journaled |
 | `snowy update` (Slice 9) | `git pull --ff-only`, then `snowy sync --rebuild` (`snowy gen`, hook client rebuild, sync) from the pulled code | yes, journaled |
 | `snowy overlay capture [--dry-run]` (Slice 10) | Copies today's work entries in `~/.claude/settings.json` (those naming a line of `<overlay>/work-names.txt`) into `<overlay>/claude/settings.json`. Secret-looking env values stay in place, listed by name | no (the overlay folder only) |
 | `snowy vendor herdr` (Slice 9) | Refreshes `shared/skills/herdr` and its `snowy.lock` pin from `herdr --skill` | in the repo only |
-| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between `content/` and the live files, per target, with each entry's layer (Slice 9 section)<br>• every settings entry with its layer (core, personal, overlay), and work-looking entries outside the overlay, including in published `content/instructions` (Slice 10 section)<br>• Codex hook trust<br>• git snapshot speed | no |
+| `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between the repo sources and installed files, per target, with each entry's layer (Slice 9 section)<br>• every settings entry with its layer (core, personal, overlay), and work-looking entries outside the overlay (Slice 10 section)<br>• Codex hook trust<br>• git snapshot speed | no |
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
 | `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate`. `work-overlay` is the overlay step of `snowy sync`; `org-duplicates` (opt-in) turns off the org-synced copy of plugins also installed from their marketplace | yes, journaled |
 | `snowy daemon start\|stop\|restart\|status` | The event daemon; hooks start it on demand | runtime files |
@@ -166,17 +141,7 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 - **Backpressure:** each consumer has a bounded queue. A slow consumer drops events and counts the drops; it never blocks a hook.
 - **Redaction:** prompts, tool inputs and outputs never reach the event log, which keeps only hashes, file paths, tool names and counts. A per-agent recorder for raw fixtures is off by default and redacts before it writes.
 
-**Consumers**, each behind its own switch:
-
-| Consumer | Replaces or adds | Output |
-|---|---|---|
-| `sessions` | (new) Feature A model | `sessions/*.json` plus an in-memory graph, served at `GET /v1/tree` and as an NDJSON stream. herdr sidebar tokens through `pane.report_metadata` ([04 §Surfaces](04-session-tree.md#surfaces)) |
-| `turns` | (new) Feature B | `refs/snowy/*`, `turns/<repoKey>/*.json` |
-| `notify` | Today, alerts come from ccdeck, iTerm2 and herdr separately. This makes them one | One silent "needs input" notification per session state change, sent to herdr `notification.show` if available, else macOS. At most one per session per 30 s, skipped when you're focused on that pane, and left to herdr where herdr's `[ui.toast]` popups already show it |
-| `herdr` | Adds to `herdr-agent-state.sh` without replacing it | `pane.report_agent` (source `snowy`) for blocked/idle/working, which keeps a pane `working` while subagents run. herdr 0.9.5 ignores it on panes whose session identity herdr's own hook reported (every pane where that hook runs); snowy defers there and `doctor` lists them. Releases with `pane.release_agent` on `session.end`, switch-off and daemon stop; never `clear_agent_authority`, which would drop herdr's resume identity |
-| `vscode`, `paceguard` | (new) Feature B | Open VS Code for a turn no window shows; warn or gate the next prompt after a large unreviewed turn ([05](05-turn-review.md)) |
-| `iterm2` (later) | `cc-status` | Status via `it2` or OSC sequences, for when iTerm2 is the host again |
-| `log`, `fixtures` | (new) | Redacted daily NDJSON, kept 30 days; `fixtures` (off) records redacted native payloads for tests |
+The [consumer guide](../src/consumers/README.md#shipped-consumers) lists the switches, handlers and routes. Notifications default to one per session per 30 seconds. They skip the focused pane and defer to enabled Herdr popups for the same state. When Herdr owns a pane's resume identity, snowy defers to it. Snowy releases its own reports on session end, switch-off and daemon stop.
 
 ## Layering
 
@@ -184,8 +149,8 @@ Proof: the client stamps its own start time and the daemon logs receive and repl
 |---|---|---|---|
 | Managed org policy | `remote-settings.json`, `policy-limits.json`, managed builtin plugin, Codex cloud requirements | telemetry export, denied features, model policy | Never touched |
 | Work overlay | `local/overlay/` | org marketplaces and plugins, org MCP and connectors, work `autoMode.environment` rules, work env vars, work memories, sidebar color rules that name projects | Never (gitignored) |
-| Personal | `content/` with `personal: true` (`"source": "personal"` in `snowy.lock` for a skill) | your own skills (none today; the layer stays for new ones), your herdr palette and keys | Yes |
-| Core | `content/` | instructions, credential-store deny rules, the pipeline, turn review, session tree, small-steps contract | Yes |
+| Personal | `shared/skills/` with `"source": "personal"` in `snowy.lock`, and `herdr/` | your own skills (none today; the layer stays for new ones), your herdr palette and keys | Yes |
+| Core | `shared/`, `claude/`, `codex/` | instructions, credential-store deny rules, the pipeline, turn review, session tree, small-steps contract | Yes |
 
 Merge rules:
 - Later layers can add entries or turn entries off by id, but can't edit them in place.
@@ -231,7 +196,7 @@ Each piece moves `legacy → shadow → on`. Each step is a journaled `snowy swi
 | Layer | Test |
 |---|---|
 | Normalizers | **Payload fixtures** for both agents (`test/fixtures/<agent>-<version>/<event>.json`), with a golden normalized output for each. Today's are synthetic, built from the documented schemas; the `fixtures` consumer records real ones, redacted at capture. A new agent version means recording again, and the diffs show schema drift. |
-| Generators | **Golden files.** `content/` plus a sample overlay must produce exactly `test/golden/{claude,codex}/…` (settings fragment, hooks.json, config.toml fragment, AGENTS.md, agent TOML, marketplaces). |
+| Generators | The generated plugins, agents, marketplaces and settings fragments match `test/golden/{claude,codex}/`. Sync tests compare whole instruction files and skill pins with `test/golden/sync/`. |
 | Journal | An install → uninstall round trip in a throwaway `HOME` must restore files byte for byte. A second round trip runs with user edits made in between: only owned keys are removed. |
 | Turn snapshots | Scripted temp repos covering an edit-tool change, a Bash edit, a user edit, a subagent, two parallel sessions, an interrupt, a non-git folder, LFS and big files, submodules, and a 30k-file timing check. The user's index and HEAD must be unchanged afterwards. |
 | Hooks | `snowy doctor --bench` asserts p95 < 50 ms. A dead-daemon test checks that agents run unaffected (fail-open). |
@@ -246,7 +211,7 @@ The `/snowy:*` workflow commands ([07](07-workflow-commands.md)) are a requireme
 |---|---|---|---|---|---|
 | 1 | **Hook diet**: retire ccdeck and cc-status hooks | They save ~1–3 s per tool call and ~1.2 s per turn; both consumers are dead | very high | trivial | Slice 1 |
 | 2 | **Credential-store deny rules** for both agents (§Credentials) | Login stores such as SSH keys and tokens sit in the home folder. Auto mode is the default, and managed telemetry can export tool details, so an accidental read can leave the machine. `.env` files are masked, not denied (D11) | high | small | Slice 1 (Claude), Slice 11 (Codex) |
-| 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. Listing is ~12.6k tokens, over budget. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 2 |
+| 3 | **Prune skills and plugins** | 164 of 184 skills and commands unused in 90 days. The December 8 inventory estimated ~12.6k listing tokens. Duplicate Postman plugins. Broken cavecrew and caveman-explore | high | small | Slice 2 |
 | 4 | **Per-turn Changed / Why / Check summaries** | Feeds review and the VS Code tree | high | small | Slice 5 |
 | 5 | **Unified "needs input" notifications** | 2–9 sessions at once; herdr state is partly screen-scraped | high | small | Slice 7 |
 | 6 | **`snowy new <task>`**: worktree + session + pane in one step | 0 linked worktrees, yet up to 9 parallel sessions in one checkout make mixed turns | medium-high | small | Slice 12 (built 2026-12-09) |
@@ -254,7 +219,7 @@ The `/snowy:*` workflow commands ([07](07-workflow-commands.md)) are a requireme
 | 8 | **`snowy stats`**: usage and tokens across both agents (no cost: no dated price list to cite) | The inventory scripts already compute it; recalibrates thresholds | medium | small | Slice 12 (built 2026-12-09) |
 | 9 | **Cross-agent second opinion** on a turn (`codex review` / `claude -p`) | Heavy Codex review use in Jul–Aug; Codex idle now | medium | medium | Slice 12 (built 2026-12-09: `snowy review cross --turn`) |
 | 10 | **New-machine bootstrap** (`snowy install` on a clean Mac) | Requirement 1 ("one standard setup everywhere") | medium | medium | Slice 12 |
-| 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 12 (built 2026-12-09: `content/evals/`, `snowy evals`) |
+| 11 | **Skill trigger tests** (`claude plugin eval --no-publish`) | Trigger collisions (caveman-review vs code-review) | medium | medium (costs tokens) | Slice 12 (built 2026-12-09: `shared/evals/`, `snowy evals`) |
 | 12 | Claude mod "this turn" pane | Claude-only; the VS Code view covers it | low-medium | small | Slice 12 (built 2026-12-09: `/snowy:turn`) |
 | 13 | Decision log (`docs/decisions/` + agent instruction) | No evidence of need yet | low | small | Later |
 | 14 | CodeTour export of a turn | Low-maintenance extension | low | small | Later |

@@ -151,29 +151,17 @@ Turn flags:
 - Git sync turns (pull, merge, checkout) are recognized and excluded. They cause the 50–207-file outliers.
 - `snowy stats --recalibrate` proposes thresholds from the last 90 days: changing turns only, git syncs left out, both agents. Notice, warn and gate sit just above p80, p90 and p95, files and lines separately, and need at least 30 turns. `--apply` writes them to `pipeline.json` (`turns`) through the journal. The turns consumer re-reads them for every record. On 2026-12-09 it proposed 11/800, 20/1,600 and 48/2,600; not applied, because two days of eight-helper builds skew p95.
 - Gate mechanics: in both agents, `UserPromptSubmit` can block (`decision: "block"` + reason, or exit 2), and its plain stdout becomes context for the model ([CC-H](https://code.claude.com/docs/en/hooks), [CX-H](https://learn.chatgpt.com/docs/hooks), checked 2026-12-08). The "warn" message goes in as context, and the gate is a block. The gate fails open if snowy is down.
-- **Instructions to both agents** (a core instruction fragment):
-  - Work in steps of about 8 files or 400 changed lines, split at natural boundaries.
-  - Each step leaves the code working, with tests passing. A change that only works as a whole is done in one step, and the agent says why it is large.
-  - End every turn that changed files with three lines: **Changed / Why / Check**.
-  - The daemon stores those lines as the turn summary.
+- The [global rules](../claude/CLAUDE.md#turn-size-and-summary) define the turn-size guidance and Changed / Why / Check format for both agents. The daemon stores those three lines as the turn summary.
 
 ## Build vs adopt
 
-**Build** snowy snapshots plus the extension: about two hook handlers and about 970 lines of extension code (400 of them a pure, unit-tested core). No existing tool covers both agents, Bash edits and shared checkouts ([02 §Layer 4](02-landscape.md#layer-4-vcs-for-agent-work-why-we-build-turn-snapshots)). Two are still used: Claude's checkpoints, read through transcript rows for attribution, and VS Code's "Last Turn" view for sessions continued in VS Code. Codex's `turn/diff/updated` could enrich Codex attribution later.
+The snapshotter reads Claude transcript metadata to attribute Bash edits. VS Code's Last Turn view remains available for sessions continued in the editor. The cross-agent and shared-checkout requirements behind snowy's snapshotter are recorded in the [landscape comparison](02-landscape.md#layer-4-vcs-for-agent-work-why-we-build-turn-snapshots).
 
 ## MVP
 
-1. **Snapshotter and records.** Daemon-side `turn.start` / `turn.stop` for both agents, in git repos only, with the PreToolUse barrier, `mixed` detection and the CLI `snowy turns list|show|diff|review`.
-2. **Extension.** The Turns tree, per-file and whole-turn diffs, mark reviewed, the status bar count, per-window watchers, and opening VS Code when no window has the repo.
-3. **Pace guard.** The notice and warn levels, the opt-in gate, plus the Changed / Why / Check instruction.
+The snapshotter, VS Code extension and pace guard shipped in Slices 5–6. Slice 12 added the Claude `/snowy:turn` pane and cross-model review of one turn. [Roadmap](06-roadmap.md)
 
-**Later:**
-- shadow repos for non-git folders
-- VS Code save tracking (`user`)
-- a Claude mod pane
-- CodeTour export
-- the Codex `turn/diff` enrichment
-- second-opinion review (another agent reviews the turn)
+Remaining proposals include shadow repos for non-Git folders, VS Code save tracking for user attribution, CodeTour export and enrichment from Codex turn diffs.
 
 ## Sources (all checked 2026-12-08)
 

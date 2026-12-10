@@ -1,6 +1,6 @@
 # snowy-config: summary
 
-Research and design are done, and **Slices 1–8 are built and applied** (2026-12-08), plus 8c (sidebar markers) and tiered model routing (2026-12-09). Slices 9–12 are built (2026-12-09), including the clean-Mac bootstrap test, and wait to be applied. Full inventory: `local/inventory.md` (private, gitignored).
+Slices 1–12 shipped on December 8–9, 2026. Run `snowy doctor` for the state of an installed home. The original inventory is in `local/inventory.md` (private). [Roadmap and checks](06-roadmap.md)
 
 ## What you have (2026-12-08)
 

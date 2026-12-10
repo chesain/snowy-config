@@ -173,7 +173,7 @@ Slice 8, session tree:
 
 Slice 9, one source of truth (this repo generates each agent's native files):
   snowy sync [--dry-run] [--rebuild] [--replace a,b]
-                                              instructions blocks in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md,
+                                              whole instruction files for Claude and every Codex home,
                                               skill links into ~/.agents/skills and ~/.claude/skills (snowy.lock),
                                               and the Slice 3 pieces that are on; --rebuild runs \`snowy gen\` and
                                               rebuilds the hook client first; --replace lets the named skills'

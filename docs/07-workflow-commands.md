@@ -2,7 +2,7 @@
 
 ## Conclusions
 
-- **One `snowy` plugin gives both agents the same seven commands.** You type `/snowy:plan` in Claude Code and `$snowy:plan` in Codex, because Codex invokes plugin skills with `$plugin:skill` and has no custom slash commands [CC-SK][CX-SK][CX-MAN].
+- **One `snowy` plugin gives both agents the same eight commands.** You type `/snowy:plan` in Claude Code and `$snowy:plan` in Codex, because Codex invokes plugin skills with `$plugin:skill` and has no custom slash commands [CC-SK][CX-SK][CX-MAN].
 - **A path, not a cage.** The default order is `plan → tasks → execute → review → validate → push`, but every command also works alone: `:review` on any diff, `:push` after a quick fix, `:plan` only to think.
 - **Commands run only when you type them** (`disable-model-invocation` in Claude, `allow_implicit_invocation: false` in Codex), so they never fire by surprise and add nothing to the skill listing either agent reads.
 - **One hidden folder per piece of work** holds the plan, tasks, review and UAT results, so any session of either agent can pick it up.
@@ -130,7 +130,7 @@ What this turn changed, read-only. In Claude the snowy mod answers it with a pan
 
 ## Worker agents
 
-Defined once in `content/agents/`. Claude gets them as plugin agents (`snowy:implementer`). Codex skips plugin agents, so it gets generated `~/.codex/agents/snowy-*.toml` files [CC-SUB][CX-SUB].
+Defined once in `shared/agents/`. Claude gets them as plugin agents (`snowy:implementer`). Codex skips plugin agents, so it gets generated `~/.codex/agents/snowy-*.toml` files [CC-SUB][CX-SUB].
 
 | Agent | Used by | Tools | Model and effort |
 |---|---|---|---|
@@ -143,11 +143,11 @@ Codebase exploration uses each agent's built-in explorer.
 
 ### Skill trigger tests
 
-`content/evals/` holds one positive and one near-miss case per command, in `claude plugin eval`'s case.yaml format. `snowy gen` copies them into the plugin.
+`shared/evals/` holds one positive and one near-miss case per command, in `claude plugin eval`'s case.yaml format. `snowy gen` copies them into the plugin.
 - **Positive:** the user types `/snowy:<command>`. Its text must load, and no other skill may run in its place.
 - **Near-miss:** a request that sounds like the command without typing it. The snowy skill must neither run nor load, which guards the collisions with code-review, ship, plan mode and `/btw`.
 
-The graders are all free (regex and `tool_used`). The cases can't run commands or edit files. `snowy evals` checks the cases' structure without a model. `snowy evals --run` runs `claude plugin eval plugins/claude-plugin --no-publish --ablation none` (21 sessions) and keeps the report in `~/.local/state/snowy/evals/`.
+The graders are all free (regex and `tool_used`). The cases can't run commands or edit files. `snowy evals` checks the cases' structure without a model. `snowy evals --run` runs `claude plugin eval plugins/claude-plugin --no-publish --ablation none` (24 sessions for the current 16 cases) and keeps the report in `~/.local/state/snowy/evals/`.
 
 ## Routing: model and effort by difficulty
 
@@ -161,7 +161,7 @@ Decided 2026-12-09: plan with the strongest model, execute each task on the mode
 | 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` · `xhigh` | `sol` · `xhigh` |
 | 1 lookup | Search, summarize, inventory | `sonnet` · `xhigh` | `sol` · `xhigh` |
 
-- **Always the newest model of a family.** Claude's column holds aliases, which Claude Code resolves when the agent starts: on the Anthropic API, `opus` → Opus 5.5, `sonnet` → Sonnet 5.5, `fable` → Fable 5.2 [CC-MODEL]. Codex has no aliases, so its column holds families. `snowy route codex` resolves each one at the time of use to the newest `gpt-<version>-<family>` that `codex debug models` lists, comparing versions numerically (6.10 beats 6.2). When Codex can't answer, it uses the last-known slug from `content/routing.json` and prints a note.
+- **Always the newest model of a family.** Claude's column holds aliases, which Claude Code resolves when the agent starts: on the Anthropic API, `opus` → Opus 5.5, `sonnet` → Sonnet 5.5, `fable` → Fable 5.2 [CC-MODEL]. Codex has no aliases, so its column holds families. `snowy route codex` resolves each one at the time of use to the newest `gpt-<version>-<family>` that `codex debug models` lists, comparing versions numerically (6.10 beats 6.2). When Codex can't answer, it uses the last-known slug from `shared/routing.json` and prints a note.
 - **Matched across vendors.** Codex calls `gpt-6.2-astra` its "most capable model for complex coding and professional work" and `gpt-6.2-sol` its "fast, go-to model for coding and everyday work". So astra pairs with opus and fable, and sol with sonnet. Codex has nothing above astra, so difficulties 5 and 4 both run astra at `max`, as Claude does when Fable can't be used.
 - **Left out:** Haiku, the luna family, and Codex's `ultra` effort ("maximum reasoning with automatic task delegation"), because an implementer must not delegate.
 - **Escalate:** after a reviewer block or two failed GREEN attempts, raise the effort one step at a time up to `max`. At `max`, move to the next model up (`sonnet → opus → fable`, `sol → astra`), also at `max`. On the top model you can use, at `max`, stop and ask you. There is no separate last resort [CC-MODEL][CX-MODELS].
@@ -169,7 +169,7 @@ Decided 2026-12-09: plan with the strongest model, execute each task on the mode
 - **Calibrate:** if a level passes first time three times in a row, `:tasks` suggests one level lower for similar tasks, and `snowy stats` reports assigned versus needed difficulty. It reads the `history` lines of every `.snowy/plans/*/TASKS.md` it can find (snowy's known repos, recent session folders, the current one). For each assigned difficulty it reports tasks passed, first-time passes, mean attempts and the needed difficulty: the lowest routing row at or above the model and effort the task passed at.
 - **Keep the cache:** model and effort are set per subagent call, never in a skill's frontmatter, because switching the session's model makes the next request re-read the whole history uncached [CC-CACHE].
 - **Codex agent files fix only the effort.** A model in a role file would override the slug each spawn passes [CX-ROLE], so `~/.codex/agents/snowy-*.toml` sets none.
-- `snowy route [claude|codex] [1-5] [--model] [--json]` prints today's model and effort per difficulty. Skills put `-m "$(snowy route codex 5 --model)"` in shell commands. Names checked 2026-12-09 (Claude: [CC-MODEL]; Codex: `codex debug models`, 0.174.0). A new model within a family needs no change. A new family or effort is a one-line change in `content/routing.json`, then `snowy gen`.
+- `snowy route [claude|codex] [1-5] [--model] [--json]` prints today's model and effort per difficulty. Skills put `-m "$(snowy route codex 5 --model)"` in shell commands. Names checked 2026-12-09 (Claude: [CC-MODEL]; Codex: `codex debug models`, 0.174.0). A new model within a family needs no change. A new family or effort is a one-line change in `shared/routing.json`, then `snowy gen`.
 
 ## Delivery and build
 
@@ -182,7 +182,7 @@ Decided 2026-12-09: plan with the strongest model, execute each task on the mode
 | Who drove? | `CLAUDECODE=1` is set | No documented marker, so the Codex copy of the skill has the driver written in |
 | `:ask` | Plugin skill (the name) + mod (the answer) | `/side` |
 
-Built in **Slice 3** ([roadmap](06-roadmap.md), done 2026-12-08): the skills, the four agents, `snowy scan deps|secrets|hygiene`, `snowy review cross|gate|waive|waivers`, the `:ask` mod, and the plugin in this repo's own marketplace `snowy-config`, with tests for the scanners and the gate. One source in `content/skills/snowy-*/`, `content/agents/` and `content/routing.json`; `snowy gen` writes `plugins/claude-plugin/` and `plugins/codex-plugin/`.
+Built in **Slice 3** ([roadmap](06-roadmap.md), done 2026-12-08): the skills, the four agents, `snowy scan deps|secrets|hygiene`, `snowy review cross|gate|waive|waivers`, the `:ask` mod, and the plugin in this repo's own marketplace `snowy-config`, with tests for the scanners and the gate. One source in `shared/skills/snowy-*/`, `shared/agents/` and `shared/routing.json`; `snowy gen` writes `plugins/claude-plugin/` and `plugins/codex-plugin/`.
 
 ## Prior art (ideas only; nothing is adopted)
 
