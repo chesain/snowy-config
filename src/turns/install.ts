@@ -15,6 +15,7 @@ import type { Ctx, Transform } from '../safety/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
 import { reloadDaemon } from '../daemon/control.ts';
 import { DEFAULT_THRESHOLDS } from './config.ts';
+import { otherCodexHomes, withCodexHome } from '../core/paths.ts';
 
 export const FEATURE = 'turns';
 
@@ -120,6 +121,7 @@ async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
     const c = codexInstructions(paths);
     if (c.override) o.err(`warning: turns: Codex reads ${tilde(c.file, paths)} instead of AGENTS.md, so the block goes there`);
     blockEdit(ctx, c.file, dryRun);
+    for (const dir of otherCodexHomes(paths)) blockEdit(ctx, codexInstructions(withCodexHome(paths, dir)).file, dryRun);
   }
   if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, 'turns');
   else o.out('turns: would ask a running daemon to re-read its switches');

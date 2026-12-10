@@ -15,7 +15,7 @@ import { gitTree } from '../src/sync/content.ts';
 /** The parts of this checkout that sync, gen and vendor read, copied into a temp folder. */
 function repoCopy(): string {
   const dir = tempDir('repo-');
-  for (const rel of ['content', 'shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock']) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
+  for (const rel of ['shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock']) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
   return dir;
 }
 const envR = (home: string, repo: string): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: path.join(home, 'no-overlay') });

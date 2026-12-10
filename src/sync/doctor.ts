@@ -14,7 +14,7 @@ import { checkRepo, driftCount, MARKETPLACE, PLUGIN_ID } from '../plugin/gen.ts'
 import { claudeMarketplaceEntry, codexAgentStates, codexPluginBlock } from '../plugin/pieces.ts';
 import { findBlock } from '../plugin/toml.ts';
 import { contentSkills, hasSlice9Content } from './content.ts';
-import { instructionsState } from './instructions.ts';
+import { instructionsState, instructionTargets } from './instructions.ts';
 import { planSpots } from './skills.ts';
 
 export type Entry = { name: string; layer: string; state: string };
@@ -29,9 +29,10 @@ export function slice9Status(paths: Paths, opts: { herdr?: HerdrRunner | null } 
   if (!s.available) return s;
   const t = (p: string): string => tilde(p, paths);
 
-  for (const agent of ['claude', 'codex'] as const) {
+  for (const tg of instructionTargets(paths)) {
+    const agent = tg.agent;
     try {
-      const st = instructionsState(paths, agent);
+      const st = instructionsState(tg.paths, agent, tg.work);
       if (!st.file) continue;
       const entries: Entry[] = st.layers.map((l) => ({ name: t(l.file), layer: l.layer, state: st.state === 'current' ? 'in the block' : 'not in the file yet' }));
       const text = readTextOrNull(st.file) ?? '';

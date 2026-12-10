@@ -76,7 +76,7 @@ snowy-config/
   shim/snowy-hook.c  shim/snowy-hook.sh            # Codex client, plus a sh+curl fallback
   shared/     skills/<name>/   agents/<name>.md   evals/<case>/case.yaml   licenses/<upstream>/   permissions/   review/   routing.json
   claude/     disable-plugins.txt          codex/   deny.txt snowy.rules stale.txt tui.toml untrust.txt          herdr/   sidebar.toml
-  content/    instructions/{,personal/}{global,claude,codex}.md   (the rest moved to shared/, claude/, codex/ and herdr/ on 2026-12-10)
+  claude/CLAUDE.md                # your global rules, for both agents (codex/AGENTS.md is generated from it); content/ until 2026-12-10
   plugins/{claude-plugin,codex-plugin}/     .claude-plugin/marketplace.json   .agents/plugins/marketplace.json
   adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
   vscode/    tui/    evals/

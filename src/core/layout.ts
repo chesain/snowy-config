@@ -10,7 +10,9 @@ export const LAYOUT = {
   review: 'shared/review',
   permissions: 'shared/permissions',
   routing: 'shared/routing.json',
-  instructions: 'content/instructions',
+  /** your global rules: written into ~/.claude/CLAUDE.md and, as codex/AGENTS.md (generated from it), every Codex home's AGENTS.md */
+  claudeRules: 'claude/CLAUDE.md',
+  codexRules: 'codex/AGENTS.md',
   pluginsToDisable: 'claude/disable-plugins.txt',
   codex: 'codex',
   herdr: 'herdr',

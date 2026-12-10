@@ -1,4 +1,9 @@
 <!-- snowy:instructions:begin -->
+# Personal preferences
+
+## Parallel work
+Hand long, independent parts to helpers in their own panes, and collect their results here.
+
 ## Work notes (sample overlay)
 Synthetic overlay text for both agents: the work overlay adds instructions after the personal layer.
 

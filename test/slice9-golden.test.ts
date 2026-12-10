@@ -24,17 +24,17 @@ function golden(rel: string, text: string): void {
 
 const pathsWith = (overlay: string) => resolvePaths({ SNOWY_HOME: tempDir('home-'), SNOWY_REPO_DIR: TEST_REPO(), SNOWY_OVERLAY_DIR: overlay });
 
-test('slice9 golden 1. instructions blocks from content/ plus the sample overlay', () => {
+test('slice9 golden 1. instructions blocks from claude/CLAUDE.md plus the sample overlay', () => {
   const p = pathsWith(SAMPLE_OVERLAY);
   const claude = instructionParts(p, 'claude');
   const codex = instructionParts(p, 'codex');
   assert.deepEqual(claude.map((x) => x.layer), ['personal', 'overlay']);
-  assert.deepEqual(codex.map((x) => x.layer), ['overlay', 'overlay']);
+  assert.deepEqual(codex.map((x) => x.layer), ['personal', 'overlay', 'overlay']);
   golden('claude/CLAUDE.instructions.md', blockText(renderInstructions(claude)) + '\n');
   golden('codex/AGENTS.instructions.md', blockText(renderInstructions(codex)) + '\n');
 });
 
-test('slice9 golden 2. without an overlay: CLAUDE.md as the first sync leaves it, and nothing for Codex', () => {
+test('slice9 golden 2. without an overlay: CLAUDE.md as the first sync leaves it, and Codex gets the same rules', () => {
   const p = pathsWith(path.join(tempDir('none-'), 'overlay'));
   const body = renderInstructions(instructionParts(p, 'claude'));
   const plan = planInstructions('claude', CLAUDE_MD, body, undefined);
@@ -45,7 +45,8 @@ test('slice9 golden 2. without an overlay: CLAUDE.md as the first sync leaves it
   // the only change: the two marker lines around the text that was already there
   const removed = plan.text.split('\n').filter((l) => !l.startsWith('<!-- snowy:instructions:'));
   assert.equal(removed.join('\n'), CLAUDE_MD);
-  assert.equal(renderInstructions(instructionParts(p, 'codex')), '');
+  assert.equal(renderInstructions(instructionParts(p, 'codex')), body, 'both agents get claude/CLAUDE.md');
+  assert.equal(renderInstructions(instructionParts(pathsWith(SAMPLE_OVERLAY), 'codex', false)), body, 'a personal Codex home gets no work rules');
 });
 
 test('slice9 golden 3. the linked skills: names, layers and pins', () => {

@@ -39,7 +39,7 @@ test('slice9 2. first sync on a home like the real one: markers only, links, a r
   assert.match(refused.err, new RegExp(`--replace ${PERSONAL_SKILL}`));
   // the instructions piece still ran; the skills were left exactly as they were
   assert.equal(claudeMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n${CLAUDE_MD.slice(PERSONAL.length)}`);
-  assert.equal(agentsMd(home), AGENTS_MD, 'Codex gets no generated instructions today');
+  assert.equal(agentsMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n\n${AGENTS_MD}`, 'Codex gets the same rules, at the top');
   for (const n of [...KEPT, PERSONAL_SKILL]) assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), null);
   const ok = await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo });
   assert.equal(ok.code, 0, ok.err);
@@ -81,7 +81,7 @@ test('slice9 4. a fresh home: CLAUDE.md is made, folders made for the links go a
   const r = await run9(home, ['sync'], { overlay: SAMPLE_OVERLAY });
   assert.equal(r.code, 0, r.err);
   assert.ok(claudeMd(home).startsWith('<!-- snowy:instructions:begin -->\n# Personal preferences'));
-  assert.match(agentsMd(home), /^<!-- snowy:instructions:begin -->\n## Work notes \(sample overlay\)/);
+  assert.match(agentsMd(home), /^<!-- snowy:instructions:begin -->\n# Personal preferences\n[\s\S]*\n## Work notes \(sample overlay\)/);
   assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(TEST_REPO(), 'shared', 'skills', 'herdr'));
   assert.equal((await run9(home, ['uninstall'])).code, 0);
   assert.deepEqual(homeState(home), before);
@@ -167,7 +167,7 @@ test('slice9 8. doctor: drift per target before and after, with layers', async (
   assert.equal(pre.available, true);
   const by = (s: any, t: string) => s.targets.find((x: any) => x.target === t);
   assert.equal(by(pre, '~/.claude/CLAUDE.md').drift, 1);
-  assert.equal(by(pre, '~/.codex/AGENTS.md').drift, 0);
+  assert.equal(by(pre, '~/.codex/AGENTS.md').drift, 1, 'Codex gets the same rules, not there yet');
   assert.equal(by(pre, '~/.agents/skills').drift, KEPT.length + 1);
   assert.equal(by(pre, '~/.claude/skills').drift, 0, 'the relative Claude links already resolve through ~/.agents/skills');
   assert.ok(pre.total > 0);
@@ -175,7 +175,7 @@ test('slice9 8. doctor: drift per target before and after, with layers', async (
   const text = (await run9(home, ['doctor'], { repo })).out;
   assert.match(text, /^Source of truth \(Slice 9\)/m);
   assert.match(text, /ok {4}~\/\.claude\/CLAUDE\.md: drift 0 \(block current\)/);
-  assert.match(text, /content\/instructions\/personal\/claude\.md {2}\[personal\] {2}in the block/);
+  assert.match(text, /claude\/CLAUDE\.md {2}\[personal\] {2}in the block/);
   assert.match(text, /snowy:turns block {2}\[core\] {2}owned by `snowy switch turns`/);
   assert.match(text, /caveman {2}\[third-party, JuliusBrussee\/caveman@4c7c112 \(Apache-2\.0\)\] {2}linked/);
   assert.match(text, new RegExp(`${PERSONAL_SKILL} {2}\\[personal\\] {2}linked`));

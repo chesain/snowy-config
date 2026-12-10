@@ -93,17 +93,16 @@ Third-party skills are verbatim copies pinned to a commit in `snowy.lock`, with 
 
 ## Make it yours
 
-Edit your global rules in `content/instructions/personal/` (`global.md` for both agents, `claude.md` and `codex.md` for one), then run `snowy sync`. Skills go in `shared/skills/<name>/`. Work-only rules go in `local/overlay/instructions/`.
+Your global rules are `claude/CLAUDE.md`: edit it, run `snowy gen` (which writes the same rules to `codex/AGENTS.md`), then `snowy sync`. Both agents, in every home, get them; work homes also get the work-only rules in `local/overlay/instructions/`. Skills go in `shared/skills/<name>/`.
 
 ## Repository layout
 
 ```text
 bin/        snowy, and snowy-config.mjs (the npx installer)
 shared/     what both agents get: skills, worker agents, permissions, review prompts, routing
-claude/     Claude-only pieces (plugins to turn off)
-codex/      Codex-only pieces: permission profile, rules, trust, status line
+claude/     your global rules (CLAUDE.md) and Claude-only pieces (plugins to turn off)
+codex/      the same rules for Codex (AGENTS.md, generated) and Codex-only pieces: permission profile, rules, trust, status line
 herdr/      the session tree's sidebar layout
-content/    your global rules (content/instructions/)
 plugins/    the snowy plugin for each agent (generated from shared/ by `snowy gen`)
 src/        the snowy CLI
 test/       tests, on throwaway homes

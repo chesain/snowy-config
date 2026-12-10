@@ -19,6 +19,7 @@ import type { Ctx } from '../safety/ops.ts';
 import { codexInstructions } from '../turns/install.ts';
 import { instructionParts, renderInstructions } from './content.ts';
 import type { Agent } from './content.ts';
+import { otherCodexHomes, withCodexHome } from '../core/paths.ts';
 
 export const INSTRUCTIONS = 'instructions';
 export const BEGIN = '<!-- snowy:instructions:begin -->';
@@ -106,6 +107,15 @@ registerUndo('instructions', {
 });
 
 /** The file each agent reads its user-level instructions from; null when that agent isn't set up. */
+/** Every file sync writes instructions into: Claude's, $CODEX_HOME's, and each other Codex home's (no work overlay there). */
+export function instructionTargets(paths: Paths): { agent: Agent; paths: Paths; work: boolean }[] {
+  return [
+    { agent: 'claude', paths, work: true },
+    { agent: 'codex', paths, work: true },
+    ...otherCodexHomes(paths).map((dir) => ({ agent: 'codex' as Agent, paths: withCodexHome(paths, dir), work: false })),
+  ];
+}
+
 export function instructionsTarget(paths: Paths, agent: Agent): string | null {
   if (agent === 'claude') return fs.existsSync(paths.claudeDir) ? paths.claudeMd : null;
   return fs.existsSync(paths.codexDir) ? codexInstructions(paths).file : null;
@@ -119,9 +129,9 @@ export function lastWrittenBlock(paths: Paths, file: string): string | null | un
 
 export type InstrState = { agent: Agent; file: string | null; body: string; state: 'current' | 'missing' | 'differs' | 'edited' | 'broken' | 'none' | 'skipped'; layers: { layer: string; file: string }[] };
 
-/** Read-only: how each agent's file compares with what content/ generates. */
-export function instructionsState(paths: Paths, agent: Agent): InstrState {
-  const parts = instructionParts(paths, agent);
+/** Read-only: how one agent's file compares with what the repo generates. */
+export function instructionsState(paths: Paths, agent: Agent, work = true): InstrState {
+  const parts = instructionParts(paths, agent, work);
   const body = renderInstructions(parts);
   const file = instructionsTarget(paths, agent);
   const layers = parts.map((p) => ({ layer: p.layer, file: p.file }));
@@ -137,16 +147,17 @@ export function instructionsState(paths: Paths, agent: Agent): InstrState {
 
 /** `snowy switch instructions on`: write both agents' blocks. Exit 1 when a file was refused. */
 export function instructionsOn(ctx: Ctx, dryRun: boolean): number {
-  const { paths, o } = ctx;
+  const { o } = ctx;
   let code = 0;
-  for (const agent of ['claude', 'codex'] as Agent[]) {
+  for (const { agent, paths, work } of instructionTargets(ctx.paths)) {
+    if (!work && !fs.existsSync(paths.codexDir)) continue;
     const file = instructionsTarget(paths, agent);
     if (!file) {
       o.out(`instructions: ${tilde(agent === 'claude' ? paths.claudeDir : paths.codexDir, paths)} does not exist (${agent === 'claude' ? 'Claude Code' : 'Codex'} not set up); skipped`);
       continue;
     }
     const name = tilde(file, paths);
-    const parts = instructionParts(paths, agent);
+    const parts = instructionParts(paths, agent, work);
     const body = renderInstructions(parts);
     const text = readTextOrNull(file);
     const plan = planInstructions(agent, text, body, lastWrittenBlock(paths, file));
@@ -163,7 +174,7 @@ export function instructionsOn(ctx: Ctx, dryRun: boolean): number {
       o.err(`snowy: refusing to sync ${name}: ${plan.why}. Nothing was changed there.`);
       const f = findInstructions(text ?? '');
       if (f.state === 'present' && body) {
-        const d = unifiedDiff(f.text + '\n', blockText(body) + '\n', `a/${name} (now)`, `b/${name} (from content/)`);
+        const d = unifiedDiff(f.text + '\n', blockText(body) + '\n', `a/${name} (now)`, `b/${name} (from the repo)`);
         if (d) o.err(d.trimEnd());
       }
       code = 1;

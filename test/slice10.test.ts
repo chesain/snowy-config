@@ -267,13 +267,13 @@ test('slice10 10. doctor warns about work-looking entries outside the overlay an
   assert.ok(d.entries.find((e: any) => e.entry === 'env.ACME_REGION').warn);
   assert.equal(d.entries.find((e: any) => e.entry === 'env.OTEL_EXPORTER_ACME_TAG').warn, false, 'managed policy sets it: nothing to move');
   assert.equal(d.content.length, 0);
-  // a name that does appear in content/instructions (here: a word of the personal section) is reported by file
+  // a name that does appear in your global rules (here: a word of the Herdr section) is reported by file
   fs.appendFileSync(path.join(ov, 'work-names.txt'), 'herdr\n');
   d = await doctorJson(home, ov);
-  assert.ok(d.content.some((c: string) => c.startsWith('content/instructions/personal/claude.md: ')));
+  assert.ok(d.content.some((c: string) => c.startsWith('claude/CLAUDE.md: ')));
   const text = (await run10(home, ov, ['doctor'])).out;
   assert.match(text, /Work overlay \(Slice 10\)/);
-  assert.match(text, /WARN {2}content\/instructions\/personal\/claude\.md: \d+ line\(s\) name work; published content must not/);
+  assert.match(text, /WARN {2}claude\/CLAUDE\.md: \d+ line\(s\) name work; published content must not/);
   for (const m of MARKERS) assert.equal(text.includes(m), false);
 });
 

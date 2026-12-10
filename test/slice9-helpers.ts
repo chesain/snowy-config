@@ -11,21 +11,21 @@ import type { RunResult } from './helpers.ts';
 import type { MainOpts } from '../src/cli/main.ts';
 import { ENV_BLOCK } from '../src/safety/envmask.ts';
 import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
+import { genCodexRules } from '../src/plugin/gen.ts';
 import { TURNS_BLOCK } from '../src/turns/install.ts';
 
 export const S9 = path.join(FIX, 'slice9');
 export const SAMPLE_OVERLAY = path.join(S9, 'overlay');
-/** The tests' own personal instructions (claude.md only), so editing yours in content/ breaks nothing. */
+/** The tests' own global rules (claude/CLAUDE.md), so editing yours breaks nothing. */
 export const PERSONAL = '# Personal preferences\n\n## Parallel work\nHand long, independent parts to helpers in their own panes, and collect their results here.\n';
-const SYNC_PARTS = ['content', 'shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock'];
+const SYNC_PARTS = ['shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock'];
 
 /** A copy of the parts of this checkout that sync reads, with PERSONAL as its only instructions. */
 function syncCopy(prefix: string): string {
   const dir = tempDir(prefix);
   for (const rel of SYNC_PARTS) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
-  const personal = path.join(dir, 'content', 'instructions', 'personal');
-  fs.rmSync(personal, { recursive: true, force: true });
-  write(path.join(personal, 'claude.md'), PERSONAL);
+  write(path.join(dir, 'claude', 'CLAUDE.md'), PERSONAL);
+  for (const f of genCodexRules(dir)) write(path.join(dir, f.rel), f.text);
   return dir;
 }
 let testRepo: string | null = null;

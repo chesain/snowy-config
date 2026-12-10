@@ -157,22 +157,19 @@ export type InstrPart = { layer: Layer; file: string; text: string };
 
 const MARKER = /<!--\s*snowy:/;
 
-/** The instruction files for one agent, in layer order: core, personal, overlay; global before agent-specific. */
-export function instructionParts(paths: Paths, agent: Agent): InstrPart[] {
-  const dirs: [Layer, string][] = [
-    ['core', path.join(paths.repoDir, 'content', 'instructions')],
-    ['personal', path.join(paths.repoDir, 'content', 'instructions', 'personal')],
-    ['overlay', path.join(paths.overlayDir, 'instructions')],
-  ];
+/**
+ * The instruction files for one agent: your global rules (claude/CLAUDE.md, the same for both agents),
+ * then, in a work home, the overlay's global.md and <agent>.md. A personal home gets no work rules.
+ */
+export function instructionParts(paths: Paths, agent: Agent, work = true): InstrPart[] {
+  const files: [Layer, string][] = [['personal', repoPath(paths.repoDir, 'claudeRules')]];
+  if (work) for (const name of ['global', agent]) files.push(['overlay', path.join(paths.overlayDir, 'instructions', `${name}.md`)]);
   const out: InstrPart[] = [];
-  for (const [layer, dir] of dirs) {
-    for (const name of ['global', agent]) {
-      const file = path.join(dir, `${name}.md`);
-      const text = readTextOrNull(file);
-      if (text === null || !text.trim()) continue;
-      if (MARKER.test(text)) throw new Error(`${file} contains a "<!-- snowy:" marker; snowy's block markers can't appear inside instructions`);
-      out.push({ layer, file, text });
-    }
+  for (const [layer, file] of files) {
+    const text = readTextOrNull(file);
+    if (text === null || !text.trim()) continue;
+    if (MARKER.test(text)) throw new Error(`${file} contains a "<!-- snowy:" marker; snowy's block markers can't appear inside instructions`);
+    out.push({ layer, file, text });
   }
   return out;
 }

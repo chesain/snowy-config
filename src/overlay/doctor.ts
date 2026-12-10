@@ -17,6 +17,7 @@ import type { Entry, Key } from './overlay.ts';
 import { proposals, workIds } from './capture.ts';
 import { findDuplicates } from './duplicates.ts';
 import type { Dupe } from './duplicates.ts';
+import { LAYOUT, repoPath } from '../core/layout.ts';
 
 export type OvEntry = { entry: string; layer: 'core' | 'personal' | 'overlay'; state: string; warn: boolean };
 export type OverlayStatus = {
@@ -124,17 +125,9 @@ export function overlayStatus(paths: Paths): OverlayStatus {
   s.duplicates = findDuplicates(paths, data).dupes;
   if (names.length) {
     s.proposals = proposals(paths, match);
-    for (const dir of [path.join(paths.repoDir, 'content', 'instructions'), path.join(paths.repoDir, 'content', 'instructions', 'personal')]) {
-      let files: string[] = [];
-      try {
-        files = fs.readdirSync(dir).filter((n) => n.endsWith('.md'));
-      } catch {
-        continue;
-      }
-      for (const n of files) {
-        const lines = (readTextOrNull(path.join(dir, n)) ?? '').split('\n').filter((l) => match(l)).length;
-        if (lines) s.content.push(`${path.relative(paths.repoDir, path.join(dir, n))}: ${lines} line(s) name work; published content must not`);
-      }
+    for (const part of ['claudeRules', 'codexRules'] as const) {
+      const lines = (readTextOrNull(repoPath(paths.repoDir, part)) ?? '').split('\n').filter((l) => match(l)).length;
+      if (lines) s.content.push(`${LAYOUT[part]}: ${lines} line(s) name work; published content must not`);
     }
   }
   s.total = s.drift + s.workOutside + s.content.length + s.errors.length + s.duplicates.filter((d) => !d.off && !d.required).length;
