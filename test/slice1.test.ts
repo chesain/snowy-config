@@ -55,13 +55,11 @@ test('2. apply slice1 gives the golden file; mode kept; backups and journal writ
   for (const rule of SNOWY_RULES) assert.equal(data.permissions.deny.filter((x: string) => x === rule).length, 1);
   assert.equal(data.permissions.deny.filter((x: string) => x === 'Read(~/.netrc)').length, 1, 'existing rule not duplicated');
   const recs = journalLines(home).map((l) => JSON.parse(l));
-  assert.deepEqual(recs.map((x) => x.op), ['edit', 'edit', 'edit', 'edit', 'link', ...Array(6).fill('trash')]);
+  assert.deepEqual(recs.map((x) => x.op), ['edit', 'edit', 'edit', 'link', ...Array(6).fill('trash')], 'no CLAUDE.md edit: snowy sync writes that file');
   assert.equal(recs[0].details.removed.length, 23);
   assert.deepEqual(recs[1].details.added, SNOWY_RULES);
   assert.deepEqual(recs[2].details.deny.added, ENV_DENY);
   assert.deepEqual(recs[2].details.ask.added, ASK);
-  assert.equal(recs[3].details.part, 'claude-md');
-  assert.equal(recs[3].backup, null, 'CLAUDE.md did not exist before');
   for (const rec of recs.slice(0, 3)) {
     assert.ok(rec.id && rec.ts && rec.sha_before && rec.sha_after);
     assert.equal(fs.statSync(rec.backup).mode & 0o777, 0o600);

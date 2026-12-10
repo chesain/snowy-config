@@ -17,7 +17,7 @@ import type { RemovedHook } from './hooks.ts';
 import { addDeny, loadDenyRules, removeDeny } from './deny.ts';
 import type { DenyChange } from './deny.ts';
 import { defaultTrashMover, dirTrashMover, diskUsage, existingLeftovers, human, moveBack } from './ccdeck.ts';
-import { addBlock, addEnvSettings, createLink, envDenyRules, linkState, removeBlock, removeEnvSettings } from './envmask.ts';
+import { addEnvSettings, createLink, envDenyRules, linkState, removeBlock, removeEnvSettings } from './envmask.ts';
 import type { BlockChange, EnvSettingsChange } from './envmask.ts';
 import type { OsascriptRunner, TrashMover } from './ccdeck.ts';
 import type { HerdrRunner } from '../prune/herdr.ts';
@@ -164,20 +164,13 @@ export function editText(ctx: Ctx, file: string, feature: string, fn: (text: str
   return writeEdit(ctx, file, feature, text, res.text, mode ?? 0o644, res.details);
 }
 
-/** env-mask on: settings rules, the CLAUDE.md block, the ~/.local/bin/snowy link. Exit 1 if the link spot is taken. */
+/**
+ * env-mask on: settings rules and the ~/.local/bin/snowy link. Exit 1 if the link spot is taken.
+ * The rule agents read (use `snowy env`) is in claude/CLAUDE.md; a block an older snowy added is still undone.
+ */
 function envMaskOn(ctx: Ctx, dryRun: boolean, opts: { skipSettings?: boolean } = {}): number {
   const { paths, o } = ctx;
   if (!opts.skipSettings) editSettings(ctx, 'env-mask', envMaskSettingsTransform(ctx), dryRun);
-  editText(
-    ctx,
-    paths.claudeMd,
-    'env-mask',
-    (text) => {
-      const r = addBlock(text);
-      return r && { text: r.text, details: r.change, summary: [`env-mask: ${r.change.created ? 'create' : 'add a marked block to'} ${tilde(paths.claudeMd, paths)}${r.change.created ? ' with a marked block' : ''}`] };
-    },
-    dryRun,
-  );
   const link = tilde(paths.linkPath, paths);
   const ls = linkState(paths);
   if (ls.state === 'ours') {

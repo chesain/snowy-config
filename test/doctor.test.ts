@@ -58,10 +58,10 @@ test('doctor: hook table, deny status, leftovers, managed flags, hook cost; prin
   assert.equal(after.deny.missing.length, 0);
   assert.equal(after.deny.addedBySnowy, 7);
   assert.equal(after.leftovers.filter((l: any) => l.exists).length, 0);
-  assert.equal(after.journal.active, 11);
+  assert.equal(after.journal.active, 10, "slice1: 3 settings edits, the snowy link and 6 trash moves");
   assert.deepEqual(after.envMask.deny, { expected: 7, present: 7 });
   assert.deepEqual(after.envMask.ask, { expected: 2, present: 2 });
-  assert.equal(after.envMask.claudeMd, 'present');
+  assert.equal(after.envMask.claudeMd, 'absent', 'env-mask no longer writes CLAUDE.md');
   assert.equal(after.envMask.link.state, 'ours');
   assert.equal(rep.envMask.link.state, 'absent');
   assert.equal(rep.envMask.claudeMd, 'absent');

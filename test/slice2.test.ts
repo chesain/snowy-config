@@ -8,6 +8,10 @@ import { frontmatter } from '../src/prune/doctor.ts';
 import { reinsertLockEntries, removeLockEntries } from '../src/prune/pieces.ts';
 import { realHerdrRunner } from '../src/prune/herdr.ts';
 import { resolvePaths } from '../src/core/paths.ts';
+import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
+import { addBlock, addMarkedBlock } from '../src/safety/envmask.ts';
+import { editText } from '../src/safety/ops.ts';
+import type { Ctx } from '../src/safety/ops.ts';
 
 const GOLD_SETTINGS = fs.readFileSync(path.join(S2, 'settings.golden.json'), 'utf8');
 const GOLD_MD = fs.readFileSync(path.join(S2, 'CLAUDE.golden.md'), 'utf8');
@@ -46,7 +50,7 @@ test('slice2 1. --dry-run writes nothing, not even the journal or state folders'
   assert.ok(h.calls.every((c) => c[0] === '--skill'), 'dry-run never unlinks the herdr plugin');
   assert.match(out, /cavecrew: would remove link ~\/\.claude\/skills\/cavecrew -> \.\.\/\.\.\/\.agents\/skills\/cavecrew/);
   assert.match(out, /^-\s+"postman@anthropic-plugin-directory": true,$/m);
-  assert.match(out, /^\+<!-- snowy:attribution:begin -->$/m);
+  assert.doesNotMatch(out, /snowy:attribution:begin/, 'the attribution rule is in claude/CLAUDE.md now');
   assert.match(out, /^\+When I give you a task inside Herdr \(`HERDR_ENV=1`\), give its long/m);
   assert.match(out, /would move the folder ~\/postman \(.*sha256 [0-9a-f]{12}\)/);
   assert.match(out, /would back up ~\/\.config\/herdr\/plugins\.json/);
@@ -206,7 +210,7 @@ test('slice2 6c. a skill link pointing elsewhere is left alone; a missing herdr 
   assert.match(r.err, /warning: herdr-rule: the herdr paragraph was not found verbatim in ~\/\.claude\/CLAUDE\.md; skipped/);
   assert.equal(fs.readlinkSync(link), '../../my-skills/caveman-help');
   assert.equal(has(path.join(home, '.agents', 'skills', 'caveman-help')), false, 'the folder still moves');
-  assert.equal(read(md(home)), '# Mine\n\nNo herdr rule here.\n' + '\n' + GOLD_MD.slice(GOLD_MD.indexOf('<!-- snowy:attribution:begin -->')));
+  assert.equal(read(md(home)), '# Mine\n\nNo herdr rule here.\n', 'no attribution block is added any more');
   await run(home, ['uninstall']);
   assert.equal(read(md(home)), '# Mine\n\nNo herdr rule here.\n');
   assert.equal(fs.readlinkSync(link), '../../my-skills/caveman-help');
@@ -304,7 +308,7 @@ test('slice2 10. a journal with Slice 1 records then Slice 2 records uninstalls 
   assert.ok(recs.length > s1 + 30);
   assert.deepEqual([...new Set(recs.slice(s1).map((x) => x.details.feature))], ['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin']);
   const owned = JSON.parse(read(path.join(path.dirname(journalPath(home)), 'owned.json')));
-  assert.deepEqual(owned.files[md(home)].blocks, ['snowy:env', 'snowy:attribution']);
+  assert.deepEqual(owned.files?.[md(home)]?.blocks ?? [], [], 'no switch adds a CLAUDE.md block now');
   assert.equal(owned.moved.length, REMOVED.length + 3);
   assert.equal(owned.unlinked.length, REMOVED.length);
   const r = await run(home, ['uninstall']);
@@ -315,12 +319,15 @@ test('slice2 10. a journal with Slice 1 records then Slice 2 records uninstalls 
   assert.deepEqual(snapshot(home, (rel) => isSnowyData(rel) || rel === '.Trash'), before);
 });
 
-test('slice2: a Slice 1 env-mask record from before Slice 2 (no block field) still reverts', async () => {
+test('slice2: CLAUDE.md blocks written by an older snowy (env, attribution) still revert on uninstall', async () => {
   const home = makeSlice2Home({ claudeMd: '# Mine\n' });
-  await run(home, ['switch', 'env-mask', 'on']);
+  // what env-mask and pr-attribution wrote before the rules moved into claude/CLAUDE.md
+  const ctx = { paths: resolvePaths({ ...process.env, SNOWY_HOME: home }), o: { out: () => {}, err: () => {} } } as unknown as Ctx;
+  editText(ctx, ctx.paths.claudeMd, 'env-mask', (t) => { const r = addBlock(t); return r && { text: r.text, details: r.change, summary: [] }; }, false);
+  editText(ctx, ctx.paths.claudeMd, 'pr-attribution', (t) => { const r = addMarkedBlock(t, ATTRIBUTION_BLOCK); return r && { text: r.text, details: { ...r.change, what: 'CLAUDE.md attribution block added' }, summary: [] }; }, false);
   const rec = journalLines(home).map((l) => JSON.parse(l)).find((x) => x.details.part === 'claude-md');
   assert.equal('block' in rec.details, false, 'env records keep their Slice 1 shape');
-  await run(home, ['switch', 'pr-attribution', 'on']);
+  assert.match(read(md(home)), /snowy:attribution:begin/);
   fs.appendFileSync(md(home), 'user line\n');
   const r = await run(home, ['uninstall']);
   assert.equal(r.code, 0, r.err);
@@ -436,7 +443,7 @@ test('slice2 doctor: listed skills, herdr states, plugins, attribution, paragrap
   assert.deepEqual(rep.skills.present, []);
   assert.equal(rep.herdrSkill.claude, 'linked');
   assert.equal(rep.herdrRule, 'new');
-  assert.deepEqual(rep.attribution, { value: '{"pr":""}', block: 'present' });
+  assert.deepEqual(rep.attribution, { value: '{"pr":""}', block: 'absent' });
   assert.equal(rep.herdrPlugin, 'not linked');
   assert.equal(rep.listing.total.tokens, rep.listing.after.tokens);
   // without a herdr runner the drift is unknown, never guessed

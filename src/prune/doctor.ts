@@ -290,7 +290,7 @@ export function formatSlice2(r: Slice2Status, paths: Paths): string[] {
   out.push(`   ${ok(hs.claude === 'linked' && hs.drift !== 'drifted')}  ${t(path.join(paths.claudeSkills, 'herdr'))}: ${hsState}`);
   if (r.pluginsError) out.push(`   WARN  plugins list: ${r.pluginsError}`);
   for (const p of r.plugins) out.push(`   ${ok(p.value === 'false' || p.value === 'absent')}  enabledPlugins ${p.id}: ${p.value}`);
-  out.push(`   ${ok(r.attribution.block === 'present')}  attribution: ${r.attribution.value}; ${t(paths.claudeMd)} attribution block: ${r.attribution.block}`);
+  out.push(`   ${ok(/"pr":""/.test(r.attribution.value))}  attribution: ${r.attribution.value} (AI attribution kept out of PR descriptions)`);
   out.push(`   ${ok(r.herdrRule !== 'old')}  herdr paragraph in ${t(paths.claudeMd)}: ${r.herdrRule}`);
   for (const p of r.postman) out.push(`   ${ok(!p.exists)}  ${t(p.path)}: ${p.exists ? `present (${p.size})` : 'absent'}`);
   out.push(`   ${ok(!r.herdrPlugin.startsWith('linked'))}  herdr plugin ${HERDR_PLUGIN_ID}: ${r.herdrPlugin}`);

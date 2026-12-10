@@ -6,16 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
-import { tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
 import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
-import { addMarkedBlock, markedBlock, registerBlock } from '../safety/envmask.ts';
-import { editSettings, editText, registerUndo, switchOff } from '../safety/ops.ts';
+import { markedBlock, registerBlock } from '../safety/envmask.ts';
+import { editSettings, registerUndo, switchOff } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
 import { reloadDaemon } from '../daemon/control.ts';
 import { DEFAULT_THRESHOLDS } from './config.ts';
-import { otherCodexHomes, withCodexHome } from '../core/paths.ts';
 
 export const FEATURE = 'turns';
 
@@ -92,20 +90,6 @@ registerUndo('turns-config', {
   },
 });
 
-function blockEdit(ctx: Ctx, file: string, dryRun: boolean): void {
-  editText(
-    ctx,
-    file,
-    FEATURE,
-    (text) => {
-      const r = addMarkedBlock(text, TURNS_BLOCK);
-      const name = tilde(file, ctx.paths);
-      return r && { text: r.text, details: { ...r.change, what: `${path.basename(file)} turns block added` }, summary: [r.change.created ? `turns: create ${name} with the turn-size and summary block` : `turns: add the turn-size and summary block to ${name}`] };
-    },
-    dryRun,
-  );
-}
-
 async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
   const { paths, o } = ctx;
   const cfg = readPipelineConfig(paths);
@@ -115,14 +99,7 @@ async function turnsOn(ctx: Ctx, dryRun: boolean): Promise<number> {
   }
   if (!featureOn(paths, 'pipeline')) o.err('warning: turns: the event pipeline is not on yet (`snowy switch pipeline on`); snapshots start once it is');
   editSettings(ctx, FEATURE, configTransform(fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
-  blockEdit(ctx, paths.claudeMd, dryRun);
-  if (!fs.existsSync(paths.codexDir)) o.out(`turns: ${tilde(paths.codexDir, paths)} does not exist (Codex not set up); AGENTS.md skipped`);
-  else {
-    const c = codexInstructions(paths);
-    if (c.override) o.err(`warning: turns: Codex reads ${tilde(c.file, paths)} instead of AGENTS.md, so the block goes there`);
-    blockEdit(ctx, c.file, dryRun);
-    for (const dir of otherCodexHomes(paths)) blockEdit(ctx, codexInstructions(withCodexHome(paths, dir)).file, dryRun);
-  }
+  // The turn-size rule agents read is in claude/CLAUDE.md now; a block an older snowy added is still undone.
   if (!dryRun) await reloadDaemon(ctx.paths, ctx.o, 'turns');
   else o.out('turns: would ask a running daemon to re-read its switches');
   return 0;

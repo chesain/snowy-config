@@ -271,7 +271,6 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   if (em.error) out.push(`   WARN  ${em.error}`);
   else out.push(`   ${ok(em.deny.present === em.deny.expected)}  .env deny rules: ${em.deny.present} of ${em.deny.expected} present`);
   out.push(`   ${ok(em.ask.present === em.ask.expected)}  ask rules for \`snowy env --reveal\`: ${em.ask.present} of ${em.ask.expected} present`);
-  out.push(`   ${ok(em.claudeMd === 'present')}  ${t(paths.claudeMd)} block: ${em.claudeMd}`);
   const linkText = em.link.state === 'ours' ? 'links to snowy' : em.link.state === 'absent' ? 'absent' : `taken by ${em.link.what}`;
   out.push(`   ${ok(em.link.state === 'ours')}  ${t(paths.linkPath)}: ${linkText}`);
   out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : 'no'}`);

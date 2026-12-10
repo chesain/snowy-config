@@ -75,8 +75,8 @@ Usage:
                                               slice2 state, skill-listing size)
   snowy switch dead-hooks on|off [--dry-run]  remove / restore the ccdeck and cc-status hooks
   snowy switch cred-deny on|off [--dry-run]   add / remove snowy's credential-store deny rules
-  snowy switch env-mask on|off [--dry-run]    .env read denies, an ask rule for --reveal, the
-                                              ~/.claude/CLAUDE.md block, the ~/.local/bin/snowy link
+  snowy switch env-mask on|off [--dry-run]    .env read denies, an ask rule for --reveal and the
+                                              ~/.local/bin/snowy link (the rule is in claude/CLAUDE.md)
   snowy cleanup ccdeck [--dry-run]            move ccdeck leftovers to the Trash
   snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck
 
@@ -86,8 +86,8 @@ Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
   herdr-skill        replace the ~/.claude/skills/herdr copy with a link to ~/.agents/skills/herdr,
                      refreshing that SKILL.md from \`herdr --skill\` first
   plugins            set the ids in claude/disable-plugins.txt to false in enabledPlugins
-  pr-attribution     attribution.pr = "" (commit attribution unchanged) and a CLAUDE.md block
-                     that keeps AI attribution out of PR descriptions and comments
+  pr-attribution     attribution.pr = "" (commit attribution unchanged); the rule for PR
+                     descriptions and comments is in claude/CLAUDE.md
   herdr-rule         reword the herdr helper paragraph in ~/.claude/CLAUDE.md
   postman-leftovers  move ~/AGENTS.md and ~/postman into the backup folder
   herdr-plugin       \`herdr plugin unlink testy-cool.herdr-sidebar\` (registry backed up first)
@@ -121,9 +121,9 @@ Slice 4, event pipeline (shadow: snowy observes beside the existing hooks):
   snowy doctor --bench [--json]               replay 200 fixture events; p95 must be < 50 ms
 
 Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of the repo):
-  snowy switch turns on|off [--dry-run]       the turns consumer in pipeline.json, and the turn-size and
-                                              Changed/Why/Check block in ~/.claude/CLAUDE.md and
-                                              ~/.codex/AGENTS.md (off leaves the snapshots; see gc --all)
+  snowy switch turns on|off [--dry-run]       the turns consumer in pipeline.json (the turn-size and
+                                              Changed/Why/Check rule is in claude/CLAUDE.md; off leaves
+                                              the snapshots; see gc --all)
   snowy apply slice5 [--dry-run]              the same as \`snowy switch turns on\`
   snowy turns list [--repo P] [--unreviewed] [--json]   turn records, newest first
   snowy turns show <id> [--json]              one turn: files, who changed them, flags, summary

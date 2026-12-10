@@ -1,14 +1,13 @@
-// Slice 5 install piece: `snowy switch turns on|off` (pipeline.json switch and thresholds, the
-// instruction block in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md), dry run, idempotence,
+// Slice 5 install piece: `snowy switch turns on|off` (pipeline.json switch and thresholds; the
+// turn-size rule itself is in claude/CLAUDE.md, which snowy sync writes), dry run, idempotence,
 // journal compatibility with Slice 1, 2 and 4 records, user edits surviving `off`, refs left
 // alone, and the doctor section.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { journalLines, makeHome, run, snapshot } from './helpers.ts';
+import { ROOT, journalLines, makeHome, run, snapshot } from './helpers.ts';
 import { fakeHerdr, isSnowyData, makeSlice2Home } from './slice2-helpers.ts';
-import { TURNS_BLOCK } from '../src/turns/install.ts';
 import { DEFAULT_THRESHOLDS } from '../src/turns/config.ts';
 import { SID, claude, git, harness, makeRepo, write } from './turns-helpers.ts';
 
@@ -19,28 +18,25 @@ const withCodex = (home: string): string => (fs.mkdirSync(path.join(home, '.code
 const text = (f: string): string => fs.readFileSync(f, 'utf8');
 const json = (f: string): any => JSON.parse(text(f));
 
-test('turns on: switch and thresholds in pipeline.json, the block in CLAUDE.md, a new snowy-owned AGENTS.md; a second run changes nothing', async () => {
+test('turns on: switch and thresholds in pipeline.json, CLAUDE.md and AGENTS.md left alone; a second run changes nothing', async () => {
   const home = withCodex(makeHome());
   fs.writeFileSync(claudeMd(home), '# Mine\n');
   const on = await run(home, ['switch', 'turns', 'on']);
   assert.equal(on.code, 0, on.err);
   assert.match(on.err, /event pipeline is not on yet/);
-  assert.match(on.out, /turns: create ~\/\.codex\/AGENTS\.md with the turn-size and summary block/);
   assert.deepEqual(json(cfgFile(home)), { consumers: { turns: true }, turns: DEFAULT_THRESHOLDS });
-  assert.equal(text(claudeMd(home)), '# Mine\n\n' + TURNS_BLOCK.text + '\n');
-  assert.equal(text(agentsMd(home)), TURNS_BLOCK.text + '\n');
-  const lines = TURNS_BLOCK.text.split('\n');
+  assert.equal(text(claudeMd(home)), '# Mine\n');
+  assert.equal(fs.existsSync(agentsMd(home)), false);
+  // the rule agents follow is in your global rules
+  const lines = text(path.join(ROOT, 'claude', 'CLAUDE.md')).split('\n');
   assert.ok(lines.some((l) => l.includes('about 8 files or 400 changed lines')));
   assert.deepEqual(lines.filter((l) => /^ {2}(Changed|Why|Check): /.test(l)).length, 3);
   const recs = journalLines(home).map((l) => JSON.parse(l));
-  assert.deepEqual(recs.map((r) => [r.details.feature, r.details.part]), [['turns', 'turns-config'], ['turns', 'claude-md'], ['turns', 'claude-md']]);
-  assert.deepEqual(recs.map((r) => r.details.block ?? null), [null, 'turns', 'turns']);
+  assert.deepEqual(recs.map((r) => [r.details.feature, r.details.part]), [['turns', 'turns-config']]);
   const n = journalLines(home).length;
   const again = await run(home, ['apply', 'slice5']);
   assert.equal(again.code, 0, again.err);
   assert.equal(journalLines(home).length, n, 'nothing new journaled');
-  const owned = json(path.join(home, '.local', 'share', 'snowy', 'owned.json'));
-  assert.deepEqual(owned.files[agentsMd(home)].blocks, ['snowy:turns']);
 });
 
 test('turns on --dry-run writes nothing and shows each change', async () => {
@@ -49,7 +45,7 @@ test('turns on --dry-run writes nothing and shows each change', async () => {
   const r = await run(home, ['switch', 'turns', 'on', '--dry-run']);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^\+ {4}"turns": true$/m);
-  assert.match(r.out, /^\+<!-- snowy:turns:begin -->$/m);
+  assert.doesNotMatch(r.out, /snowy:turns:begin/);
   assert.match(r.out, /would ask a running daemon to re-read its switches/);
   assert.deepEqual(snapshot(home), before);
 });
@@ -82,7 +78,7 @@ test('user content survives: an existing AGENTS.md and pipeline.json, edits afte
   fs.mkdirSync(path.dirname(cfgFile(home)), { recursive: true });
   fs.writeFileSync(cfgFile(home), JSON.stringify({ port: 47999, consumers: { log: true, fixtures: false } }, null, 2) + '\n');
   assert.equal((await run(home, ['switch', 'turns', 'on'])).code, 0);
-  assert.equal(text(agentsMd(home)), '# Codex rules\n\nBe brief.\n\n' + TURNS_BLOCK.text + '\n');
+  assert.equal(text(agentsMd(home)), '# Codex rules\n\nBe brief.\n');
   assert.deepEqual(json(cfgFile(home)), { port: 47999, consumers: { log: true, fixtures: false, turns: true }, turns: DEFAULT_THRESHOLDS });
   // the user edits both files after `on`
   fs.appendFileSync(agentsMd(home), '\nAlso: run tests.\n');
@@ -99,16 +95,7 @@ test('user content survives: an existing AGENTS.md and pipeline.json, edits afte
   assert.match(off.err, /kept your edited thresholds/);
 });
 
-test('Codex reads AGENTS.override.md first: the block goes there, with a warning; no Codex: skipped; bad config: refused', async () => {
-  const home = withCodex(makeHome());
-  fs.writeFileSync(path.join(home, '.codex', 'AGENTS.override.md'), '# override\n');
-  const r = await run(home, ['switch', 'turns', 'on']);
-  assert.match(r.err, /Codex reads ~\/\.codex\/AGENTS\.override\.md instead of AGENTS\.md/);
-  assert.match(text(path.join(home, '.codex', 'AGENTS.override.md')), /snowy:turns:begin/);
-  assert.equal(fs.existsSync(agentsMd(home)), false);
-  const bare = makeHome();
-  const b = await run(bare, ['switch', 'turns', 'on']);
-  assert.match(b.out, /~\/\.codex does not exist \(Codex not set up\); AGENTS\.md skipped/);
+test('turns on with a damaged pipeline.json is refused and journals nothing', async () => {
   const bad = makeHome();
   fs.mkdirSync(path.dirname(cfgFile(bad)), { recursive: true });
   fs.writeFileSync(cfgFile(bad), '{ not json');
@@ -154,7 +141,7 @@ test('doctor: switch, blocks, snapshot p50/p95 and last error, refs per repo, re
   const t = JSON.parse(j.out).turns;
   assert.equal(t.switch, true);
   assert.equal(t.daemon.state, 'stopped');
-  assert.deepEqual(t.blocks, { claude: 'present', codex: { file: agentsMd(home), state: 'present', override: false } });
+  assert.deepEqual(t.blocks, { claude: 'absent', codex: { file: agentsMd(home), state: 'absent', override: false } }, 'no turns block: the rule is in claude/CLAUDE.md');
   assert.equal(t.snapshots.n, 4);
   assert.ok(t.snapshots.p50 > 0 && t.snapshots.p95 >= t.snapshots.p50);
   assert.equal(t.snapshots.errors, 1);

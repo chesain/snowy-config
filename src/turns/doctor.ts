@@ -89,7 +89,6 @@ export function formatTurns(s: TurnsStatusReport, paths: Paths): string[] {
     const b = s.daemon.live.barrier;
     out.push(`  open turns: ${s.daemon.live.open}; barrier: ${b.waits} waits of ${b.checks} write calls (max ${Math.round(b.maxMs)} ms, ${b.timeouts} at the 2 s cap)`);
   }
-  out.push(`  instruction block: ~/.claude/CLAUDE.md ${s.blocks.claude}${s.blocks.codex ? `, ${tilde(s.blocks.codex.file, paths)} ${s.blocks.codex.state}` : ', Codex not set up'}`);
   if (s.blocks.codex?.override) out.push('  note: Codex reads AGENTS.override.md, so the block lives there');
   const sn = s.snapshots;
   out.push(sn.n ? `  snapshots (${sn.days} d): ${sn.n}, p50 ${sn.p50} ms, p95 ${sn.p95} ms, ${sn.partial} partial, ${sn.errors} errors` : `  snapshots (${sn.days} d): none yet${sn.errors ? `, ${sn.errors} errors` : ''}`);

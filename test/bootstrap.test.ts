@@ -98,7 +98,6 @@ const EXPECT: Record<Kind, Expect> = {
       /^snowy-plugin-codex: ~\/\.codex does not exist \(Codex not set up\); skipped$/m,
       /^snowy-agents-codex: ~\/\.codex does not exist \(Codex not set up\); skipped$/m,
       /^pipeline: ~\/\.codex does not exist \(Codex not set up\); Codex hooks skipped$/m,
-      /^turns: ~\/\.codex does not exist \(Codex not set up\); AGENTS\.md skipped$/m,
       /^codex-perms: ~\/\.codex does not exist \(no work Codex home\); skipped$/m,
       /^instructions: ~\/\.codex does not exist \(Codex not set up\); skipped$/m,
     ],

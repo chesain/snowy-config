@@ -10,7 +10,7 @@ import { clone, fileSha, render, sha256 } from '../core/jsonfile.ts';
 import { appendRecord, newId, saveBackup } from '../core/journal.ts';
 import type { JournalRecord } from '../core/journal.ts';
 import { diskUsage, human, moveBack } from '../safety/ccdeck.ts';
-import { addMarkedBlock, markedBlock, registerBlock } from '../safety/envmask.ts';
+import { markedBlock, registerBlock } from '../safety/envmask.ts';
 import { editSettings, editText, loadSettings, now, registerUndo, switchOff, writeEdit } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
 import { callHerdr, herdrFor } from './herdr.ts';
@@ -369,19 +369,9 @@ registerUndo('attribution', {
   },
 });
 
+/** attribution.pr = "". The rule agents read is in claude/CLAUDE.md; a block an older snowy added is still undone. */
 function prAttributionOn(ctx: Ctx, dryRun: boolean): number {
-  const { paths } = ctx;
   editSettings(ctx, 'pr-attribution', attributionTransform(ctx), dryRun);
-  editText(
-    ctx,
-    paths.claudeMd,
-    'pr-attribution',
-    (text) => {
-      const r = addMarkedBlock(text, ATTRIBUTION_BLOCK);
-      return r && { text: r.text, details: { ...r.change, what: 'CLAUDE.md attribution block added' }, summary: [`pr-attribution: add the attribution block to ${tilde(paths.claudeMd, paths)}`] };
-    },
-    dryRun,
-  );
   return 0;
 }
 

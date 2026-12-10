@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
-import { ENV_BLOCK } from '../src/safety/envmask.ts';
-import { ATTRIBUTION_BLOCK } from '../src/prune/pieces.ts';
 import { claudeTransform } from '../src/pipeline/install.ts';
-import { TURNS_BLOCK } from '../src/turns/install.ts';
 
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
 const link = (home: string): string => path.join(home, '.local', 'bin', 'snowy');
@@ -31,9 +28,7 @@ for (const [label, initial] of [
       const before = snap(home);
       const r = await run(home, ['switch', 'env-mask', 'on']);
       assert.equal(r.code, 0, r.err);
-      assert.ok(fs.readFileSync(md(home), 'utf8').includes(ENV_BLOCK + '\n'));
-      if (initial) assert.ok(fs.readFileSync(md(home), 'utf8').startsWith(initial), 'existing text kept in front');
-      if (initial !== null) assert.equal(fs.statSync(md(home)).mode & 0o777, 0o600);
+      assert.equal(fs.existsSync(md(home)) ? fs.readFileSync(md(home), 'utf8') : null, initial, 'env-mask leaves CLAUDE.md alone: the rule is in claude/CLAUDE.md');
       assert.equal(fs.readlinkSync(link(home)), BIN);
       const s = JSON.parse(readSettings(home));
       assert.ok(s.permissions.deny.includes('Read(//**/.env)'));
@@ -52,30 +47,6 @@ for (const [label, initial] of [
     }
   });
 }
-
-test('a user edit to CLAUDE.md outside the block survives off; a created file with user text is kept', async () => {
-  let home = makeHome();
-  fs.writeFileSync(md(home), '# Mine\nKeep this.\n');
-  await run(home, ['switch', 'env-mask', 'on']);
-  const withBlock = fs.readFileSync(md(home), 'utf8');
-  fs.writeFileSync(md(home), 'Top line I added.\n' + withBlock + 'Bottom line I added.\n');
-  let r = await run(home, ['switch', 'env-mask', 'off']);
-  assert.equal(r.code, 0);
-  assert.match(r.err, /CLAUDE\.md changed since snowy's env-mask edit/);
-  assert.equal(fs.readFileSync(md(home), 'utf8'), 'Top line I added.\n# Mine\nKeep this.\nBottom line I added.\n');
-
-  home = makeHome();
-  await run(home, ['switch', 'env-mask', 'on']);
-  fs.appendFileSync(md(home), '\nMy own note.\n');
-  r = await run(home, ['uninstall']);
-  assert.equal(fs.readFileSync(md(home), 'utf8'), '\nMy own note.\n', 'snowy-created file kept because the user wrote in it');
-
-  home = makeHome();
-  await run(home, ['switch', 'env-mask', 'on']);
-  fs.writeFileSync(md(home), fs.readFileSync(md(home), 'utf8') + '\n'); // whitespace-only edit
-  await run(home, ['uninstall']);
-  assert.equal(exists(home, '.claude/CLAUDE.md'), false, 'snowy-created file deleted when nothing else is in it');
-});
 
 test('link collision is refused; the other parts still apply; apply stops before cleanup', async () => {
   for (const make of [
@@ -111,7 +82,7 @@ test('env-mask --dry-run writes nothing and shows the plan', async () => {
   const r = await run(home, ['switch', 'env-mask', 'on', '--dry-run']);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^\+ {6}"Read\(\/\/\*\*\/\.env\)",?$/m);
-  assert.match(r.out, /^\+<!-- snowy:env:begin -->$/m);
+  assert.doesNotMatch(r.out, /snowy:env:begin/, 'no CLAUDE.md block any more');
   assert.match(r.out, /would link ~\/\.local\/bin\/snowy -> /);
   assert.deepEqual(snapshot(home), before);
 });
@@ -128,11 +99,11 @@ test('install is apply slice1, slice2, slice4, slice5, slice6, slice7, then slic
   // Slice 4 adds its hooks and allowedHttpHookUrls on top (its own golden file is in slice4.test.ts)
   const withPipeline = claudeTransform(47615, path.join(b, '.local', 'bin', 'snowy-hook'))(golden).data;
   assert.equal(readSettings(b), JSON.stringify(withPipeline, null, 2) + '\n');
-  assert.equal(fs.readFileSync(md(b), 'utf8'), ENV_BLOCK + '\n\n' + ATTRIBUTION_BLOCK.text + '\n\n' + TURNS_BLOCK.text + '\n');
+  assert.equal(fs.existsSync(md(b)), false, 'no switch writes CLAUDE.md now; snowy sync writes it from claude/CLAUDE.md');
   assert.equal(fs.readlinkSync(link(b)), BIN);
   assert.equal(exists(b, '.agents-deck'), false);
   const order = journalLines(b).map((l) => JSON.parse(l)).map((x) => x.details.feature ?? x.op);
-  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pr-attribution', 'pipeline', 'pipeline', 'turns', 'turns', 'paceguard', 'herdr', 'notify', 'tree']);
+  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pipeline', 'pipeline', 'turns', 'paceguard', 'herdr', 'notify', 'tree']);
   const help = await run(b, ['--help']);
   assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice, in order/);
   // second install: nothing new

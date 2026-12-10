@@ -164,7 +164,7 @@ test('install → uninstall with a fake code: the extension comes and goes, the 
   assert.equal(f.installed, '0.1.0');
   assert.deepEqual(pipelineJson(home).consumers, { turns: true, vscode: true, paceguard: true, herdr: true, notify: true, sessions: true });
   const parts = journalLines(home).map((l) => JSON.parse(l).details.feature ?? JSON.parse(l).op);
-  assert.deepEqual(parts.slice(parts.indexOf('turns')), ['turns', 'turns', 'vscode', 'vscode', 'paceguard', 'herdr', 'notify', 'tree']);
+  assert.deepEqual(parts.slice(parts.indexOf('turns')), ['turns', 'vscode', 'vscode', 'paceguard', 'herdr', 'notify', 'tree']);
   const u = await run(home, ['uninstall'], { code: f.code });
   assert.equal(u.code, 0, u.err);
   assert.equal(f.installed, null);
