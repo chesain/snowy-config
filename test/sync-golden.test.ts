@@ -2,29 +2,22 @@
 // Refresh after an intended change with `SNOWY_UPDATE_GOLDEN=1 node --test test/sync-golden.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, tempDir } from './helpers.ts';
+import { assertGolden, ROOT, tempDir } from './helpers.ts';
 import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './sync-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/sync/content.ts';
 import { planInstructions, wholeText } from '../src/sync/instructions.ts';
 
 const GOLD = path.join(ROOT, 'test', 'golden', 'sync');
-const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 
 function golden(rel: string, text: string): void {
-  const file = path.join(GOLD, rel);
-  if (UPDATE) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
-  }
-  assert.equal(fs.readFileSync(file, 'utf8'), text, `test/golden/sync/${rel} differs from what the repo generates`);
+  assertGolden(path.join(GOLD, rel), text);
 }
 
 const pathsWith = (overlay: string) => resolvePaths({ SNOWY_HOME: tempDir('home-'), SNOWY_REPO_DIR: TEST_REPO(), SNOWY_OVERLAY_DIR: overlay });
 
-test('slice9 golden 1. instructions blocks from claude/CLAUDE.md plus the sample overlay', () => {
+test('global instructions from claude/CLAUDE.md plus the sample overlay', () => {
   const p = pathsWith(SAMPLE_OVERLAY);
   const claude = instructionParts(p, 'claude');
   const codex = instructionParts(p, 'codex');
@@ -34,7 +27,7 @@ test('slice9 golden 1. instructions blocks from claude/CLAUDE.md plus the sample
   golden('codex/AGENTS.instructions.md', wholeText(renderInstructions(codex)));
 });
 
-test('slice9 golden 2. without an overlay: the first sync replaces a CLAUDE.md with text of its own, and Codex gets the same rules', () => {
+test('without an overlay the first sync replaces CLAUDE.md and Codex gets the same rules', () => {
   const p = pathsWith(path.join(tempDir('none-'), 'overlay'));
   const body = renderInstructions(instructionParts(p, 'claude'));
   const plan = planInstructions('claude', CLAUDE_MD, body, undefined);
@@ -48,7 +41,7 @@ test('slice9 golden 2. without an overlay: the first sync replaces a CLAUDE.md w
   assert.equal(renderInstructions(instructionParts(pathsWith(SAMPLE_OVERLAY), 'codex', false)), body, 'a personal Codex home gets no work rules');
 });
 
-test('slice9 golden 3. the linked skills: names, layers and pins', () => {
+test('linked skill names, layers and pins', () => {
   const p = pathsWith(SAMPLE_OVERLAY);
   const { skills, errors } = contentSkills(p);
   assert.deepEqual(errors, []);

@@ -13,7 +13,7 @@ import { relTo } from '../src/turns/attrib.ts';
 
 const byPath = (rec: any): Record<string, string[]> => Object.fromEntries(rec.files.map((f: any) => [f.path, f.by]));
 
-/** One Claude turn: prompt, an optional Edit of `edit`, `between` (runs while a Bash call is open when bash=true), Stop. */
+/** One Claude turn with optional file writes and a callback between the Bash hooks. */
 async function claudeTurn(h: ReturnType<typeof harness>, repo: string, o: { session?: string; prompt?: string; promptId: string; edit?: Record<string, string>; bash?: () => void; stop?: boolean; bashResponse?: any; transcript?: string }) {
   const s = o.session ?? SID.a;
   await h.send('claude', 'UserPromptSubmit', claude.prompt(s, repo, o.promptId, o.prompt, o.transcript ?? null));
@@ -75,8 +75,8 @@ test('a turn that changes nothing keeps no refs and no record', async () => {
   await h.stop();
 });
 
-test('Bash edits: bashEditDiff in the hook result, in the transcript slice, and "changed while a Bash call ran"', async () => {
-  const repo = makeRepo({ 'README.md': '#\n', 'src/a.ts': 'a\n', 'src/b.ts': 'b\n', 'src/c.ts': 'c\n' });
+test('Bash edits: attribute hook, transcript and mtime changes and exclude large untracked files and LFS paths', async () => {
+  const repo = makeRepo({ '.gitattributes': '*.psd filter=lfs diff=lfs merge=lfs -text\n', 'README.md': '#\n', 'src/a.ts': 'a\n', 'src/b.ts': 'b\n', 'src/c.ts': 'c\n' });
   const transcript = path.join(tempDir('tr-'), 'session.jsonl');
   const row = (promptId: string, file: string) => JSON.stringify({ type: 'user', uuid: `u-${promptId}`, promptId, cwd: repo, timestamp: new Date().toISOString(), toolUseResult: { stdout: '<invented>', bashEditDiff: { changedFiles: [file], files: [{ filePath: file, hunks: [] }], moreFiles: 0 } } });
   fs.writeFileSync(transcript, row('p-old', path.join(repo, 'README.md')) + '\n'); // an earlier turn's row: ignored
@@ -86,13 +86,14 @@ test('Bash edits: bashEditDiff in the hook result, in the transcript slice, and 
     transcript,
     bash: () => {
       write(repo, { 'src/a.ts': 'a via bash (hook result)\n', 'src/b.ts': 'b via bash (transcript)\n', 'src/c.ts': 'c via bash (mtime)\n', 'src/d.ts': 'created\n' });
+      write(repo, { 'data/dump.sql': Buffer.alloc(10 * 1024 * 1024 + 10, 1), 'art/logo.psd': 'pointer\n', 'src/ok.ts': 'ok\n' });
       fs.utimesSync(path.join(repo, 'src/d.ts'), new Date(0), new Date(0)); // only bashEditDiff explains it
       fs.appendFileSync(transcript, row('p-1', path.join(repo, 'src/b.ts')) + '\n');
     },
     bashResponse: { stdout: '', bashEditDiff: { changedFiles: [path.join(repo, 'src/a.ts')], createdFiles: [path.join(repo, 'src/d.ts')], files: [], moreFiles: 0 } },
   });
   const [r] = h.records();
-  assert.deepEqual(byPath(r), { 'src/a.ts': ['bash'], 'src/b.ts': ['bash'], 'src/c.ts': ['bash'], 'src/d.ts': ['bash'] });
+  assert.deepEqual(byPath(r), { 'src/a.ts': ['bash'], 'src/b.ts': ['bash'], 'src/c.ts': ['bash'], 'src/d.ts': ['bash'], 'src/ok.ts': ['bash'] });
   await h.stop();
 });
 
@@ -241,18 +242,6 @@ test('a failed turn (StopFailure) is recorded as failed', async () => {
   assert.equal(r.end, 'failed');
   assert.equal(r.closed, 'failure');
   assert.ok(r.flags.includes('failed'));
-  await h.stop();
-});
-
-test('a big untracked file and an LFS path written in a turn stay out of it', async () => {
-  const repo = makeRepo({ 'README.md': '#\n', '.gitattributes': '*.psd filter=lfs diff=lfs merge=lfs -text\n' });
-  const h = harness();
-  await claudeTurn(h, repo, {
-    promptId: 'p-1',
-    bash: () => write(repo, { 'data/dump.sql': Buffer.alloc(10 * 1024 * 1024 + 10, 1), 'art/logo.psd': 'pointer\n', 'src/ok.ts': 'ok\n' }),
-  });
-  const [r] = h.records();
-  assert.deepEqual(Object.keys(byPath(r)), ['src/ok.ts']);
   await h.stop();
 });
 

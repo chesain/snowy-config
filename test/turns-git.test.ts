@@ -177,7 +177,8 @@ test('timing on a generated ~30k-file repo (copied index vs the 2 s budget)', { 
     fs.mkdirSync(dir, { recursive: true });
     for (let f = 0; f < 100; f++) fs.writeFileSync(path.join(dir, `m${f}.ts`), `export const v${d}_${f} = ${d * 100 + f};\n`);
   }
-  git(repo, 'add', '-A');
+  // Stream the initial blobs into one pack. Keep the normal add/commit index for the timed copies.
+  git(repo, '-c', 'core.bigFileThreshold=1', 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'init');
   const genMs = Date.now() - t0;
   if (genMs > 120_000) return t.skip(`generating the repo took ${genMs} ms`);
@@ -205,6 +206,7 @@ test('timing on a generated ~30k-file repo (copied index vs the 2 s budget)', { 
     return Math.round(performance.now() - t1);
   })();
   const n = Number(git(repo, 'ls-files').split('\n').length);
+  assert.equal(n, 30_000);
   assert.deepEqual(repoState(repo), before);
   const line = `30k timing: ${n} tracked files (generated in ${genMs} ms); start ${starts.join('/')} ms, stop ${stops.join('/')} ms; cold index rebuild ${cold === null ? 'not measured (SNOWY_TIMING_COLD=1)' : `${cold} ms`}`;
   t.diagnostic(line);

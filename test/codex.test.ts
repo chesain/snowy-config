@@ -7,10 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
+import { assertGolden, envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
 import { SLICE11_PIECES } from '../src/codex/pieces.ts';
 
-const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 const FIX11 = path.join(ROOT, 'test', 'fixtures', 'codex-homes');
 const GOLD = path.join(ROOT, 'test', 'golden', 'codex-homes');
 const WORK = fs.readFileSync(path.join(FIX11, 'config.toml'), 'utf8');
@@ -39,13 +38,7 @@ function home11(opts: { personal?: boolean; work?: string } = {}): string {
 }
 
 function golden(name: string, text: string, home: string): void {
-  const file = path.join(GOLD, name);
-  const got = text.replaceAll(home, '@HOME@');
-  if (UPDATE) {
-    fs.mkdirSync(GOLD, { recursive: true });
-    fs.writeFileSync(file, got);
-  }
-  assert.equal(got, read(file), `golden codex-homes/${name} (SNOWY_UPDATE_GOLDEN=1 rewrites it)`);
+  assertGolden(path.join(GOLD, name), text.replaceAll(home, '@HOME@'));
 }
 
 async function allOff(home: string): Promise<void> {

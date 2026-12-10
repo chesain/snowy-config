@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -13,6 +14,14 @@ export const NOW = new Date('2026-12-08T12:00:00.000Z');
 export const BIN = path.join(ROOT, 'bin', 'snowy');
 export const ORIGINAL = fs.readFileSync(path.join(FIX, 'settings.json'), 'utf8');
 export const GOLDEN = fs.readFileSync(path.join(FIX, 'settings.safety.golden.json'), 'utf8');
+
+export function assertGolden(file: string, actual: string): void {
+  if (process.env.SNOWY_UPDATE_GOLDEN === '1') {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, actual);
+  }
+  assert.equal(actual, fs.readFileSync(file, 'utf8'), path.relative(ROOT, file));
+}
 
 // All throwaway homes live under one folder per test process, removed on exit.
 // SNOWY_TEST_TMP picks where (default: the OS temp folder); SNOWY_TEST_KEEP=1 keeps it.

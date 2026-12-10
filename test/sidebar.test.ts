@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { FIX, journalLines, run, snapshot, tempDir } from './helpers.ts';
+import { assertGolden, FIX, journalLines, run, snapshot, tempDir } from './helpers.ts';
 import { LAYOUT_FILE, OVERLAY, RADAR_PID, RADAR_SIDEBAR, SIDEBAR_CONFIG, fakeCaller, sideHome, sideOpts } from './sidebar-helpers.ts';
 import { RADAR_BLOCK, SNOWY_BLOCK, buildBlock, callerFor, checkTables, parseLayout, parseOverlay, planOn, realConfigCheck, revertSidebar, sidebarOwner } from '../src/tree/sidebar.ts';
 import { VIEW } from '../src/tree/sideview.ts';
@@ -28,11 +28,7 @@ const realBefore = sha(REAL_CONF);
 
 test('the generated block matches the golden file', () => {
   const b = buildBlock(RADAR_SIDEBAR, layout, overlay);
-  if (process.env.SNOWY_UPDATE_GOLDEN === '1') {
-    fs.mkdirSync(path.dirname(GOLD), { recursive: true });
-    fs.writeFileSync(GOLD, b.block);
-  }
-  assert.equal(b.block, fs.readFileSync(GOLD, 'utf8'), 'golden sidebar/block.toml (SNOWY_UPDATE_GOLDEN=1 rewrites it)');
+  assertGolden(GOLD, b.block);
   assert.deepEqual(b.notes, []);
   assert.deepEqual(checkTables(b.tables), []);
 });

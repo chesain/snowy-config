@@ -10,11 +10,11 @@ import { patchFiles, toolClass, ulid } from '../src/pipeline/event.ts';
 import { repoLookup } from '../src/pipeline/repo.ts';
 import { redactPayload } from '../src/consumers/fixtures.ts';
 import { CLAUDE_FIX, CODEX_FIX, fakeGit } from './pipeline-helpers.ts';
+import { assertGolden } from './helpers.ts';
 
 const RECV = new Date('2026-12-08T12:00:00.000Z');
 const TERM = { herdr_pane: 'w1:p2', iterm_session: null, tmux_pane: null, tty: null };
 const meta = (agent: string) => ({ term: TERM, clientStart: '2026-12-08T11:59:59.995Z', recv: RECV, cwd: null, agentVersion: agent === 'claude' ? '2.1.339' : '0.174.0' });
-const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
 
 for (const [agent, dir] of [['claude', CLAUDE_FIX], ['codex', CODEX_FIX]] as const) {
   const events = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
@@ -26,11 +26,7 @@ for (const [agent, dir] of [['claude', CLAUDE_FIX], ['codex', CODEX_FIX]] as con
       const out = (await n.normalize(agent, ev, raw, meta(agent))).map((d) => ({ ...d.event, id: '<ulid>' }));
       const goldenFile = path.join(dir, 'golden', `${ev}.json`);
       const text = JSON.stringify(out, null, 2) + '\n';
-      if (UPDATE) {
-        fs.mkdirSync(path.dirname(goldenFile), { recursive: true });
-        fs.writeFileSync(goldenFile, text);
-      }
-      assert.equal(text, fs.readFileSync(goldenFile, 'utf8'), `${agent} ${ev} differs from its golden file`);
+      assertGolden(goldenFile, text);
       // no text from the payload survives: every fixture plants SECRET-… markers in prompts, tool input and output
       assert.ok(!text.includes('SECRET'), `${agent} ${ev} leaks text`);
       assert.deepEqual(n.counts().unknownEvents, {}, `${ev} is a known event`);

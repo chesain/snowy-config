@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIX, envFor, run, tempDir } from './helpers.ts';
+import { assertGolden, FIX, envFor, run, tempDir } from './helpers.ts';
 import { HOME, ROOT_REPO, WT, mockupSnapshot, writeTurnRecords } from './tree-helpers.ts';
 import { newView, plainText, render, summaryLine } from '../src/tree/render.ts';
 import type { ViewState } from '../src/tree/render.ts';
@@ -27,12 +27,7 @@ const GOLD = path.join(FIX, '..', 'golden', 'tree');
 const visible = (s: string): string => s.replaceAll('\x1b', '␛');
 
 function golden(name: string, text: string): void {
-  const file = path.join(GOLD, name);
-  if (process.env.SNOWY_UPDATE_GOLDEN === '1') {
-    fs.mkdirSync(GOLD, { recursive: true });
-    fs.writeFileSync(file, text);
-  }
-  assert.equal(text, fs.readFileSync(file, 'utf8'), `golden ${name} (SNOWY_UPDATE_GOLDEN=1 rewrites it)`);
+  assertGolden(path.join(GOLD, name), text);
 }
 
 const frame = (v: ViewState, w: number, withTurns = true): string => plainText(render(mockupSnapshot(withTurns), v, { width: w, home: HOME })).join('\n') + '\n';
