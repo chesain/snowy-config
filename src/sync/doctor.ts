@@ -34,13 +34,13 @@ export function slice9Status(paths: Paths, opts: { herdr?: HerdrRunner | null } 
     try {
       const st = instructionsState(tg.paths, agent, tg.work);
       if (!st.file) continue;
-      const entries: Entry[] = st.layers.map((l) => ({ name: t(l.file), layer: l.layer, state: st.state === 'current' ? 'in the block' : 'not in the file yet' }));
+      const entries: Entry[] = st.layers.map((l) => ({ name: t(l.file), layer: l.layer, state: st.state === 'current' ? 'in the file' : 'not in the file yet' }));
       const text = readTextOrNull(st.file) ?? '';
       for (const m of text.matchAll(/^<!-- snowy:([a-z-]+):begin -->$/gm)) {
         if (m[1] !== 'instructions') entries.push({ name: `snowy:${m[1]} block`, layer: 'core', state: `owned by \`snowy switch ${FEATURE_BLOCKS[m[1]] ?? m[1]}\`` });
       }
       const drift = st.state === 'current' || st.state === 'none' ? 0 : 1;
-      const note = { current: 'block current', none: 'nothing generated', missing: 'block missing', differs: 'block out of date', edited: 'block edited by hand (sync refuses it)', broken: 'markers damaged', skipped: '' }[st.state];
+      const note = { current: 'current', none: 'nothing generated', missing: 'not written yet', differs: 'out of date', edited: 'edited by hand (sync refuses it)', foreign: 'has text snowy did not write (sync replaces it, keeping a backup)', skipped: '' }[st.state];
       s.targets.push({ target: t(st.file), drift, note, entries });
     } catch (e: any) {
       s.errors.push(`${agent} instructions: ${e.message}`);

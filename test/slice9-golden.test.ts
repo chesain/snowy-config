@@ -8,7 +8,7 @@ import { ROOT, tempDir } from './helpers.ts';
 import { CLAUDE_MD, SAMPLE_OVERLAY, TEST_REPO } from './slice9-helpers.ts';
 import { resolvePaths } from '../src/core/paths.ts';
 import { contentSkills, gitTree, instructionParts, loadLock, renderInstructions } from '../src/sync/content.ts';
-import { blockText, planInstructions } from '../src/sync/instructions.ts';
+import { planInstructions, wholeText } from '../src/sync/instructions.ts';
 
 const GOLD = path.join(ROOT, 'test', 'golden', 'slice9');
 const UPDATE = process.env.SNOWY_UPDATE_GOLDEN === '1';
@@ -30,21 +30,20 @@ test('slice9 golden 1. instructions blocks from claude/CLAUDE.md plus the sample
   const codex = instructionParts(p, 'codex');
   assert.deepEqual(claude.map((x) => x.layer), ['personal', 'overlay']);
   assert.deepEqual(codex.map((x) => x.layer), ['personal', 'overlay', 'overlay']);
-  golden('claude/CLAUDE.instructions.md', blockText(renderInstructions(claude)) + '\n');
-  golden('codex/AGENTS.instructions.md', blockText(renderInstructions(codex)) + '\n');
+  golden('claude/CLAUDE.instructions.md', wholeText(renderInstructions(claude)));
+  golden('codex/AGENTS.instructions.md', wholeText(renderInstructions(codex)));
 });
 
-test('slice9 golden 2. without an overlay: CLAUDE.md as the first sync leaves it, and Codex gets the same rules', () => {
+test('slice9 golden 2. without an overlay: the first sync replaces a CLAUDE.md with text of its own, and Codex gets the same rules', () => {
   const p = pathsWith(path.join(tempDir('none-'), 'overlay'));
   const body = renderInstructions(instructionParts(p, 'claude'));
   const plan = planInstructions('claude', CLAUDE_MD, body, undefined);
   assert.equal(plan.kind, 'write');
   if (plan.kind !== 'write') return;
-  assert.equal(plan.change.prev.kind, 'adopted');
+  assert.equal(plan.change.replaced, 'foreign');
+  assert.match(plan.warn ?? '', /text snowy did not write/);
   golden('claude/CLAUDE.after-first-sync.md', plan.text);
-  // the only change: the two marker lines around the text that was already there
-  const removed = plan.text.split('\n').filter((l) => !l.startsWith('<!-- snowy:instructions:'));
-  assert.equal(removed.join('\n'), CLAUDE_MD);
+  assert.equal(plan.text, wholeText(body));
   assert.equal(renderInstructions(instructionParts(p, 'codex')), body, 'both agents get claude/CLAUDE.md');
   assert.equal(renderInstructions(instructionParts(pathsWith(SAMPLE_OVERLAY), 'codex', false)), body, 'a personal Codex home gets no work rules');
 });

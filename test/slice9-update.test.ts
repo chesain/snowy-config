@@ -85,7 +85,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
     assert.deepEqual(f.calls, [['rev-parse', 'HEAD'], ['pull', '--ff-only'], ['rev-parse', 'HEAD']]);
     assert.match(r.out, /update: already up to date/);
     assert.match(r.out, /gen: generated files match their sources/);
-    assert.match(claudeMd(home), /^<!-- snowy:instructions:begin -->/);
+    assert.match(claudeMd(home), /^<!-- Written by `snowy sync` from claude\/CLAUDE\.md/);
   }
   // new commits: the pulled code runs `sync --rebuild`
   {
@@ -105,7 +105,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
     assert.equal(r.code, 0, r.err);
     assert.deepEqual(relaunched, [['sync', '--rebuild']]);
     assert.match(r.out, /update: aaaaaaa\.\.bbbbbbb; syncing with the new code/);
-    assert.match(claudeMd(home), /^<!-- snowy:instructions:begin -->/);
+    assert.match(claudeMd(home), /^<!-- Written by `snowy sync` from claude\/CLAUDE\.md/);
   }
   // a pull that can't fast-forward: nothing is synced
   {

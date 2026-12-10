@@ -1,4 +1,5 @@
-<!-- snowy:instructions:begin -->
+<!-- Written by `snowy sync` from claude/CLAUDE.md in your snowy-config repo: edit that file, then run `snowy sync`. Edits made here are refused, not overwritten. -->
+
 # Personal preferences
 
 ## Parallel work
@@ -9,4 +10,3 @@ Synthetic overlay text for both agents: the work overlay adds instructions after
 
 ## Codex only (sample overlay)
 - A synthetic line that only Codex gets.
-<!-- snowy:instructions:end -->

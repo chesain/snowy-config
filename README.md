@@ -31,7 +31,7 @@ If you add Codex or herdr later, run the install again; it changes only what is 
 
 | Where | What |
 |---|---|
-| `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | Your global rules, plus the `.env`, attribution and turn-size sections |
+| `~/.claude/CLAUDE.md`, every Codex home's `AGENTS.md` | Your global rules from `claude/CLAUDE.md`, as the whole file (work homes also get the overlay's work-only rules) |
 | `~/.claude/settings.json` | Deny rules for credential stores and `.env` files, the snowy plugin, snowy's hooks, plugins you don't use turned off, no AI attribution in PRs |
 | `~/.codex/config.toml` | The `snowy` permission profile, the snowy plugin, trust for named repos only, status line and notifications |
 | `~/.codex/hooks.json`, `rules/`, `agents/` | snowy's hooks, a rule that blocks revealing `.env` values, the worker agents |

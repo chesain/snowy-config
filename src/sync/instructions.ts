@@ -1,18 +1,16 @@
-// The `instructions` piece: ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md each get one marked
-// block, `<!-- snowy:instructions:begin -->` … `<!-- snowy:instructions:end -->`, holding the
-// instructions generated from content/ (and the overlay). Everything outside the block is
-// the user's (and the other pieces' blocks, env, attribution and turns, stay theirs).
-//   - The first sync adopts the text in place when the file already holds it verbatim:
-//     only the two marker lines are added.
-//   - Otherwise the block goes at the top of the file (or makes the file).
-//   - A block edited by hand since snowy wrote it is never overwritten: sync refuses that file.
-// Block-level HTML comments are stripped before Claude reads CLAUDE.md, so the markers cost
-// Claude nothing (https://code.claude.com/docs/en/memory, checked 2026-12-09).
+// The `instructions` piece: snowy sync writes ~/.claude/CLAUDE.md and each Codex home's AGENTS.md
+// whole: a header line, your rules from claude/CLAUDE.md, and in a work home the overlay's
+// work-only rules. The file is snowy's:
+//   - A file an older snowy wrote block by block (only snowy:<name> blocks in it) is replaced.
+//   - A file with text snowy didn't write is replaced the first time, with a warning; the old
+//     text is in the backup.
+//   - A file edited by hand since snowy wrote it is never overwritten: sync refuses it.
+// Records from the block era (one snowy:instructions block) are still undone as before.
 import fs from 'node:fs';
 import type { Paths } from '../core/paths.ts';
 import { tilde } from '../core/paths.ts';
 import { activeRecords, readJournal } from '../core/journal.ts';
-import { readTextOrNull } from '../core/jsonfile.ts';
+import { readTextOrNull, sha256 } from '../core/jsonfile.ts';
 import { unifiedDiff } from '../core/diff.ts';
 import { editText, registerUndo } from '../safety/ops.ts';
 import type { Ctx } from '../safety/ops.ts';
@@ -46,6 +44,7 @@ export function findInstructions(text: string): Found {
   return { state: 'present', start: b[0], stop, text: text.slice(b[0], stop) };
 }
 
+/** An instructions record from before 2026-12-10, when snowy kept one marked block in the file. */
 export type InstrChange = {
   part: 'instructions';
   agent: Agent;
@@ -56,42 +55,44 @@ export type InstrChange = {
   created: boolean;
 };
 
-export type Plan = { kind: 'current' } | { kind: 'nothing' } | { kind: 'refuse'; why: string } | { kind: 'write'; text: string; change: InstrChange; summary: string };
+/** The first line of each file snowy writes. */
+export const HEADER = '<!-- Written by `snowy sync` from claude/CLAUDE.md in your snowy-config repo: edit that file, then run `snowy sync`. Edits made here are refused, not overwritten. -->';
+export const wholeText = (body: string): string => `${HEADER}\n\n${body}`;
 
-/** `lastWritten`: the block of snowy's newest record for this file (undefined when snowy never wrote one). */
-export function planInstructions(agent: Agent, text: string | null, body: string, lastWritten: string | null | undefined): Plan {
-  const cur = text ?? '';
-  const f = findInstructions(cur);
-  if (f.state === 'broken') return { kind: 'refuse', why: 'its snowy:instructions marker lines are missing, repeated or out of order; fix them by hand' };
-  const want = body ? blockText(body) : null;
-  if (f.state === 'present') {
-    if (f.text === want) return { kind: 'current' };
-    if (lastWritten === undefined || f.text !== lastWritten) return { kind: 'refuse', why: 'its snowy:instructions block was edited since snowy wrote it. Move your edit into content/instructions/ (or outside the block), or put the block back, then sync again' };
-    if (want === null) {
-      const after = cur.slice(f.stop);
-      const next = cur.slice(0, f.start) + (after.startsWith('\n') ? after.slice(1) : after);
-      return { kind: 'write', text: next, change: { part: 'instructions', agent, block: null, prev: { kind: 'block', text: f.text }, created: false }, summary: 'remove the instructions block (content/ has none for this agent)' };
-    }
-    return { kind: 'write', text: cur.slice(0, f.start) + want + cur.slice(f.stop), change: { part: 'instructions', agent, block: want, prev: { kind: 'block', text: f.text }, created: false }, summary: 'update the instructions block' };
+/** A whole-file write: what the file held before it. */
+export type WholeChange = { part: 'instructions'; agent: Agent; whole: true; created: boolean; replaced: 'none' | 'ours' | 'snowy-blocks' | 'foreign' };
+
+export type Plan = { kind: 'current' } | { kind: 'nothing' } | { kind: 'refuse'; why: string } | { kind: 'write'; text: string; change: WholeChange; summary: string; warn?: string };
+
+/** True when everything outside snowy's marked blocks is whitespace: a file an older snowy wrote block by block. */
+export function onlySnowyBlocks(text: string): boolean {
+  return text.replace(/^<!-- snowy:([a-z-]+):begin -->$[\s\S]*?^<!-- snowy:\1:end -->$/gm, '').trim() === '';
+}
+
+/** `lastSha`: sha256 of what snowy last wrote to this file (undefined when it never wrote it whole). */
+export function planInstructions(agent: Agent, text: string | null, body: string, lastSha: string | null | undefined): Plan {
+  if (!body) return { kind: 'nothing' };
+  const want = wholeText(body);
+  if (text === want) return { kind: 'current' };
+  const change = (replaced: WholeChange['replaced']): WholeChange => ({ part: 'instructions', agent, whole: true, created: text === null, replaced });
+  if (text === null) return { kind: 'write', text: want, change: change('none'), summary: 'create it from claude/CLAUDE.md' };
+  if (lastSha !== undefined) {
+    if (sha256(text) === lastSha) return { kind: 'write', text: want, change: change('ours'), summary: 'update it from claude/CLAUDE.md' };
+    return { kind: 'refuse', why: 'it was edited since snowy wrote it. Move your edit into claude/CLAUDE.md (work-only rules into local/overlay/instructions/), then sync again' };
   }
-  if (want === null) return { kind: 'nothing' };
-  // adopt: the generated text is already there, verbatim, once, from the start of a line
-  const i = cur.indexOf(body);
-  if (i >= 0 && cur.indexOf(body, i + 1) < 0 && (i === 0 || cur[i - 1] === '\n')) {
-    const next = cur.slice(0, i) + want + '\n' + cur.slice(i + body.length);
-    return { kind: 'write', text: next, change: { part: 'instructions', agent, block: want, prev: { kind: 'adopted', body }, created: false }, summary: 'wrap the instructions already there in snowy:instructions markers (the text itself is unchanged)' };
-  }
-  const tail = '\n' + (cur === '' ? '' : '\n');
+  if (onlySnowyBlocks(text)) return { kind: 'write', text: want, change: change('snowy-blocks'), summary: "replace snowy's marked blocks with the whole file from claude/CLAUDE.md" };
   return {
     kind: 'write',
-    text: want + tail + cur,
-    change: { part: 'instructions', agent, block: want, prev: { kind: 'none', tail }, created: text === null },
-    summary: text === null ? 'create it with the instructions block' : 'add the instructions block at the top',
+    text: want,
+    change: change('foreign'),
+    summary: 'replace it with the file from claude/CLAUDE.md',
+    warn: 'it had text snowy did not write; that text is in the backup (`snowy backup list`), so move what you want to keep into claude/CLAUDE.md',
   };
 }
 
 registerUndo('instructions', {
   text: (text, rec) => {
+    if (rec.details?.whole) return { text, note: 'changed since snowy wrote it; left as is (the backup has what was there before)' };
     const c = rec.details as InstrChange;
     if (c.block === null) return { text, note: 'snowy had removed its instructions block here; left as is' };
     const f = findInstructions(text);
@@ -121,13 +122,13 @@ export function instructionsTarget(paths: Paths, agent: Agent): string | null {
   return fs.existsSync(paths.codexDir) ? codexInstructions(paths).file : null;
 }
 
-/** The block of snowy's newest active instructions record for this file. */
-export function lastWrittenBlock(paths: Paths, file: string): string | null | undefined {
-  const recs = activeRecords(readJournal(paths)).filter((r) => r.op === 'edit' && r.target === file && r.details?.part === 'instructions');
-  return recs.length ? (recs[recs.length - 1].details.block ?? null) : undefined;
+/** sha256 of snowy's newest active whole-file write to this file; undefined when it never wrote it whole. */
+export function lastWrittenSha(paths: Paths, file: string): string | null | undefined {
+  const recs = activeRecords(readJournal(paths)).filter((r) => r.op === 'edit' && r.target === file && r.details?.part === 'instructions' && r.details?.whole);
+  return recs.length ? recs[recs.length - 1].sha_after : undefined;
 }
 
-export type InstrState = { agent: Agent; file: string | null; body: string; state: 'current' | 'missing' | 'differs' | 'edited' | 'broken' | 'none' | 'skipped'; layers: { layer: string; file: string }[] };
+export type InstrState = { agent: Agent; file: string | null; body: string; state: 'current' | 'missing' | 'differs' | 'edited' | 'foreign' | 'none' | 'skipped'; layers: { layer: string; file: string }[] };
 
 /** Read-only: how one agent's file compares with what the repo generates. */
 export function instructionsState(paths: Paths, agent: Agent, work = true): InstrState {
@@ -136,16 +137,20 @@ export function instructionsState(paths: Paths, agent: Agent, work = true): Inst
   const file = instructionsTarget(paths, agent);
   const layers = parts.map((p) => ({ layer: p.layer, file: p.file }));
   if (!file) return { agent, file, body, state: 'skipped', layers };
-  const f = findInstructions(readTextOrNull(file) ?? '');
+  const text = readTextOrNull(file);
   let state: InstrState['state'];
-  if (f.state === 'broken') state = 'broken';
-  else if (f.state === 'absent') state = body ? 'missing' : 'none';
-  else if (body && f.text === blockText(body)) state = 'current';
-  else state = f.text === lastWrittenBlock(paths, file) ? 'differs' : 'edited';
+  if (!body) state = 'none';
+  else if (text === wholeText(body)) state = 'current';
+  else if (text === null) state = 'missing';
+  else {
+    const last = lastWrittenSha(paths, file);
+    if (last !== undefined) state = sha256(text) === last ? 'differs' : 'edited';
+    else state = onlySnowyBlocks(text) ? 'differs' : 'foreign';
+  }
   return { agent, file, body, state, layers };
 }
 
-/** `snowy switch instructions on`: write both agents' blocks. Exit 1 when a file was refused. */
+/** `snowy switch instructions on`: write every agent home's file. Exit 1 when a file was refused. */
 export function instructionsOn(ctx: Ctx, dryRun: boolean): number {
   const { o } = ctx;
   let code = 0;
@@ -160,7 +165,7 @@ export function instructionsOn(ctx: Ctx, dryRun: boolean): number {
     const parts = instructionParts(paths, agent, work);
     const body = renderInstructions(parts);
     const text = readTextOrNull(file);
-    const plan = planInstructions(agent, text, body, lastWrittenBlock(paths, file));
+    const plan = planInstructions(agent, text, body, lastWrittenSha(paths, file));
     const from = parts.length ? parts.map((p) => `${p.layer}: ${tilde(p.file, paths)}`).join(', ') : 'no instruction files';
     if (plan.kind === 'current') {
       o.out(`instructions: ${name} is current (${from})`);
@@ -172,16 +177,14 @@ export function instructionsOn(ctx: Ctx, dryRun: boolean): number {
     }
     if (plan.kind === 'refuse') {
       o.err(`snowy: refusing to sync ${name}: ${plan.why}. Nothing was changed there.`);
-      const f = findInstructions(text ?? '');
-      if (f.state === 'present' && body) {
-        const d = unifiedDiff(f.text + '\n', blockText(body) + '\n', `a/${name} (now)`, `b/${name} (from the repo)`);
-        if (d) o.err(d.trimEnd());
-      }
+      const d = unifiedDiff(text ?? '', wholeText(body), `a/${name} (now)`, `b/${name} (from claude/CLAUDE.md)`);
+      if (d) o.err(d.trimEnd());
       code = 1;
       continue;
     }
     if (agent === 'codex' && Buffer.byteLength(plan.text) > CODEX_CAP) o.err(`warning: instructions: ${name} would be ${Buffer.byteLength(plan.text)} bytes; Codex reads only the first 32 KiB by default`);
-    editText(ctx, file, INSTRUCTIONS, () => ({ text: plan.text, details: { ...plan.change, what: `${agent} instructions block` }, summary: [`instructions: ${name}: ${plan.summary} (${from})`] }), dryRun);
+    if (plan.warn) o.err(`warning: instructions: ${name}: ${plan.warn}`);
+    editText(ctx, file, INSTRUCTIONS, () => ({ text: plan.text, details: { ...plan.change, what: `${agent} instructions (whole file)` }, summary: [`instructions: ${name}: ${plan.summary} (${from})`] }), dryRun);
   }
   return code;
 }

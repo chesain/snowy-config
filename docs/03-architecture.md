@@ -193,7 +193,7 @@ Merge rules:
 - An overlay never writes a key that managed policy controls.
 - The overlay owns the entries it lists. An entry already present with the overlay's value is taken over without a write. An entry present with another value is refused, never edited. An entry the overlay drops is removed only if it still has the value snowy wrote. Secret-looking env values are never copied into the overlay; their names are listed under `keptInPlace`.
 
-Instructions are generated in layer order, core (`content/instructions/`) → personal (`content/instructions/personal/`) → work overlay (`local/overlay/instructions/`), each `global.md` before the agent's own file, into one marked block per agent file. The env, attribution and turns blocks stay owned by their switches. `snowy doctor` lists every entry with its layer and owner.
+Instructions come from one file, `claude/CLAUDE.md` (`codex/AGENTS.md` is generated from it for reading), then in a work home the overlay's `local/overlay/instructions/{global,<agent>}.md`. Since 2026-12-10 `snowy sync` writes `~/.claude/CLAUDE.md` and every Codex home's `AGENTS.md` whole, under a header line: a file holding only snowy's old marked blocks is replaced, a file with other text is replaced with a warning (the backup keeps it), and a file edited by hand since snowy wrote it is refused. The env, attribution and turn-size rules are sections of `claude/CLAUDE.md`, no longer blocks owned by their switches. `snowy doctor` lists every source with its layer.
 
 ## Credentials: what agents can read
 

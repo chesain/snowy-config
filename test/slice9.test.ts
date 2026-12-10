@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, journalLines, snapshot, tempDir } from './helpers.ts';
+import { HEADER, wholeText } from '../src/sync/instructions.ts';
 import { AGENTS_MD, CLAUDE_MD, KEPT, PERSONAL, PERSONAL_SKILL, SAMPLE_OVERLAY, THIRD_PARTY, lockFor, makeSlice9Home, personalRepo, run9, TEST_REPO } from './slice9-helpers.ts';
 import { genCodexAgents } from '../src/plugin/gen.ts';
-
 const claudeMd = (h: string): string => fs.readFileSync(path.join(h, '.claude', 'CLAUDE.md'), 'utf8');
 const agentsMd = (h: string): string => fs.readFileSync(path.join(h, '.codex', 'AGENTS.md'), 'utf8');
 const lock = (h: string): any => JSON.parse(fs.readFileSync(path.join(h, '.agents', '.skill-lock.json'), 'utf8'));
@@ -25,12 +25,13 @@ test('slice9 1. --dry-run writes nothing, not even the journal', async () => {
     out += r.out + r.err;
   }
   assert.deepEqual(snapshot(home), before);
-  assert.match(out, /instructions: ~\/\.claude\/CLAUDE\.md: wrap the instructions already there in snowy:instructions markers/);
-  assert.match(out, /^\+<!-- snowy:instructions:begin -->$/m);
+  assert.match(out, /instructions: ~\/\.claude\/CLAUDE\.md: replace it with the file from claude\/CLAUDE\.md/);
+  assert.match(out, /warning: instructions: ~\/\.claude\/CLAUDE\.md: it had text snowy did not write/);
+  assert.match(out, /^\+<!-- Written by `snowy sync` from claude\/CLAUDE\.md/m);
   assert.match(out, /~\/\.agents\/skills\/caveman: would move the identical folder into the backup folder, then link -> shared\/skills\/caveman/);
 });
 
-test('slice9 2. first sync on a home like the real one: markers only, links, a refusal for the differing copy', async () => {
+test('slice9 2. first sync on a home like the real one: the whole file, links, a refusal for the differing copy', async () => {
   const repo = personalRepo();
   const home = makeSlice9Home({ repo });
   const refused = await run9(home, ['sync'], { repo });
@@ -38,8 +39,10 @@ test('slice9 2. first sync on a home like the real one: markers only, links, a r
   assert.match(refused.err, new RegExp(`~/\\.agents/skills/${PERSONAL_SKILL} is a folder that differs from the repo \\(SKILL\\.md \\(differs\\)\\)`));
   assert.match(refused.err, new RegExp(`--replace ${PERSONAL_SKILL}`));
   // the instructions piece still ran; the skills were left exactly as they were
-  assert.equal(claudeMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n${CLAUDE_MD.slice(PERSONAL.length)}`);
-  assert.equal(agentsMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n\n${AGENTS_MD}`, 'Codex gets the same rules, at the top');
+  assert.equal(claudeMd(home), wholeText(PERSONAL), 'the whole file, from claude/CLAUDE.md');
+  assert.match(refused.err, /warning: instructions: ~\/\.claude\/CLAUDE\.md: it had text snowy did not write/);
+  assert.equal(agentsMd(home), wholeText(PERSONAL), 'Codex gets the same rules; its file held only snowy blocks, so no warning');
+  assert.doesNotMatch(refused.err, /AGENTS\.md: it had text/);
   for (const n of [...KEPT, PERSONAL_SKILL]) assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), null);
   const ok = await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo });
   assert.equal(ok.code, 0, ok.err);
@@ -80,41 +83,38 @@ test('slice9 4. a fresh home: CLAUDE.md is made, folders made for the links go a
   const before = homeState(home);
   const r = await run9(home, ['sync'], { overlay: SAMPLE_OVERLAY });
   assert.equal(r.code, 0, r.err);
-  assert.ok(claudeMd(home).startsWith('<!-- snowy:instructions:begin -->\n# Personal preferences'));
-  assert.match(agentsMd(home), /^<!-- snowy:instructions:begin -->\n# Personal preferences\n[\s\S]*\n## Work notes \(sample overlay\)/);
+  assert.ok(claudeMd(home).startsWith(HEADER + '\n\n# Personal preferences'));
+  assert.match(agentsMd(home), /^<!-- Written by `snowy sync`[^\n]*\n\n# Personal preferences\n[\s\S]*\n## Work notes \(sample overlay\)/);
   assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(TEST_REPO(), 'shared', 'skills', 'herdr'));
   assert.equal((await run9(home, ['uninstall'])).code, 0);
   assert.deepEqual(homeState(home), before);
   assert.ok(!fs.existsSync(path.join(home, '.agents')));
 });
 
-test('slice9 5. a user edit since the sync is kept', async () => {
+test('slice9 5. a file edited by hand is refused, never overwritten', async () => {
   const home = makeSlice9Home();
   assert.equal((await run9(home, ['sync'])).code, 0);
-  // an edit outside the block: a content change still updates the block, and the edit stays
-  fs.appendFileSync(path.join(home, '.claude', 'CLAUDE.md'), '\nMy own line.\n');
+  assert.equal(claudeMd(home), wholeText(PERSONAL));
+  // a rules change and no hand edit: sync rewrites the whole file
   const up = await run9(home, ['sync'], { overlay: SAMPLE_OVERLAY });
   assert.equal(up.code, 0, up.err);
-  assert.match(up.out, /instructions: ~\/\.claude\/CLAUDE\.md: update the instructions block/);
+  assert.match(up.out, /instructions: ~\/\.claude\/CLAUDE\.md: update it from claude\/CLAUDE\.md/);
   assert.match(claudeMd(home), /## Work notes \(sample overlay\)/);
-  assert.ok(claudeMd(home).endsWith('\nMy own line.\n'));
-  // off with the edit present: only snowy's part goes, the edit and the other blocks stay
-  const off = await run9(home, ['switch', 'instructions', 'off']);
-  assert.equal(off.code, 0);
-  assert.equal(claudeMd(home), CLAUDE_MD + '\nMy own line.\n');
-  assert.match(off.err, /undoing only snowy's part/);
-  // an edit inside the block: sync refuses that file and leaves it alone
-  assert.equal((await run9(home, ['sync'])).code, 0);
-  const edited = claudeMd(home).replace('Hand long, independent parts', 'Hand long, separate parts');
+  // a hand edit: sync refuses that file, shows the difference and leaves it alone
+  const edited = claudeMd(home) + '\nMy own line.\n';
   fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), edited);
-  const r = await run9(home, ['sync'], { overlay: SAMPLE_OVERLAY });
+  const r = await run9(home, ['sync']);
   assert.equal(r.code, 1);
-  assert.match(r.err, /refusing to sync ~\/\.claude\/CLAUDE\.md: its snowy:instructions block was edited since snowy wrote it/);
+  assert.match(r.err, /refusing to sync ~\/\.claude\/CLAUDE\.md: it was edited since snowy wrote it/);
+  assert.match(r.err, /^-My own line\.$/m);
   assert.equal(claudeMd(home), edited);
   const doc = await run9(home, ['doctor', '--json']);
   const t = JSON.parse(doc.out).slice9.targets.find((x: any) => x.target === '~/.claude/CLAUDE.md');
   assert.equal(t.drift, 1);
-  assert.equal(t.note, 'block edited by hand (sync refuses it)');
+  assert.equal(t.note, 'edited by hand (sync refuses it)');
+  // off leaves an edited file as it is
+  assert.equal((await run9(home, ['switch', 'instructions', 'off'])).code, 0);
+  assert.equal(claudeMd(home), edited);
 });
 
 test('slice9 6. refusals: an unowned file, folder or link in a link spot stops skill-links before it writes', async () => {
@@ -174,9 +174,9 @@ test('slice9 8. doctor: drift per target before and after, with layers', async (
   assert.equal((await run9(home, ['sync'], { repo })).code, 0);
   const text = (await run9(home, ['doctor'], { repo })).out;
   assert.match(text, /^Source of truth \(Slice 9\)/m);
-  assert.match(text, /ok {4}~\/\.claude\/CLAUDE\.md: drift 0 \(block current\)/);
-  assert.match(text, /claude\/CLAUDE\.md {2}\[personal\] {2}in the block/);
-  assert.match(text, /snowy:turns block {2}\[core\] {2}owned by `snowy switch turns`/);
+  assert.match(text, /ok {4}~\/\.claude\/CLAUDE\.md: drift 0 \(current\)/);
+  assert.match(text, /claude\/CLAUDE\.md {2}\[personal\] {2}in the file/);
+  assert.doesNotMatch(text, /snowy:turns block/, "the whole file replaced the old marked blocks");
   assert.match(text, /caveman {2}\[third-party, JuliusBrussee\/caveman@4c7c112 \(Apache-2\.0\)\] {2}linked/);
   assert.match(text, new RegExp(`${PERSONAL_SKILL} {2}\\[personal\\] {2}linked`));
   assert.match(text, /ok {4}total drift 0/);
