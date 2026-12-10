@@ -41,10 +41,19 @@ In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side 
 
 Needs macOS, git and Node.js 22.18 or newer (snowy's TypeScript runs directly, with no build step), and Claude Code, Codex, or both. Optional: `cc` from Apple's Command Line Tools (`xcode-select --install`) for the faster hook client (without it snowy uses a sh + curl one); herdr for the session tree; VS Code with `code` and npm for the review extension.
 
-Run Codex once before you install: snowy sets Codex up only where `~/.codex` exists. Claude Code's settings are written even before its first run. If you add Codex or herdr later, run `bin/snowy install` again; it changes only what is new.
+Run Codex once before you install: snowy sets Codex up only where `~/.codex` exists. Claude Code's settings are written even before its first run. If you add Codex or herdr later, run the install again; it changes only what is new.
 
 ```sh
-git clone https://github.com/chesain/snowy-config.git && cd snowy-config
+npx github:chesain/snowy-config --dry-run   # what it would clone and install
+npx github:chesain/snowy-config             # clone into ~/snowy-config (or update it), then install
+```
+
+The repo has to stay where it is: your skills, the plugins and `~/.local/bin/snowy` link into it. So `npx` runs a small installer that clones it into `~/snowy-config` (`--dir <folder>` for another place; an existing install is found and updated with `git pull --ff-only`), then runs `bin/snowy install` from there. Nothing is published to npm. `--no-install` only clones or updates.
+
+By hand, the same steps:
+
+```sh
+git clone https://github.com/chesain/snowy-config.git ~/snowy-config && cd ~/snowy-config
 bin/snowy doctor               # read-only health check (before install it lists what install adds)
 bin/snowy install --dry-run    # preview every change
 bin/snowy install              # apply; each file is backed up first

@@ -5,8 +5,11 @@
   "description": "One standard setup for Claude Code and Codex CLI, installed into each agent's native config.",
   "type": "module",
   "bin": {
-    "snowy": "bin/snowy"
+    "snowy-config": "bin/snowy-config.mjs"
   },
+  "files": [
+    "bin/snowy-config.mjs"
+  ],
   "engines": {
     "node": ">=22.18"
   },
