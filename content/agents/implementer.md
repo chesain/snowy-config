@@ -13,7 +13,7 @@ Work in this order and report each step:
 3. **Refactor.** Tidy only what you just wrote, with the tests still green. Run the verify command again.
 
 Rules:
-- Stay inside the task. Don't touch files the task doesn't need, don't fix unrelated problems (list them in your report instead), and keep within about 8 files or 400 changed lines.
+- Stay inside the task. Don't touch files the task doesn't need, don't fix unrelated problems (list them in your report instead), and keep within about 8 files or 400 changed lines. If the task only works as a whole and needs more, finish it in one piece and say why it is large; never stop halfway with the code broken.
 - Never weaken, skip or delete an existing test to get to green.
 - Don't commit, push, or change git state beyond your edits.
 - If two GREEN attempts fail, stop and report what you tried and why it failed.

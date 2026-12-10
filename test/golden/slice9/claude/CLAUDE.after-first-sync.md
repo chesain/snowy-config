@@ -19,7 +19,9 @@ Leave AI attribution (Co-Authored-By lines, "Generated with ..." footers) out of
 
 <!-- snowy:turns:begin -->
 ## Turn size and summary
-- Work in steps of at most about 8 files or 400 changed lines. Split larger changes across turns.
+- Work in steps of about 8 files or 400 changed lines, split at natural boundaries.
+- Each step must leave the code working, with tests passing.
+- Don't split a change that only works as a whole: do it in one step and say why it is large.
 - End every turn that changed files with these three lines:
   Changed: <what changed>
   Why: <why>

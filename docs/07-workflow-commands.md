@@ -51,7 +51,7 @@ Each plan gets a hidden folder, `.snowy/plans/<slug>/`, made by `snowy plans ini
 
 ### `/snowy:tasks`
 
-1. Splits the approved plan into tasks, each small enough for one reviewable turn: about 8 files or 400 changed lines at most, the pace-guard notice level ([05](05-turn-review.md)).
+1. Splits the approved plan into tasks, each small enough for one reviewable turn: about 8 files or 400 changed lines, the pace-guard notice level ([05](05-turn-review.md)), split at natural boundaries. Each task leaves the code working with its tests passing; a change that only works as a whole stays one task, marked large with the reason.
 2. Orders them into **waves** by dependency. Tasks in one wave don't depend on each other.
 3. Scores each task's **difficulty (1–5)** from ambiguity, coupling, risk (security, data, migrations, concurrency), size and test difficulty, and assigns a model and effort from §Routing. `TASKS.md` records the tier name, the Claude alias or the Codex family, never a model id or slug.
 

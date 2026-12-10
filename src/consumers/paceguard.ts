@@ -66,7 +66,7 @@ export class PaceGuard {
 
   private keepSmall(): string {
     const n = readTurnsConfig(this.paths).thresholds.notice;
-    return `Keep this turn small: at most about ${n.files} files or ${fmt(n.lines)} changed lines, and end it with the Changed / Why / Check lines.`;
+    return `Keep this turn small: about ${n.files} files or ${fmt(n.lines)} changed lines, split at a natural boundary that leaves the code working, and end it with the Changed / Why / Check lines.`;
   }
 
   /** The reply to one UserPromptSubmit (turn.start). */

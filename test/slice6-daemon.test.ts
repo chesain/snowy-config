@@ -160,7 +160,7 @@ test('pace guard on: quiet and notice stay silent; warn tells the agent once', (
   assert.equal(g.reply(prompt()), undefined, 'notice: a badge flag only');
   put(big('warn', 3));
   const a = g.reply(prompt());
-  assert.match(a!.context!, /^snowy pace guard: the previous turn \(t3: 1 file, \+1,100 −3 lines\) is unreviewed and large\. Keep this turn small: at most about 8 files or 400 changed lines/);
+  assert.match(a!.context!, /^snowy pace guard: the previous turn \(t3: 1 file, \+1,100 −3 lines\) is unreviewed and large\. Keep this turn small: about 8 files or 400 changed lines, split at a natural boundary that leaves the code working/);
   assert.equal(a!.block, undefined);
   assert.equal(g.reply(prompt()), undefined, 'once per turn');
   put(big('gate', 4));

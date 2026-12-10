@@ -52,7 +52,7 @@ Run `snowy plans current --json`. If there is no plan for this branch, say so an
 
 ## 2. Split
 
-Split the work into tasks that each fit one reviewable turn: at most about 8 files or 400 changed lines. Every acceptance criterion is covered by at least one task, and every task covers at least one criterion (`AC…`), or is marked as setup with the reason.
+Split the work into tasks that each fit one reviewable turn: about 8 files or 400 changed lines, split at natural boundaries. Each task leaves the code working, with its tests passing. A change that only works as a whole stays one task: mark it large and say why. Every acceptance criterion is covered by at least one task, and every task covers at least one criterion (`AC…`), or is marked as setup with the reason.
 
 Each task is test-first: name the test that is written first (RED), the command that shows it failing and the failure expected, what passing means (GREEN), and the verify command that must pass when the task is done.
 

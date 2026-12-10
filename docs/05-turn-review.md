@@ -152,7 +152,8 @@ Turn flags:
 - `snowy stats --recalibrate` proposes thresholds from the last 90 days: changing turns only, git syncs left out, both agents. Notice, warn and gate sit just above p80, p90 and p95, files and lines separately, and need at least 30 turns. `--apply` writes them to `pipeline.json` (`turns`) through the journal. The turns consumer re-reads them for every record. On 2026-12-09 it proposed 11/800, 20/1,600 and 48/2,600; not applied, because two days of eight-helper builds skew p95.
 - Gate mechanics: in both agents, `UserPromptSubmit` can block (`decision: "block"` + reason, or exit 2), and its plain stdout becomes context for the model ([CC-H](https://code.claude.com/docs/en/hooks), [CX-H](https://learn.chatgpt.com/docs/hooks), checked 2026-12-08). The "warn" message goes in as context, and the gate is a block. The gate fails open if snowy is down.
 - **Instructions to both agents** (a core instruction fragment):
-  - Work in steps of at most about 8 files or 400 lines.
+  - Work in steps of about 8 files or 400 changed lines, split at natural boundaries.
+  - Each step leaves the code working, with tests passing. A change that only works as a whole is done in one step, and the agent says why it is large.
   - End every turn that changed files with three lines: **Changed / Why / Check**.
   - The daemon stores those lines as the turn summary.
 
