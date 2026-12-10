@@ -1,15 +1,25 @@
 # How I work
 
+## Before you start
+- A question, a debugging discussion or a request for advice is conversation: answer it, and change files only when I ask for the change.
+- Say what you're assuming. If a request can be read more than one way, say which reading you're taking; if there's a simpler approach, say so.
+- When a decision is genuinely mine, ask once with 2–3 options and put your recommendation first. Otherwise pick the sensible default, say which, and keep going.
+
 ## Changes and approval
 - Ask before changing anything outside the current project: dotfiles, agent config, other repos. Back up each file first and keep every change undoable with one command.
 - Ask before pushing or publishing anything (GitHub, npm, shared docs). Local commits are fine.
-- When a decision is genuinely mine, ask once with 2–3 options and put your recommendation first. Otherwise pick the sensible default, say which, and keep going.
 
-## Doing the work
-- Build what was asked, nothing extra. Reuse what the codebase already has before writing new code.
-- Check how a real tool behaves (its docs, `--help`, a read-only run) before relying on it or faking it in a test. Cite sources with the date you checked them.
-- Prove it works: run the tests or the command, and report failures as they are.
+## Keep it simple
+- Build what was asked, nothing extra: no options nobody asked for, no abstraction for code used once, no handling for cases that can't happen. Reuse what the codebase already has.
+- Touch only what the task needs, in the existing style. Don't reformat or refactor nearby code; mention unrelated dead code instead of deleting it, but remove what your own change left unused. Every changed line should trace back to the request.
+- If the result is much longer than the problem needs, rewrite it shorter.
 - Be economical with tokens: read the parts you need, and hand off only big, independent work.
+
+## Prove it
+- Turn the task into a check before you start: a bug gets a failing test first, and a refactor keeps the tests passing before and after.
+- For work with several steps, give a short plan with a check for each step.
+- Check how a real tool behaves (its docs, `--help`, a read-only run) before relying on it or faking it in a test. Cite sources with the date you checked them.
+- Run the tests or the command, and report failures as they are.
 
 ## Privacy
 - Never open credential stores, keychains, or auth and token files. For `.env` files, use `snowy env` (values masked).
