@@ -17,7 +17,7 @@ import { resolvePaths } from '../src/core/paths.ts';
 /** A repo dir with the fixture content and the real adapters/herdr-plugin (what `herdr plugin link` gets). */
 function repoDir(): string {
   const d = tempDir('repo-');
-  fs.symlinkSync(path.join(FIX, 'repo', 'content'), path.join(d, 'content'));
+  for (const p of ['shared', 'claude']) fs.symlinkSync(path.join(FIX, 'repo', p), path.join(d, p));
   fs.cpSync(path.join(ROOT, 'adapters', 'herdr-plugin'), path.join(d, 'adapters', 'herdr-plugin'), { recursive: true });
   return d;
 }

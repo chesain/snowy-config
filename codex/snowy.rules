@@ -1,4 +1,4 @@
-# snowy: generated from content/codex/snowy.rules by `snowy switch codex-env on`; do not edit.
+# snowy: generated from codex/snowy.rules by `snowy switch codex-env on`; do not edit.
 # Codex execpolicy rules (https://learn.chatgpt.com/codex/agent-configuration/rules).
 # `forbidden` blocks the command without asking anyone, so no approval (yours or the automatic
 # reviewer's) can print a full secret into a Codex session; Codex may show the justification

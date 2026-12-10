@@ -1,4 +1,4 @@
-# snowy:generated from content/agents/security-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
+# snowy:generated from shared/agents/security-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
 # edits here are overwritten the next time it is switched on.
 name = "snowy-security-reviewer"
 description = "Security review of a diff against OWASP Top 10:2025, read-only except for scanners. Used by /snowy:review when the other agent isn't available."

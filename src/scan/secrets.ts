@@ -17,7 +17,7 @@ import { entropy, mask } from '../env/dotenv.ts';
 import type { ScanTools } from './tools.ts';
 import type { ScanResult } from './deps.ts';
 
-export const RULES_FILE = fileURLToPath(new URL('../../content/review/secret-rules.json', import.meta.url));
+export const RULES_FILE = fileURLToPath(new URL('../../shared/review/secret-rules.json', import.meta.url));
 
 export type SecretRule = { id: string; description: string; re: RegExp; entropy?: number; keywords: string[]; allow: RegExp[]; severity: Severity };
 

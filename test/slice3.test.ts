@@ -238,7 +238,7 @@ test('slice3 11. doctor reports Slice 3 before and after; install runs slice1, s
   const pre = await run3(home, ['doctor']);
   assert.equal(pre.code, 0, pre.err);
   assert.match(pre.out, /^8\. Workflow commands \(slice3\)$/m);
-  assert.match(pre.out, /ok +generated plugin files in .*: match content\//);
+  assert.match(pre.out, /ok +generated plugin files in .*: match their sources/);
   assert.match(pre.out, /ok +Claude plugin skills: 8 \(8 run only when typed\)/);
   assert.match(pre.out, /ok +Codex plugin skills: 8 \(8 with implicit invocation off\)/);
   assert.match(pre.out, /WARN +Claude extraKnownMarketplaces\["snowy-config"\]: absent/);

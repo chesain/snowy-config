@@ -14,6 +14,7 @@ import { addMarkedBlock, markedBlock, registerBlock } from '../safety/envmask.ts
 import { editSettings, editText, loadSettings, now, registerUndo, switchOff, writeEdit } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
 import { callHerdr, herdrFor } from './herdr.ts';
+import { repoPath } from '../core/layout.ts';
 
 export const SLICE2_PIECES = ['skills', 'herdr-skill', 'plugins', 'pr-attribution', 'herdr-rule', 'postman-leftovers', 'herdr-plugin'] as const;
 export type Piece = (typeof SLICE2_PIECES)[number];
@@ -35,11 +36,10 @@ export const ATTRIBUTION_BLOCK = registerBlock(
 /** Names snowy never removes through the skills list: herdr has its own piece, synced is claude.ai's folder. */
 const NEVER_REMOVE = new Set(['herdr', 'synced']);
 
-// ---------- lists in content/ ----------
+// ---------- lists in the repo ----------
 
-/** One name per line, `#` comments; content/<rel> (required) plus the overlay's copy (optional). */
-function loadList(paths: Paths, rel: string): { names: string[]; files: string[] } {
-  const core = path.join(paths.repoDir, 'content', rel);
+/** One name per line, `#` comments; the repo's file (required) plus the overlay's copy at <overlay>/<rel> (optional). */
+function loadList(paths: Paths, core: string, rel: string): { names: string[]; files: string[] } {
   const overlay = path.join(paths.overlayDir, rel);
   if (!fs.existsSync(core)) throw new Error(`missing ${core}`);
   const files = [core, ...(fs.existsSync(overlay) ? [overlay] : [])];
@@ -54,7 +54,7 @@ function loadList(paths: Paths, rel: string): { names: string[]; files: string[]
 }
 
 export function skillsToRemove(paths: Paths): { names: string[]; files: string[] } {
-  const l = loadList(paths, path.join('skills', 'remove.txt'));
+  const l = loadList(paths, repoPath(paths.repoDir, 'skills', 'remove.txt'), path.join('skills', 'remove.txt'));
   for (const n of l.names) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n)) throw new Error(`${tilde(l.files[0], paths)}: "${n}" is not a skill folder name`);
     if (NEVER_REMOVE.has(n)) throw new Error(`${tilde(l.files[0], paths)}: snowy never removes "${n}" through this list`);
@@ -62,7 +62,7 @@ export function skillsToRemove(paths: Paths): { names: string[]; files: string[]
   return l;
 }
 
-export const pluginsToDisable = (paths: Paths): { names: string[]; files: string[] } => loadList(paths, path.join('plugins', 'disable.txt'));
+export const pluginsToDisable = (paths: Paths): { names: string[]; files: string[] } => loadList(paths, repoPath(paths.repoDir, 'pluginsToDisable'), path.join('plugins', 'disable.txt'));
 
 // ---------- small file helpers ----------
 
@@ -261,11 +261,11 @@ function herdrSkillOn(ctx: Ctx, dryRun: boolean): number {
   }
 
   // keep ~/.agents/skills/herdr/SKILL.md equal to what the installed herdr prints
-  // once snowy sync links ~/.agents/skills/herdr to content/skills/herdr, that copy is the
+  // once snowy sync links ~/.agents/skills/herdr to shared/skills/herdr, that copy is the
   // sync's (pinned in snowy.lock, refreshed by `snowy vendor herdr`), so it isn't written here
   const synced = lstat(agentsDir)?.isSymbolicLink() ?? false;
   const h = synced ? null : callHerdr(herdrFor(paths, ctx.herdr), ['--skill']);
-  if (!h) o.out(`herdr-skill: ${tilde(agentsDir, paths)} is snowy sync's link (content/skills/herdr); \`snowy vendor herdr\` refreshes it`);
+  if (!h) o.out(`herdr-skill: ${tilde(agentsDir, paths)} is snowy sync's link (shared/skills/herdr); \`snowy vendor herdr\` refreshes it`);
   else if (!h.ok) o.out(`herdr-skill: drift check skipped: ${h.why}`);
   else if (fs.existsSync(agentsMd)) {
     const cur = fs.readFileSync(agentsMd);

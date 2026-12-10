@@ -15,7 +15,7 @@ import { gitTree } from '../src/sync/content.ts';
 /** The parts of this checkout that sync, gen and vendor read, copied into a temp folder. */
 function repoCopy(): string {
   const dir = tempDir('repo-');
-  for (const rel of ['content', 'plugins', '.claude-plugin', '.agents', 'snowy.lock']) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
+  for (const rel of ['content', 'shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock']) fs.cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true });
   return dir;
 }
 const envR = (home: string, repo: string): NodeJS.ProcessEnv => envFor(home, { SNOWY_REPO_DIR: repo, SNOWY_OVERLAY_DIR: path.join(home, 'no-overlay') });
@@ -26,15 +26,15 @@ const good = { source: 'https://github.com/example/skills', commit: 'a'.repeat(4
 
 test('slice9 update 1. snowy.lock refusals: nothing is linked while any skill fails its check', async () => {
   const cases: { why: RegExp; skills?: Record<string, Record<string, string>>; lock: any }[] = [
-    { why: /refusing third-party skill content\/skills\/alpha: no license; no licenseFiles/, lock: { alpha: { source: good.source, commit: good.commit } } },
-    { why: /refusing third-party skill content\/skills\/alpha: no commit \(a full 40-character SHA\)/, lock: { alpha: { ...good, commit: undefined } } },
+    { why: /refusing third-party skill shared\/skills\/alpha: no license; no licenseFiles/, lock: { alpha: { source: good.source, commit: good.commit } } },
+    { why: /refusing third-party skill shared\/skills\/alpha: no commit \(a full 40-character SHA\)/, lock: { alpha: { ...good, commit: undefined } } },
     { why: /its license "LicenseRef-NoRedistribution" is not one snowy knows allows redistribution/, lock: { alpha: { ...good, license: 'LicenseRef-NoRedistribution' } } },
     { why: /its license file licenses\/x\/MISSING is missing/, lock: { alpha: { ...good, licenseFiles: ['licenses/x/MISSING'] } } },
     { why: /the folder is no longer the pinned copy \(tree 000000000000\)/, lock: { alpha: { ...good, tree: '0'.repeat(40) } } },
-    { why: /content\/skills\/alpha has no snowy\.lock entry: add \{"source": "personal"\}/, lock: {} },
-    { why: /snowy\.lock lists "ghost", but content\/skills\/ghost\/ is missing/, lock: { alpha: { source: 'personal' }, ghost: { source: 'personal' } } },
-    { why: /"old-skill" is also in content\/skills\/remove\.txt/, skills: { 'old-skill': { 'SKILL.md': skillMd('old-skill') } }, lock: { 'old-skill': { source: 'personal' } } },
-    { why: /content\/skills\/alpha\/SKILL\.md: its frontmatter name must be "alpha"/, skills: { alpha: { 'SKILL.md': skillMd('beta') } }, lock: { alpha: { source: 'personal' } } },
+    { why: /shared\/skills\/alpha has no snowy\.lock entry: add \{"source": "personal"\}/, lock: {} },
+    { why: /snowy\.lock lists "ghost", but shared\/skills\/ghost\/ is missing/, lock: { alpha: { source: 'personal' }, ghost: { source: 'personal' } } },
+    { why: /"old-skill" is also in shared\/skills\/remove\.txt/, skills: { 'old-skill': { 'SKILL.md': skillMd('old-skill') } }, lock: { 'old-skill': { source: 'personal' } } },
+    { why: /shared\/skills\/alpha\/SKILL\.md: its frontmatter name must be "alpha"/, skills: { alpha: { 'SKILL.md': skillMd('beta') } }, lock: { alpha: { source: 'personal' } } },
   ];
   for (const c of cases) {
     const repo = skillRepo(c.skills ?? { alpha: { 'SKILL.md': skillMd('alpha') } }, c.lock, LICENSE);
@@ -48,7 +48,7 @@ test('slice9 update 1. snowy.lock refusals: nothing is linked while any skill fa
   }
   // the same repo with a complete entry links
   const repo = skillRepo({ alpha: { 'SKILL.md': skillMd('alpha') } }, {}, LICENSE);
-  const lock = { alpha: { ...good, tree: gitTree(path.join(repo, 'content', 'skills', 'alpha')) } };
+  const lock = { alpha: { ...good, tree: gitTree(path.join(repo, 'shared', 'skills', 'alpha')) } };
   fs.writeFileSync(path.join(repo, 'snowy.lock'), JSON.stringify({ version: 1, skills: lock }) + '\n');
   const home = makeSlice9Home();
   const r = await run(home, ['switch', 'skill-links', 'on'], { env: envR(home, repo), herdr: null });
@@ -84,7 +84,7 @@ test('slice9 update 2. snowy update with a fake git: up to date, new commits, a 
     assert.equal(r.code, 0, r.err);
     assert.deepEqual(f.calls, [['rev-parse', 'HEAD'], ['pull', '--ff-only'], ['rev-parse', 'HEAD']]);
     assert.match(r.out, /update: already up to date/);
-    assert.match(r.out, /gen: generated files match content\//);
+    assert.match(r.out, /gen: generated files match their sources/);
     assert.match(claudeMd(home), /^<!-- snowy:instructions:begin -->/);
   }
   // new commits: the pulled code runs `sync --rebuild`
@@ -146,7 +146,7 @@ function fakeHerdr(version: string, skill: string): { run: HerdrRunner; calls: s
 test('slice9 update 3. snowy vendor herdr refreshes the vendored skill and its pin; doctor compares it', async () => {
   const repo = repoCopy();
   const home = makeSlice9Home();
-  const md = path.join(repo, 'content', 'skills', 'herdr', 'SKILL.md');
+  const md = path.join(repo, 'shared', 'skills', 'herdr', 'SKILL.md');
   const vendored = fs.readFileSync(md, 'utf8');
   assert.equal((await run(home, ['switch', 'skill-links', 'on'], { env: envR(home, repo), herdr: null })).code, 0);
   // doctor: same as `herdr --skill`, then a newer herdr that prints another skill
@@ -159,7 +159,7 @@ test('slice9 update 3. snowy vendor herdr refreshes the vendored skill and its p
   const before = snapshot(repo);
   const dry = await run(home, ['vendor', 'herdr', '--dry-run'], { env: envR(home, repo), herdr: h.run });
   assert.equal(dry.code, 0, dry.err);
-  assert.match(dry.out, /would write content\/skills\/herdr\/SKILL\.md from `herdr --skill` and pin herdr 0\.9\.6 in snowy\.lock \(was 0\.9\.5\)/);
+  assert.match(dry.out, /would write shared\/skills\/herdr\/SKILL\.md from `herdr --skill` and pin herdr 0\.9\.6 in snowy\.lock \(was 0\.9\.5\)/);
   assert.deepEqual(snapshot(repo), before);
   assert.equal((await run(home, ['vendor', 'herdr'], { env: envR(home, repo), herdr: h.run })).code, 0);
   assert.equal(fs.readFileSync(md, 'utf8'), next);
@@ -168,7 +168,7 @@ test('slice9 update 3. snowy vendor herdr refreshes the vendored skill and its p
   assert.equal(e.tag, 'v0.9.6');
   assert.equal(e.commit, undefined, 'the old commit pinned only 0.9.5');
   assert.equal(e.tree, gitTree(path.dirname(md)));
-  assert.match((await run(home, ['vendor', 'herdr'], { env: envR(home, repo), herdr: h.run })).out, /content\/skills\/herdr is current \(herdr 0\.9\.6\)/);
+  assert.match((await run(home, ['vendor', 'herdr'], { env: envR(home, repo), herdr: h.run })).out, /shared\/skills\/herdr is current \(herdr 0\.9\.6\)/);
   // the refreshed pin passes the lock checks, and the links already deliver it
   const r = await run(home, ['switch', 'skill-links', 'on'], { env: envR(home, repo), herdr: null });
   assert.equal(r.code, 0, r.err);
@@ -189,7 +189,7 @@ test("slice9 update 4. Slice 2's herdr-skill piece never writes through snowy's 
   const h = fakeHerdr('0.9.6', '---\nname: herdr\ndescription: other\n---\n');
   const r = await run(home, ['switch', 'herdr-skill', 'on'], { env: envR(home, repo), herdr: h.run });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /herdr-skill: ~\/\.agents\/skills\/herdr is snowy sync's link \(content\/skills\/herdr\); `snowy vendor herdr` refreshes it/);
+  assert.match(r.out, /herdr-skill: ~\/\.agents\/skills\/herdr is snowy sync's link \(shared\/skills\/herdr\); `snowy vendor herdr` refreshes it/);
   assert.deepEqual(h.calls, [], 'herdr was not asked for its skill');
   assert.deepEqual(snapshot(repo), before);
 });

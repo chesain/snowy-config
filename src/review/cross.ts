@@ -26,7 +26,7 @@ import { level, loadRouting } from '../plugin/gen.ts';
 import { resolveCodex } from '../plugin/route.ts';
 import type { CodexRunner } from '../plugin/route.ts';
 
-const CONTENT = (f: string): string => fileURLToPath(new URL(`../../content/review/${f}`, import.meta.url));
+const CONTENT = (f: string): string => fileURLToPath(new URL(`../../shared/review/${f}`, import.meta.url));
 const CODE_REPO = fileURLToPath(new URL('../..', import.meta.url));
 export const PROMPT_FILE = CONTENT('security-review-prompt.md');
 const SCHEMA_FILE = CONTENT('model-findings.schema.json');

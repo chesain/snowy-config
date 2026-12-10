@@ -1,4 +1,4 @@
-// Slice 3 generator: content/ → both plugins, the marketplaces and the Codex agents.
+// Slice 3 generator: shared/ → both plugins, the marketplaces and the Codex agents.
 // Golden files live in test/golden/{claude,codex}/; refresh them after an intended change
 // with `SNOWY_UPDATE_GOLDEN=1 node --test test/slice3-gen.test.ts`.
 import { test } from 'node:test';
@@ -51,7 +51,7 @@ test('gen 1. golden files: Claude plugin, Codex plugin, marketplaces, Codex agen
   golden('codex/fragment', [{ rel: 'config.fragment.toml', text: codexPluginBlock('/REPO').text }]);
 });
 
-test('gen 2. the plugin files checked into the repo are exactly what content/ generates', () => {
+test('gen 2. the plugin files checked into the repo are exactly what shared/ generates', () => {
   const d = checkRepo(ROOT);
   assert.equal(driftCount(d), 0, `run \`bin/snowy gen\`: ${JSON.stringify(d)}`);
 });
@@ -111,7 +111,7 @@ test('gen 4. the two copies differ only where the agents do', () => {
   assert.match(x('plan'), /the text after `\$snowy:plan` in the user's message/);
 });
 
-test('gen 5. routing lives in content/routing.json and is embedded from there', () => {
+test('gen 5. routing lives in shared/routing.json and is embedded from there', () => {
   const r = loadRouting(ROOT);
   assert.deepEqual(r.levels.map((l) => l.difficulty).sort(), [1, 2, 3, 4, 5]);
   const claude = genClaudePlugin(ROOT).find((f) => f.rel === 'skills/tasks/SKILL.md')!.text;
@@ -134,8 +134,8 @@ test('gen 5. routing lives in content/routing.json and is embedded from there', 
   assert.equal((r as any).lastResort, undefined);
   // a one-line change in the table reaches every generated skill
   const repo = tempDir('repo-');
-  fs.cpSync(path.join(ROOT, 'content'), path.join(repo, 'content'), { recursive: true });
-  const file = path.join(repo, 'content', 'routing.json');
+  fs.cpSync(path.join(ROOT, 'shared'), path.join(repo, 'shared'), { recursive: true });
+  const file = path.join(repo, 'shared', 'routing.json');
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
   j.models.codex.push('nova');
   j.lastKnown.nova = 'gpt-7-nova';
@@ -205,7 +205,7 @@ test('gen 7. templates refuse unknown placeholders; TOML strings stay valid', ()
 
 test('gen 8. `snowy gen` writes into a repo copy and removes stale files from owned folders', () => {
   const repo = tempDir('repo-');
-  fs.cpSync(path.join(ROOT, 'content'), path.join(repo, 'content'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'shared'), path.join(repo, 'shared'), { recursive: true });
   fs.mkdirSync(path.join(repo, 'plugins', 'claude-plugin', 'hooks'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'plugins', 'claude-plugin', 'hooks', 'register.tsx'), '// hand-written\n');
   fs.mkdirSync(path.join(repo, 'plugins', 'codex-plugin', 'skills', 'old'), { recursive: true });

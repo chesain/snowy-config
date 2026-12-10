@@ -52,7 +52,7 @@ test('npx installer: clones into ~/snowy-config, then updates it on the next run
   assert.equal(first.code, 0, first.err);
   assert.match(first.out, /cloning .* into ~\/snowy-config/);
   const dir = path.join(home, 'snowy-config');
-  for (const f of ['bin/snowy', 'content', '.git']) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  for (const f of ['bin/snowy', 'snowy.lock', '.git']) assert.ok(fs.existsSync(path.join(dir, f)), f);
   assert.deepEqual(fs.readdirSync(home), ['snowy-config'], 'only the clone, no install');
   const again = npx(home, ['--no-install']);
   assert.equal(again.code, 0, again.err);

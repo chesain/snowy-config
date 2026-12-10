@@ -62,7 +62,7 @@ test('apply slice11 writes the golden configs for both homes, the rules files an
   golden('work.config.toml', read(work(home)), home);
   golden('personal.config.toml', read(personal(home)), home);
   golden('codexp', read(path.join(home, '.local', 'bin', 'codexp')), home);
-  const rules = read(path.join(ROOT, 'content', 'codex', 'snowy.rules'));
+  const rules = read(path.join(ROOT, 'codex', 'snowy.rules'));
   for (const h of ['.codex', '.codex-personal']) assert.equal(read(path.join(home, h, 'rules', 'snowy.rules')), rules);
   assert.equal(fs.statSync(path.join(home, '.local', 'bin', 'codexp')).mode & 0o777, 0o755);
   assert.deepEqual(JSON.parse(read(path.join(home, '.config', 'snowy', 'pipeline.json'))), { consumers: { envguard: true } });
@@ -198,7 +198,7 @@ test('doctor shows each piece per home, before and after', async () => {
   assert.match(text, /Slice 11, Codex parity and the personal home:/);
   assert.match(text, /permission profile: on \(default_permissions = "snowy"; denies ~\/.codex\*\/auth.json/);
   assert.match(text, /\.env: rules\/snowy\.rules current \(forbids `snowy env --reveal`\)/);
-  // a checkout without content/codex (the fixture repo) still gets a doctor report
+  // a checkout without codex/ (the fixture repo) still gets a doctor report
   const plain = await run(home, ['doctor']);
   assert.equal(plain.code, 0);
   assert.match(plain.out, /Slice 11[^\n]*\n  not available: missing/);
@@ -258,7 +258,7 @@ test('Codex loads both generated configs, and refuses a profile it cannot compil
 });
 
 test('Codex rules: snowy.rules forbids revealing a full value and leaves plain snowy env alone', { skip: !codexThere && 'codex is not installed' }, () => {
-  const rules = path.join(ROOT, 'content', 'codex', 'snowy.rules');
+  const rules = path.join(ROOT, 'codex', 'snowy.rules');
   const check = (argv: string[]) => {
     const r = spawnSync('codex', ['execpolicy', 'check', '--resolve-host-executables', '--rules', rules, '--', ...argv], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);

@@ -53,11 +53,11 @@ export async function sync(ctx: Slice9Ctx, dryRun: boolean, opts: { rebuild?: bo
     const r = writeRepo(paths.repoDir, dryRun);
     for (const f of r.written) o.out(`gen: ${dryRun ? 'would write' : 'wrote'} ${f}`);
     for (const f of r.removed) o.out(`gen: ${dryRun ? 'would remove' : 'removed'} ${f}`);
-    if (!r.written.length && !r.removed.length) o.out('gen: generated files match content/');
+    if (!r.written.length && !r.removed.length) o.out('gen: generated files match their sources');
     if (featureOn(paths, 'pipeline')) code = Math.max(code, await pipelineSwitch({ ...ctx, cc: ctx.cc, env: ctx.env }, true, dryRun));
   } else {
     const d = checkRepo(paths.repoDir);
-    if (driftCount(d)) o.err(`warning: the generated plugin files in ${tilde(paths.repoDir, paths)} differ from content/ (${driftCount(d)} files); run \`snowy gen\` there (or \`snowy sync --rebuild\`)`);
+    if (driftCount(d)) o.err(`warning: the generated plugin files in ${tilde(paths.repoDir, paths)} differ from their sources (${driftCount(d)} files); run \`snowy gen\` there (or \`snowy sync --rebuild\`)`);
   }
   for (const p of SLICE9_PIECES) code = Math.max(code, slice9On(ctx, p, dryRun));
   // Slice 10: the work overlay's entries in ~/.claude/settings.json

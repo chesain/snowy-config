@@ -5,7 +5,7 @@ This repo is the source for one setup of Claude Code and Codex. The `snowy` CLI 
 ## Run it
 - Node ≥ 22.18 runs the TypeScript directly: `bin/snowy <command>`. No build step, and no npm dependencies in the CLI (the VS Code extension in `vscode/` has its own).
 - Tests: `node --test test/` (all; a few minutes) or `node --test test/<file>.test.ts`. Expected outputs live in `test/golden/`; regenerate them with `SNOWY_UPDATE_GOLDEN=1` and read the diff before committing.
-- `bin/snowy gen --check` must pass. `bin/snowy gen` rebuilds the generated files from `content/`: `plugins/claude-plugin` (except its hand-written `hooks/`), `plugins/codex-plugin`, and both marketplace files. Never edit those by hand.
+- `bin/snowy gen --check` must pass. `bin/snowy gen` rebuilds the generated files from `shared/`: `plugins/claude-plugin` (except its hand-written `hooks/`), `plugins/codex-plugin`, and both marketplace files. Never edit those by hand.
 
 ## Tests never touch the real home
 - Every test runs on a throwaway home: `tempDir()` from `test/helpers.ts`, passed as `SNOWY_HOME`. Keep the real `HOME`.
@@ -26,6 +26,6 @@ This repo is the source for one setup of Claude Code and Codex. The `snowy` CLI 
 ## Layout
 - `bin/` CLI entry points (`snowy`, and `snowy-config.mjs` for `npx`) · `test/` tests and goldens
 - `src/` the CLI, one folder per feature: `cli` (commands), `core` (journal, paths), `safety` (deny rules, `.env` mask), `prune`, `plugin` (`snowy gen`), `sync`, `overlay`, `codex`, `pipeline` and `daemon` (hook events), `consumers` (what reacts to them), `turns`, `turn-review` (VS Code, pace guard), `notify`, `tree` (session tree, herdr sidebar), `review` and `scan` (review gate), `stats`, `new`, `env`, `git`, `plans`
-- `content/` what gets installed: instructions, skills, agents, permissions, Codex pieces
+- What gets installed: `shared/` (both agents: skills, worker agents, permissions, review prompts, routing), `claude/` and `codex/` (one agent each), `herdr/`, and `content/instructions/` (the global rules). `src/core/layout.ts` names these folders; use it instead of writing the paths.
 - `plugins/`, `.claude-plugin/`, `.agents/` the generated snowy plugin and marketplaces
 - `adapters/` herdr plugin · `shim/` hook client · `vscode/` turn-review extension · `docs/` design (start at `docs/03-architecture.md`, plan in `docs/06-roadmap.md`)

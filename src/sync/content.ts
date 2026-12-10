@@ -12,6 +12,7 @@ import type { Paths } from '../core/paths.ts';
 import { readTextOrNull } from '../core/jsonfile.ts';
 import { frontmatter } from '../prune/doctor.ts';
 import { skillsToRemove } from '../prune/pieces.ts';
+import { LAYOUT, repoPath } from '../core/layout.ts';
 
 export type Agent = 'claude' | 'codex';
 export const AGENTS: Agent[] = ['claude', 'codex'];
@@ -78,9 +79,9 @@ export function gitTree(dir: string): string {
   return walk(dir).toString('hex');
 }
 
-const skillsRoot = (repoDir: string): string => path.join(repoDir, 'content', 'skills');
+const skillsRoot = (repoDir: string): string => repoPath(repoDir, 'skills');
 
-/** Folders in content/skills that are linked skills: not snowy's plugin sources (snowy-*), not _partials. */
+/** Folders in shared/skills that are linked skills: not snowy's plugin sources (snowy-*), not _partials. */
 function skillFolders(repoDir: string): string[] {
   let names: string[];
   try {
@@ -109,17 +110,17 @@ export function contentSkills(paths: Paths): { skills: Skill[]; errors: string[]
     /* no removal list in this repo */
   }
   const folders = skillFolders(repo);
-  for (const name of Object.keys(lock.skills)) if (!folders.includes(name)) errors.push(`${LOCK_FILE} lists "${name}", but content/skills/${name}/ is missing`);
+  for (const name of Object.keys(lock.skills)) if (!folders.includes(name)) errors.push(`${LOCK_FILE} lists "${name}", but ${LAYOUT.skills}/${name}/ is missing`);
   for (const name of folders) {
     const dir = path.join(skillsRoot(repo), name);
-    const rel = `content/skills/${name}`;
+    const rel = `${LAYOUT.skills}/${name}`;
     const md = readTextOrNull(path.join(dir, 'SKILL.md'));
     if (md === null) {
       errors.push(`${rel} has no SKILL.md`);
       continue;
     }
     if (frontmatter(md).name !== name) errors.push(`${rel}/SKILL.md: its frontmatter name must be "${name}"`);
-    if (name === 'synced' || removed.includes(name)) errors.push(`${rel}: "${name}" is also in content/skills/remove.txt; a skill can't be both kept and removed`);
+    if (name === 'synced' || removed.includes(name)) errors.push(`${rel}: "${name}" is also in ${LAYOUT.skills}/remove.txt; a skill can't be both kept and removed`);
     const e = lock.skills[name];
     if (!e || typeof e !== 'object') {
       errors.push(`${rel} has no ${LOCK_FILE} entry: add {"source": "personal"} for your own skill, or its source, commit and license for a third-party one`);

@@ -105,7 +105,7 @@ test('deny rules: parsing, adding once, removing only snowy rules', () => {
   data.permissions.deny.push('Read(~/.user)');
   assert.deepEqual(removeDeny(data, change).data, { permissions: { deny: ['Read(~/.a)', 'Read(~/.user)'] } });
   assert.throws(() => addDeny({ permissions: { deny: 'x' } }, ['Read(~/.b)']), /not a list/);
-  const real = parseRuleLines(fs.readFileSync(path.join(FIX, '..', '..', 'content', 'permissions', 'deny-read.txt'), 'utf8'));
+  const real = parseRuleLines(fs.readFileSync(path.join(FIX, '..', '..', 'shared', 'permissions', 'deny-read.txt'), 'utf8'));
   assert.ok(real.includes('Read(~/.ssh/**)'));
   assert.ok(real.every((r) => /^Read\(~\/\S+\)$/.test(r)), 'repo rules are home-relative Read rules');
   assert.ok(!real.some((r) => r.includes('.env')), 'project secrets are not denied');

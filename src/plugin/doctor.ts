@@ -98,7 +98,7 @@ export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
   else if (R.drift) {
     const n = driftCount(R.drift);
     const parts = [R.drift.missing.length && `${R.drift.missing.length} missing`, R.drift.changed.length && `${R.drift.changed.length} changed`, R.drift.extra.length && `${R.drift.extra.length} extra`].filter(Boolean);
-    out.push(`   ${ok(n === 0)}  generated plugin files in ${t(paths.repoDir)}: ${n === 0 ? 'match content/' : `${parts.join(', ')}; run \`snowy gen\``}`);
+    out.push(`   ${ok(n === 0)}  generated plugin files in ${t(paths.repoDir)}: ${n === 0 ? 'match their sources' : `${parts.join(', ')}; run \`snowy gen\``}`);
   }
   out.push(`   ${ok(R.claudeSkills === SKILLS.length && R.claudeManual === SKILLS.length)}  Claude plugin skills: ${R.claudeSkills} (${R.claudeManual} run only when typed)`);
   out.push(`   ${ok(R.codexSkills === SKILLS.length && R.codexExplicit === SKILLS.length)}  Codex plugin skills: ${R.codexSkills} (${R.codexExplicit} with implicit invocation off)`);

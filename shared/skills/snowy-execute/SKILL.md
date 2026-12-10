@@ -15,7 +15,7 @@ Run `snowy plans current --json`, then read `PLAN.md` and `TASKS.md`. With no `T
 
 Pick the first wave that still has tasks other than `done` (or the one `--wave` names). Within it, take every task that isn't `done`.
 
-Each task names its difficulty, model and effort. The routing table they come from (snowy's `content/routing.json`):
+Each task names its difficulty, model and effort. The routing table they come from (snowy's `shared/routing.json`):
 
 {{routing}}
 {{#codex}}

@@ -73,7 +73,7 @@ function installedRepo() {
 }
 const found = opt.dir ? null : installedRepo();
 const dir = opt.dir ?? found ?? path.join(home, 'snowy-config');
-const isSnowyClone = (d) => fs.existsSync(path.join(d, 'bin', 'snowy')) && fs.existsSync(path.join(d, 'content')) && fs.existsSync(path.join(d, '.git'));
+const isSnowyClone = (d) => fs.existsSync(path.join(d, 'bin', 'snowy')) && fs.existsSync(path.join(d, 'snowy.lock')) && fs.existsSync(path.join(d, '.git'));
 
 // ---------- clone or update ----------
 if (!fs.existsSync(dir)) {

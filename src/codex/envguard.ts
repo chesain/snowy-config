@@ -16,12 +16,13 @@ import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import { sendJson } from '../daemon/bus.ts';
 import type { Delivered } from '../pipeline/event.ts';
 import type { Reply } from '../pipeline/reply.ts';
+import { repoPath } from '../core/layout.ts';
 
 // ---------- names ----------
 
 /** Basename globs from env-deny.txt (`//**\/.env.*.local` → `.env.*.local`). */
 export function loadEnvNames(repoDir: string): string[] {
-  const text = fs.readFileSync(path.join(repoDir, 'content', 'permissions', 'env-deny.txt'), 'utf8');
+  const text = fs.readFileSync(repoPath(repoDir, 'permissions', 'env-deny.txt'), 'utf8');
   return text
     .split('\n')
     .map((l) => l.trim())

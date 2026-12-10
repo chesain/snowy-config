@@ -14,15 +14,15 @@ import { SKILLS, checkRepo, writeRepo } from '../src/plugin/gen.ts';
 const CASES = SKILLS.length * 2;
 const SESSIONS = SKILLS.length * 3;
 
-/** A copy of this repo's content/ in a temp folder, with the plugins generated from it. */
+/** A copy of this repo's shared/ in a temp folder, with the plugins generated from it. */
 function repoCopy(edit?: (dir: string) => void): string {
   const dir = tempDir('snowy-repo-');
-  fs.cpSync(path.join(ROOT, 'content'), path.join(dir, 'content'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'shared'), path.join(dir, 'shared'), { recursive: true });
   edit?.(dir);
   writeRepo(dir, false);
   return dir;
 }
-const caseFile = (dir: string, name: string): string => path.join(dir, 'content', 'evals', name, 'case.yaml');
+const caseFile = (dir: string, name: string): string => path.join(dir, 'shared', 'evals', name, 'case.yaml');
 const editCase = (dir: string, name: string, fn: (s: string) => string): void => fs.writeFileSync(caseFile(dir, name), fn(fs.readFileSync(caseFile(dir, name), 'utf8')));
 
 test('evals: every snowy skill has a positive and a near-miss case, and the suite checks clean', () => {
@@ -105,8 +105,8 @@ test("evals: snowy's rules catch graders that can't see the skill, collisions, u
     editCase(d, 'tasks-command', (s) => s.replace("pattern: '# /snowy:tasks: split the plan into tasks'", "pattern: 'no such heading'"));
     editCase(d, 'review-near-miss', (s) => s.replace('"(?:snowy:)?review"', '"snowy:').replace('    arm: both\n', '').replace('Review this branch', 'Run snowy review on this branch'));
     editCase(d, 'push-command', (s) => s.replace('disallowed_tools: [Bash, ', 'disallowed_tools: [').replace('max_turns: 2', 'max_turns: 10'));
-    fs.rmSync(path.join(d, 'content', 'evals', 'ask-near-miss'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'content', 'evals', 'notes.md'), 'stray\n');
+    fs.rmSync(path.join(d, 'shared', 'evals', 'ask-near-miss'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'shared', 'evals', 'notes.md'), 'stray\n');
   });
   const s = checkSuite(dir);
   const by = (n: string): string[] => s.cases.find((c) => c.name === n)!.problems;
@@ -118,10 +118,10 @@ test("evals: snowy's rules catch graders that can't see the skill, collisions, u
     'grader not-invoked: needs arm: both, so it scores in a two-arm run',
   ]);
   assert.deepEqual(by('push-command'), ['execution.disallowed_tools must include Bash: a trigger test never runs commands or edits files', 'execution.max_turns must be 3 or less: a trigger test needs only the first turn']);
-  assert.deepEqual(s.problems, ['notes.md: only <case>/case.yaml files belong in content/evals', 'no near-miss case for snowy:ask']);
+  assert.deepEqual(s.problems, ['notes.md: only <case>/case.yaml files belong in shared/evals', 'no near-miss case for snowy:ask']);
   // a hand edit of the generated copy is drift
   fs.appendFileSync(path.join(dir, 'plugins', 'claude-plugin', 'evals', 'plan-command', 'case.yaml'), '# edited\n');
-  assert.ok(checkSuite(dir).problems.includes('1 files in plugins/claude-plugin/evals differ from content/evals; run `snowy gen`'));
+  assert.ok(checkSuite(dir).problems.includes('1 files in plugins/claude-plugin/evals differ from shared/evals; run `snowy gen`'));
 });
 
 test('snowy gen leaves eval run output alone', () => {
@@ -137,7 +137,7 @@ test('snowy gen leaves eval run output alone', () => {
   assert.deepEqual(checkRepo(dir).extra, ['plugins/claude-plugin/evals/old-case/case.yaml']);
   writeRepo(dir, false);
   assert.ok(fs.existsSync(path.join(dir, 'plugins', 'claude-plugin', 'evals', 'results', '20261209T120000', 'aggregate-result.json')));
-  assert.ok(!fs.existsSync(stray), 'a case removed from content/ goes from the plugin too');
+  assert.ok(!fs.existsSync(stray), 'a case removed from shared/ goes from the plugin too');
 });
 
 test('snowy evals: lists and checks; --run passes the documented flags to a fake runner; a trial home never runs', async () => {

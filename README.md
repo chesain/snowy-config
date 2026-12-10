@@ -89,18 +89,22 @@ The workflow skills above come with the snowy plugin. These are linked into both
 | `caveman` | Shorter answers, fewer tokens |
 | `herdr` | Drive herdr panes and agents |
 
-Third-party skills are verbatim copies pinned to a commit in `snowy.lock`, with their licenses in `content/licenses/`.
+Third-party skills are verbatim copies pinned to a commit in `snowy.lock`, with their licenses in `shared/licenses/`.
 
 ## Make it yours
 
-Edit your global rules in `content/instructions/personal/` (`global.md` for both agents, `claude.md` and `codex.md` for one), then run `snowy sync`. Skills go in `content/skills/<name>/`. Work-only rules go in `local/overlay/instructions/`.
+Edit your global rules in `content/instructions/personal/` (`global.md` for both agents, `claude.md` and `codex.md` for one), then run `snowy sync`. Skills go in `shared/skills/<name>/`. Work-only rules go in `local/overlay/instructions/`.
 
 ## Repository layout
 
 ```text
 bin/        snowy, and snowy-config.mjs (the npx installer)
-content/    what gets installed: instructions, skills, agents, permissions, Codex pieces
-plugins/    the snowy plugin for each agent (generated from content/ by `snowy gen`)
+shared/     what both agents get: skills, worker agents, permissions, review prompts, routing
+claude/     Claude-only pieces (plugins to turn off)
+codex/      Codex-only pieces: permission profile, rules, trust, status line
+herdr/      the session tree's sidebar layout
+content/    your global rules (content/instructions/)
+plugins/    the snowy plugin for each agent (generated from shared/ by `snowy gen`)
 src/        the snowy CLI
 test/       tests, on throwaway homes
 adapters/   the herdr plugin

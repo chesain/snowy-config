@@ -1,4 +1,4 @@
-// Slice 11's base, read from content/codex/ (both Codex homes) plus the work overlay
+// Slice 11's base, read from codex/ (both Codex homes) plus the work overlay
 // (local/overlay/codex/: the work home only, except untrust.txt, which applies to both),
 // and the fragments generated from it.
 //   deny.txt     paths the `snowy` permission profile makes unreadable
@@ -15,13 +15,16 @@ import { codexBlock, sections } from './cfgtoml.ts';
 import { findBlock } from '../plugin/toml.ts';
 import type { CodexBlock } from '../plugin/toml.ts';
 import { tomlString } from '../plugin/toml.ts';
+import { repoPath } from '../core/layout.ts';
 
 export type HomeKind = 'work' | 'personal';
 /** A Codex home snowy manages. The work home is $CODEX_HOME (default ~/.codex). */
 export type Home = { kind: HomeKind; dir: string; config: string; rules: string; hooks: string };
 
 export const PROFILE = 'snowy';
-export const RULES_MARK = '# snowy: generated from content/codex/snowy.rules';
+export const RULES_MARK = '# snowy: generated from codex/snowy.rules';
+/** How a rules file snowy wrote starts, whichever repo folder it came from (content/codex/ before 2026-12-10). */
+export const RULES_OWNED = '# snowy: generated from ';
 
 /** The homes, work first; one entry when CODEX_HOME already points at the personal home. */
 export function homes(paths: Paths): Home[] {
@@ -31,7 +34,7 @@ export function homes(paths: Paths): Home[] {
   return out;
 }
 
-const contentFile = (paths: Paths, name: string): string => path.join(paths.repoDir, 'content', 'codex', name);
+const contentFile = (paths: Paths, name: string): string => repoPath(paths.repoDir, 'codex', name);
 const overlayFile = (paths: Paths, name: string): string => path.join(paths.overlayDir, 'codex', name);
 
 function lines(text: string | null): string[] {
@@ -50,7 +53,7 @@ function required(paths: Paths, name: string): string {
 /** Overlay lists that apply to both homes: dropping a trust entry adds no work information to the personal home. */
 const BOTH_HOMES = new Set(['untrust.txt']);
 
-/** A list from content/codex/<name>, plus the overlay's (the work home's only, unless BOTH_HOMES); de-duplicated, in order. */
+/** A list from codex/<name>, plus the overlay's (the work home's only, unless BOTH_HOMES); de-duplicated, in order. */
 export function list(paths: Paths, name: string, kind: HomeKind): string[] {
   const base = lines(required(paths, name));
   const extra = kind === 'work' || BOTH_HOMES.has(name) ? lines(readTextOrNull(overlayFile(paths, name))) : [];

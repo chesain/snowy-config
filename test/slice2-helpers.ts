@@ -117,7 +117,7 @@ export function fakeHerdr(home: string, skill: string = HERDR_SKILL): { run: Her
   };
 }
 
-/** A copy of the fixture repo whose content/ lists can be edited by one test. */
+/** A copy of the fixture repo whose lists can be edited by one test. */
 export function repoCopy(): string {
   const dir = tempDir('repo-');
   fs.cpSync(path.join(FIX, 'repo'), dir, { recursive: true });

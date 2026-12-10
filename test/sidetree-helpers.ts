@@ -230,7 +230,7 @@ export function listFixture(): { tree: TreeSnapshot; agents: FakeAgent[]; radar:
   return { tree, agents, radar };
 }
 
-/** snowy's tree layout, row by row, as content/herdr/sidebar.toml puts it around radar's cells */
+/** snowy's tree layout, row by row, as herdr/sidebar.toml puts it around radar's cells */
 const ROWS = [['group_parent'], ['group', 'group_stale'], ['snowy_tree', 'split_mark', 'logo', 'logo_working', 'logo_stale', 'snowy_kind', 'title_working', 'title_done', 'title_blocked', 'title_idle'], ['snowy_sub1'], ['snowy_sub2'], ['snowy_sub3'], ['snowy_sub_more'], ['snowy_turn', 'snowy_turn_state', 'snowy_unrev'], ['snowy_gap']];
 
 /**

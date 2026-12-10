@@ -17,6 +17,7 @@ import { unifiedDiff } from '../core/diff.ts';
 import { checkRepo, CLAUDE_MARKETPLACE, CODEX_AGENT_MARK, CODEX_MARKETPLACE, driftCount, genCodexAgents, MARKETPLACE, PLUGIN, PLUGIN_ID } from './gen.ts';
 import { codexBlock, findBlock, findConflicts, blockLines, separatorFor, tomlString } from './toml.ts';
 import type { CodexBlock } from './toml.ts';
+import { repoPath } from '../core/layout.ts';
 
 export const SLICE3_PIECES = ['snowy-plugin-claude', 'snowy-plugin-codex', 'snowy-agents-codex'] as const;
 export type Slice3Piece = (typeof SLICE3_PIECES)[number];
@@ -302,15 +303,15 @@ export function slice3Switch(ctx: Ctx, piece: Slice3Piece, on: boolean, dryRun: 
 }
 
 /** Every piece in order; stops at the first failure. Warns when the repo's generated plugin files are stale. */
-/** A repo from before Slice 3 (no content/routing.json) has nothing for `snowy install` to apply here. */
+/** A repo from before Slice 3 (no routing.json) has nothing for `snowy install` to apply here. */
 export function hasSlice3Content(repoDir: string): boolean {
-  return fs.existsSync(path.join(repoDir, 'content', 'routing.json'));
+  return fs.existsSync(repoPath(repoDir, 'routing')) || fs.existsSync(path.join(repoDir, 'content', 'routing.json'));
 }
 
 export function applySlice3(ctx: Ctx, dryRun: boolean): number {
   try {
     const d = checkRepo(ctx.paths.repoDir);
-    if (driftCount(d)) ctx.o.err(`warning: the generated plugin files in ${ctx.paths.repoDir} differ from content/ (${driftCount(d)} files); run \`snowy gen\` there`);
+    if (driftCount(d)) ctx.o.err(`warning: the generated plugin files in ${ctx.paths.repoDir} differ from their sources (${driftCount(d)} files); run \`snowy gen\` there`);
   } catch (e: any) {
     ctx.o.err(`warning: could not check the generated plugin files: ${e.message}`);
   }

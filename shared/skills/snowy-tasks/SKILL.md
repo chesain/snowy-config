@@ -22,7 +22,7 @@ Wave 1 holds tasks that depend on nothing. Each later wave holds tasks whose dep
 
 ## 4. Score and route
 
-Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk (security, data, migrations, concurrency), size and how hard it is to test. Then take its model and effort from this table (generated from snowy's `content/routing.json`):
+Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk (security, data, migrations, concurrency), size and how hard it is to test. Then take its model and effort from this table (generated from snowy's `shared/routing.json`):
 
 {{routing}}
 

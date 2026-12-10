@@ -132,7 +132,7 @@ const EXPECT: Record<Kind, Expect> = {
 };
 
 test('bootstrap: the fresh clone has what a clone has and nothing a build or the work overlay leaves', { skip }, () => {
-  for (const rel of ['bin/snowy', 'src/cli/main.ts', 'content', 'plugins/claude-plugin', 'plugins/codex-plugin', '.claude-plugin/marketplace.json', 'adapters/herdr-plugin/herdr-plugin.toml', 'shim/snowy-hook.c', 'shim/snowy-hook.sh', 'vscode/package.json', 'snowy.lock'])
+  for (const rel of ['bin/snowy', 'src/cli/main.ts', 'shared', 'claude', 'codex', 'herdr', 'plugins/claude-plugin', 'plugins/codex-plugin', '.claude-plugin/marketplace.json', 'adapters/herdr-plugin/herdr-plugin.toml', 'shim/snowy-hook.c', 'shim/snowy-hook.sh', 'vscode/package.json', 'snowy.lock'])
     assert.ok(fs.existsSync(path.join(clone, rel)), `${rel} is in the clone`);
   for (const rel of ['.git', 'local', 'node_modules', 'build', 'vscode/node_modules', 'vscode/dist', 'vscode/out']) assert.equal(fs.existsSync(path.join(clone, rel)), false, `${rel} is not in a fresh clone`);
   assert.ok(fs.statSync(path.join(clone, 'bin', 'snowy')).mode & 0o111, 'the launcher stays executable');
@@ -195,7 +195,7 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
     assert.equal(journalLines(home).length, n, 'the second install journals nothing');
     assert.deepEqual(changed(home1, snapshot(home)), [], 'the second install writes nothing');
     assert.deepEqual(lines(i2.err), want.installErr);
-    // README: `snowy sync` re-applies content/; right after install it has nothing to do
+    // README: `snowy sync` re-applies the repo; right after install it has nothing to do
     const sy = await cli(['sync']);
     assert.equal(sy.code, 0, sy.err);
     assert.equal(journalLines(home).length, n, 'sync journals nothing');
@@ -266,7 +266,7 @@ test('bootstrap: the clone\'s own launcher, with no SNOWY_REPO_DIR: --version, a
   assert.deepEqual(changed(clone0, snapshot(clone)), []);
   const gen = sh(['gen', '--check']);
   assert.equal(gen.status, 0, gen.stdout + gen.stderr);
-  assert.match(gen.stdout, /^gen: generated files match content\/$/m);
+  assert.match(gen.stdout, /^gen: generated files match their sources$/m);
   const doc = sh(['doctor', '--json']);
   assert.equal(doc.status, 0, doc.stderr);
   assert.deepEqual(jsonProblems(JSON.parse(doc.stdout)), []);

@@ -28,8 +28,9 @@ import { blockLines, findBlock, findConflicts } from '../plugin/toml.ts';
 import type { CodexBlock } from '../plugin/toml.ts';
 import { cutLines, placeBlock, restoreCuts, sections, unplaceBlock } from './cfgtoml.ts';
 import type { BlockChange, Cut, Placement, Section } from './cfgtoml.ts';
-import { exists, expand, homes, list, PERMS_CONFLICTS, permsBlock, rulesText, RULES_MARK, tuiBlockFor } from './content.ts';
+import { exists, expand, homes, list, PERMS_CONFLICTS, permsBlock, rulesText, RULES_OWNED, tuiBlockFor } from './content.ts';
 import type { Home } from './content.ts';
+import { repoPath } from '../core/layout.ts';
 
 export const SLICE11_PIECES = ['codex-stale', 'codex-trust', 'codex-perms', 'codex-ui', 'codex-env', 'codexp'] as const;
 export type Slice11Piece = (typeof SLICE11_PIECES)[number];
@@ -296,7 +297,7 @@ async function envOn(ctx: Slice11Ctx, dryRun: boolean): Promise<number> {
   if (!featureOn(paths, 'pipeline')) o.err('warning: codex-env: the event pipeline is not on yet (`snowy switch pipeline on`); the .env guard starts once it is');
   editSettings(ctx, 'codex-env', consumerOn(fs.existsSync(paths.pipelineConfig) ? [] : missingDirs(path.dirname(paths.pipelineConfig))), dryRun, paths.pipelineConfig);
   const code = eachHome(ctx, 'codex-env', (h) => {
-    const c = fileOn(ctx, 'codex-env', h.rules, rules, RULES_MARK, 0o644, dryRun);
+    const c = fileOn(ctx, 'codex-env', h.rules, rules, RULES_OWNED, 0o644, dryRun);
     if (h.kind === 'personal' && !c && !hasPreToolHook(h.hooks)) o.out(`codex-env: note: ${tilde(h.hooks, paths)} has no snowy hooks yet (\`snowy switch pipeline on\` adds them), so the .env guard (PreToolUse) does not run in the personal home; its rules file does`);
     return c;
   });
@@ -335,9 +336,9 @@ export async function slice11Switch(ctx: Slice11Ctx, piece: Slice11Piece, on: bo
   return code;
 }
 
-/** A repo from before Slice 11 (no content/codex/) has nothing for `snowy install` to apply here. */
+/** A repo from before Slice 11 (no codex/deny.txt) has nothing for `snowy install` to apply here. */
 export function hasSlice11Content(repoDir: string): boolean {
-  return fs.existsSync(path.join(repoDir, 'content', 'codex', 'deny.txt'));
+  return fs.existsSync(repoPath(repoDir, 'codex', 'deny.txt')) || fs.existsSync(path.join(repoDir, 'content', 'codex', 'deny.txt'));
 }
 
 /** Every piece, in order; stops at the first failure. */

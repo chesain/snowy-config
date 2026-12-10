@@ -9,6 +9,7 @@ import { frontmatter } from '../prune/doctor.ts';
 import type { Ctx } from '../safety/ops.ts';
 import { gitTree, loadLock, LOCK_FILE } from './content.ts';
 import type { LockEntry } from './content.ts';
+import { repoPath } from '../core/layout.ts';
 
 export function vendorHerdr(ctx: Ctx, dryRun: boolean): number {
   const { paths, o } = ctx;
@@ -27,15 +28,15 @@ export function vendorHerdr(ctx: Ctx, dryRun: boolean): number {
     o.err('snowy: vendor herdr: `herdr --skill` did not print a skill named herdr; nothing was changed');
     return 1;
   }
-  const dir = path.join(paths.repoDir, 'content', 'skills', 'herdr');
+  const dir = repoPath(paths.repoDir, 'skills', 'herdr');
   const file = path.join(dir, 'SKILL.md');
   const lock = loadLock(paths.repoDir);
-  const old: LockEntry = lock.skills.herdr ?? { source: 'https://github.com/herdrdev/herdr', path: 'skills/herdr', license: 'Apache-2.0', licenseFiles: ['content/licenses/herdr/LICENSE'], vendoredFrom: 'herdr --skill' };
+  const old: LockEntry = lock.skills.herdr ?? { source: 'https://github.com/herdrdev/herdr', path: 'skills/herdr', license: 'Apache-2.0', licenseFiles: ['shared/licenses/herdr/LICENSE'], vendoredFrom: 'herdr --skill' };
   if (readTextOrNull(file) === sk.out && old.herdrVersion === version) {
-    o.out(`vendor herdr: content/skills/herdr is current (herdr ${version})`);
+    o.out(`vendor herdr: shared/skills/herdr is current (herdr ${version})`);
     return 0;
   }
-  o.out(`vendor herdr: ${dryRun ? 'would write' : 'write'} content/skills/herdr/SKILL.md from \`herdr --skill\` and pin herdr ${version} in ${LOCK_FILE}${old.herdrVersion && old.herdrVersion !== version ? ` (was ${old.herdrVersion})` : ''}`);
+  o.out(`vendor herdr: ${dryRun ? 'would write' : 'write'} shared/skills/herdr/SKILL.md from \`herdr --skill\` and pin herdr ${version} in ${LOCK_FILE}${old.herdrVersion && old.herdrVersion !== version ? ` (was ${old.herdrVersion})` : ''}`);
   if (dryRun) return 0;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, sk.out);
@@ -45,6 +46,6 @@ export function vendorHerdr(ctx: Ctx, dryRun: boolean): number {
   lock.skills.herdr = entry;
   lock.skills = Object.fromEntries(Object.entries(lock.skills).sort(([a], [b]) => (a < b ? -1 : 1)));
   fs.writeFileSync(path.join(paths.repoDir, LOCK_FILE), JSON.stringify(lock, null, 2) + '\n');
-  o.out('vendor herdr: done; commit content/skills/herdr and snowy.lock, then run `snowy sync`');
+  o.out('vendor herdr: done; commit shared/skills/herdr and snowy.lock, then run `snowy sync`');
   return 0;
 }

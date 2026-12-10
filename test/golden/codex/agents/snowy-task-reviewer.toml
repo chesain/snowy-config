@@ -1,4 +1,4 @@
-# snowy:generated from content/agents/task-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
+# snowy:generated from shared/agents/task-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
 # edits here are overwritten the next time it is switched on.
 name = "snowy-task-reviewer"
 description = "Reviews one implemented snowy task in a fresh context, read-only except for running tests. Used by /snowy:execute, one level above the implementer."

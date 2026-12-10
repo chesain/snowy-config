@@ -16,7 +16,7 @@
 
 ## Principles
 
-1. **One source of truth, native delivery.** Content lives once in `content/`, and each agent gets its own format ([01](01-portability.md)).
+1. **One source of truth, native delivery.** Content lives once in the repo (`shared/` for both agents, `claude/` and `codex/` for one), and each agent gets its own format ([01](01-portability.md)).
 2. **The harness is optional.** The core needs only a terminal, git and the two agents. herdr, tmux, iTerm2 and VS Code are adapters.
 3. **Hooks fail open and stay fast.** If snowy is down, the agents behave as if it weren't installed. Only explicit opt-in gates ever block.
 4. **Own keys, not files.** In `settings.json`, `config.toml` and `hooks.json`, snowy edits only the entries listed in its owned-keys manifest.
@@ -74,10 +74,9 @@ snowy-config/
     journal/    backups, journal.jsonl, owned-keys manifest
     git/        snapshot.ts (temp index, write-tree, refs/snowy), diff.ts
   shim/snowy-hook.c  shim/snowy-hook.sh            # Codex client, plus a sh+curl fallback
-  content/
-    instructions/{,personal/}{global,claude,codex}.md   skills/<name>/   agents/<name>.md
-    licenses/<upstream>/   codex/   evals/<case>/case.yaml
-    hooks/pipeline.yaml   mcp/servers.yaml   permissions/intent.yaml
+  shared/     skills/<name>/   agents/<name>.md   evals/<case>/case.yaml   licenses/<upstream>/   permissions/   review/   routing.json
+  claude/     disable-plugins.txt          codex/   deny.txt snowy.rules stale.txt tui.toml untrust.txt          herdr/   sidebar.toml
+  content/    instructions/{,personal/}{global,claude,codex}.md   (the rest moved to shared/, claude/, codex/ and herdr/ on 2026-12-10)
   plugins/{claude-plugin,codex-plugin}/     .claude-plugin/marketplace.json   .agents/plugins/marketplace.json
   adapters/  herdr-plugin/  claude-mods/  iterm2/ (later)
   vscode/    tui/    evals/
@@ -94,7 +93,7 @@ snowy-config/
 | `snowy sync [--dry-run] [--rebuild] [--replace a,b]` (Slice 9) | Regenerates the instructions blocks and skill links from `content/` plus the overlay, and refreshes the Slice 3 pieces that are on. Shows the diff; refuses hand-edited blocks and unowned files in link spots | yes, journaled |
 | `snowy update` (Slice 9) | `git pull --ff-only`, then `snowy sync --rebuild` (`snowy gen`, hook client rebuild, sync) from the pulled code | yes, journaled |
 | `snowy overlay capture [--dry-run]` (Slice 10) | Copies today's work entries in `~/.claude/settings.json` (those naming a line of `<overlay>/work-names.txt`) into `<overlay>/claude/settings.json`. Secret-looking env values stay in place, listed by name | no (the overlay folder only) |
-| `snowy vendor herdr` (Slice 9) | Refreshes `content/skills/herdr` and its `snowy.lock` pin from `herdr --skill` | in the repo only |
+| `snowy vendor herdr` (Slice 9) | Refreshes `shared/skills/herdr` and its `snowy.lock` pin from `herdr --skill` | in the repo only |
 | `snowy doctor [--bench]` | Read-only checks:<br>• hooks wired exactly once per event<br>• no legacy chains double-firing<br>• hook p50/p95 from the event log<br>• daemon health<br>• managed-policy conflicts (`allowManagedHooksOnly`, `allowedHttpHookUrls`, Codex requirements)<br>• drift between `content/` and the live files, per target, with each entry's layer (Slice 9 section)<br>• every settings entry with its layer (core, personal, overlay), and work-looking entries outside the overlay, including in published `content/instructions` (Slice 10 section)<br>• Codex hook trust<br>• git snapshot speed | no |
 | `snowy uninstall` | Reverts the journal in reverse order:<br>• restores a backup when the file still matches snowy's last write<br>• otherwise removes only owned keys and warns<br>Also stops the daemon | yes |
 | `snowy switch <piece> on\|off [--dry-run]`, `snowy apply sliceN` | One piece, or a whole slice (below); `paceguard` also takes `gate`. `work-overlay` is the overlay step of `snowy sync`; `org-duplicates` (opt-in) turns off the org-synced copy of plugins also installed from their marketplace | yes, journaled |

@@ -46,17 +46,16 @@ export const OVERLAY = `# invented workspace colour rules
 "$space_label" = [{ contains = "beta-lab", ignore_case = true, fg = "#2020A0" }]
 `;
 
-export const LAYOUT_FILE = path.join(ROOT, 'content', 'herdr', 'sidebar.toml');
+export const LAYOUT_FILE = path.join(ROOT, 'herdr', 'sidebar.toml');
 export const RADAR_PID = 4242;
 
 export type SideHome = { home: string; env: NodeJS.ProcessEnv; conf: string; overlay: string; flag: string };
 
-/** A throwaway home: herdr's config.toml, herdr-radar registered with a pid file, a repo with content/herdr, an overlay. */
+/** A throwaway home: herdr's config.toml, herdr-radar registered with a pid file, a repo with herdr/, an overlay. */
 export function sideHome(opts: { conf?: string; overlay?: string | null; radar?: boolean } = {}): SideHome {
   const home = makeHome();
   const repo = tempDir('repo-');
-  fs.mkdirSync(path.join(repo, 'content'), { recursive: true });
-  fs.symlinkSync(path.join(ROOT, 'content', 'herdr'), path.join(repo, 'content', 'herdr'));
+  fs.symlinkSync(path.join(ROOT, 'herdr'), path.join(repo, 'herdr'));
   const ov = tempDir('overlay-');
   if (opts.overlay !== null) {
     fs.mkdirSync(path.join(ov, 'herdr'), { recursive: true });

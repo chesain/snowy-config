@@ -54,7 +54,7 @@ export function slice9Status(paths: Paths, opts: { herdr?: HerdrRunner | null } 
     for (const root of ['agents', 'claude'] as const) {
       const mine = spots.filter((x) => x.root === root);
       if (!mine.length) continue;
-      const words = { ok: 'linked', absent: 'missing', 'same-folder': 'a copy, same as content/ (sync links it)', 'other-folder': 'a copy that differs from content/ (sync needs --replace)', 'other-link': 'a link to somewhere else (sync needs --replace)', file: 'a file (sync needs --replace)' };
+      const words = { ok: 'linked', absent: 'missing', 'same-folder': 'a copy, same as the repo (sync links it)', 'other-folder': 'a copy that differs from the repo (sync needs --replace)', 'other-link': 'a link to somewhere else (sync needs --replace)', 'old-link': "snowy's link from before the repo moved its skills (sync re-links it)", file: 'a file (sync needs --replace)' };
       const entries = mine.map((x) => ({ name: x.skill, layer: label.get(x.skill)!, state: words[x.state] }));
       s.targets.push({ target: t(root === 'agents' ? paths.agentsSkills : paths.claudeSkills), drift: mine.filter((x) => x.state !== 'ok').length, entries });
     }
@@ -108,9 +108,9 @@ export function slice9Status(paths: Paths, opts: { herdr?: HerdrRunner | null } 
 }
 
 export function formatSlice9(s: Slice9Status): string[] {
-  const out = ['', 'Source of truth (Slice 9): drift between content/ and the live files'];
+  const out = ['', 'Source of truth (Slice 9): drift between the repo and the live files'];
   if (!s.available) {
-    out.push('  no snowy.lock in this repo; nothing is generated from content/ yet');
+    out.push('  no snowy.lock in this repo; nothing is generated from the repo yet');
     return out;
   }
   for (const x of s.targets) {

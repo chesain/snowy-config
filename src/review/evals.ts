@@ -197,7 +197,7 @@ export type Suite = { cases: EvalCase[]; problems: string[] };
 
 const skillJson = (skill: string): string => JSON.stringify({ skill: `snowy:${skill}` });
 
-/** Parse and check every case in content/evals, against the documented schema and snowy's own rules. */
+/** Parse and check every case in shared/evals, against the documented schema and snowy's own rules. */
 export function checkSuite(repoDir: string): Suite {
   const files = evalSources(repoDir);
   const skillText = new Map(genClaudePlugin(repoDir).filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f.rel)).map((f) => [f.rel.split('/')[1], JSON.stringify(f.text)]));
@@ -256,7 +256,7 @@ export function checkSuite(repoDir: string): Suite {
   }
   const drift = checkRepo(repoDir);
   const stale = [...drift.missing, ...drift.changed, ...drift.extra].filter((r) => r.startsWith(`${CLAUDE_PLUGIN_DIR}/evals/`));
-  if (stale.length) problems.push(`${stale.length} files in ${CLAUDE_PLUGIN_DIR}/evals differ from content/evals; run \`snowy gen\``);
+  if (stale.length) problems.push(`${stale.length} files in ${CLAUDE_PLUGIN_DIR}/evals differ from shared/evals; run \`snowy gen\``);
   return { cases, problems };
 }
 

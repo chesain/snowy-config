@@ -1,4 +1,4 @@
-# snowy:generated from content/agents/plan-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
+# snowy:generated from shared/agents/plan-reviewer.md. `snowy switch snowy-agents-codex off` removes this file;
 # edits here are overwritten the next time it is switched on.
 name = "snowy-plan-reviewer"
 description = "Reviews a snowy PLAN.md before work starts, read-only. Used by /snowy:plan."

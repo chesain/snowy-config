@@ -7,7 +7,7 @@ import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import type { ConsumerState } from '../daemon/control.ts';
 import { blockLines, findBlock, findConflicts } from '../plugin/toml.ts';
 import type { CodexBlock } from '../plugin/toml.ts';
-import { denyPaths, exists, homes, PERMS_CONFLICTS, permsBlock, rulesText, RULES_MARK, tuiBlockFor } from './content.ts';
+import { denyPaths, exists, homes, PERMS_CONFLICTS, permsBlock, rulesText, RULES_OWNED, tuiBlockFor } from './content.ts';
 import { CODEXP_MARK, codexpText, hasPreToolHook, keptTrust, SLICE11_PIECES, staleItems, trustGone, untrustTables } from './pieces.ts';
 
 type BlockState = 'on' | 'off' | 'outdated' | 'damaged' | 'conflict';
@@ -64,7 +64,7 @@ export async function slice11Status(paths: Paths): Promise<Slice11Status> {
       ui: ((t) => blockState(text, t.block, t.keys.map((k) => ['tui', ...k.split('.')])))(tuiBlockFor(paths, text)),
       trust: { drop: untrustTables(paths, h, text).map((s) => tilde(s.path[1], paths)), keep: keptTrust(paths, h, text).map((p) => tilde(p, paths)), gone: untrustTables(paths, h, text).filter((s) => trustGone(paths, s.path[1])).map((s) => tilde(s.path[1], paths)) },
       stale: [...stale.keys.map((k) => k.label), ...stale.tables.map((s) => `hooks.state "${tilde(s.path[2], paths)}"`)],
-      rules: fileState(h.rules, rules, RULES_MARK),
+      rules: fileState(h.rules, rules, RULES_OWNED),
       preToolHook: hasPreToolHook(h.hooks),
     };
   });
@@ -78,7 +78,7 @@ export async function slice11Status(paths: Paths): Promise<Slice11Status> {
   };
 }
 
-/** The status, or why it can't be read (a repo checkout without content/codex/). */
+/** The status, or why it can't be read (a repo checkout without codex/). */
 export async function slice11Doctor(paths: Paths): Promise<Slice11Status | { error: string }> {
   try {
     return await slice11Status(paths);

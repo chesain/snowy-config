@@ -1,6 +1,6 @@
 // `snowy review cross --turn <session>:<n>`: the reviewer gets exactly that turn's diff (from its
 // snapshots, not the working tree), and every reviewer runs at the difficulty-5 tier of
-// content/routing.json. Fake runners only: no model or Codex CLI runs here.
+// shared/routing.json. Fake runners only: no model or Codex CLI runs here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -230,7 +230,7 @@ test('slice2 7. adding a kept skill (lean-build) to remove.txt and re-running re
   const env = envFor(home, { SNOWY_REPO_DIR: repo });
   assert.equal((await run(home, ['switch', 'skills', 'on'], { env })).code, 0);
   assert.ok(has(path.join(home, '.agents', 'skills', 'lean-build')));
-  fs.appendFileSync(path.join(repo, 'content', 'skills', 'remove.txt'), 'lean-build\n');
+  fs.appendFileSync(path.join(repo, 'shared', 'skills', 'remove.txt'), 'lean-build\n');
   const r = await run(home, ['switch', 'skills', 'on'], { env });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, new RegExp(`1 of ${REMOVED.length + 1} skills`));
@@ -241,7 +241,7 @@ test('slice2 7. adding a kept skill (lean-build) to remove.txt and re-running re
   assert.equal((await run(home, ['uninstall'], { env })).code, 0);
   assert.deepEqual(snapshot(home, isSnowyData), before);
   // names that must never go through the list are refused before any change
-  fs.appendFileSync(path.join(repo, 'content', 'skills', 'remove.txt'), 'synced\n');
+  fs.appendFileSync(path.join(repo, 'shared', 'skills', 'remove.txt'), 'synced\n');
   const bad = await run(home, ['switch', 'skills', 'on'], { env });
   assert.equal(bad.code, 1);
   assert.match(bad.err, /never removes "synced"/);
@@ -464,14 +464,14 @@ test('lock entries: remove, then re-insert at the old positions after other edit
   assert.deepEqual(reinsertLockEntries(data, r.removed).skipped, 3);
 });
 
-test('content lists: the fixture repo carries the same lists as content/', () => {
-  for (const rel of ['skills/remove.txt', 'plugins/disable.txt']) assert.equal(read(path.join(FIX, 'repo', 'content', rel)), read(path.join(ROOT, 'content', rel)), rel);
-  const names = read(path.join(ROOT, 'content', 'skills', 'remove.txt')).split('\n').filter((l) => l && !l.startsWith('#'));
+test('repo lists: the fixture repo carries the same lists as this repo', () => {
+  for (const rel of ['shared/skills/remove.txt', 'claude/disable-plugins.txt']) assert.equal(read(path.join(FIX, 'repo', rel)), read(path.join(ROOT, rel)), rel);
+  const names = read(path.join(ROOT, 'shared', 'skills', 'remove.txt')).split('\n').filter((l) => l && !l.startsWith('#'));
   assert.deepEqual(names, REMOVED);
   assert.ok(names.includes('find-skills') && names.includes('llm-artifact') && !names.includes('caveman'));
-  const ids = read(path.join(ROOT, 'content', 'plugins', 'disable.txt')).split('\n').filter((l) => l && !l.startsWith('#'));
+  const ids = read(path.join(ROOT, 'claude', 'disable-plugins.txt')).split('\n').filter((l) => l && !l.startsWith('#'));
   assert.ok(ids.includes('read-aloud@local-plugins'), 'the read-aloud mod is disabled, not moved into the repo');
-  assert.ok(!fs.existsSync(path.join(ROOT, 'content', 'skills', 'llm-artifact')), 'a removed skill is not also kept in content/skills');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'shared', 'skills', 'llm-artifact')), 'a removed skill is not also kept in shared/skills');
 });
 
 test('help lists the slice2 pieces', async () => {

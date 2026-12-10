@@ -107,7 +107,7 @@ export function absent(name: string, calls: string[][]): (args: string[]) => nev
 }
 
 /**
- * herdr 0.9.5 as snowy's install uses it. `--skill` prints the skill content/skills/herdr vendors
+ * herdr 0.9.5 as snowy's install uses it. `--skill` prints the skill shared/skills/herdr vendors
  * (byte-identical to `herdr --skill` 0.9.5); `plugin link` registers the plugin in plugins.json and
  * creates its config and state folders, and `plugin unlink` only unregisters it, leaving files alone
  * (herdrdev/herdr v0.9.5, docs/next/website/src/content/docs/plugins.mdx).
@@ -117,7 +117,7 @@ export function fakeHerdr(home: string, clone: string, calls: string[][]): (args
   return (args) => {
     calls.push(['herdr', ...args]);
     if (args[0] === '--version') return 'herdr 0.9.5\n';
-    if (args[0] === '--skill') return fs.readFileSync(path.join(clone, 'content', 'skills', 'herdr', 'SKILL.md'), 'utf8');
+    if (args[0] === '--skill') return fs.readFileSync(path.join(clone, 'shared', 'skills', 'herdr', 'SKILL.md'), 'utf8');
     if (args[0] === 'plugin' && args[1] === 'link') {
       const list = fs.existsSync(reg) ? JSON.parse(fs.readFileSync(reg, 'utf8')) : [];
       const id = /^id\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(path.join(args[2], 'herdr-plugin.toml'), 'utf8'))![1];

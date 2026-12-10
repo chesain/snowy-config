@@ -81,11 +81,11 @@ Usage:
   snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck
 
 Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
-  skills             move the skills in content/skills/remove.txt out of ~/.agents/skills
+  skills             move the skills in shared/skills/remove.txt out of ~/.agents/skills
                      into the backup folder, drop their links and .skill-lock.json entries
   herdr-skill        replace the ~/.claude/skills/herdr copy with a link to ~/.agents/skills/herdr,
                      refreshing that SKILL.md from \`herdr --skill\` first
-  plugins            set the ids in content/plugins/disable.txt to false in enabledPlugins
+  plugins            set the ids in claude/disable-plugins.txt to false in enabledPlugins
   pr-attribution     attribution.pr = "" (commit attribution unchanged) and a CLAUDE.md block
                      that keeps AI attribution out of PR descriptions and comments
   herdr-rule         reword the herdr helper paragraph in ~/.claude/CLAUDE.md
@@ -101,7 +101,7 @@ Slice 3, workflow commands (snowy switch <piece> on|off [--dry-run]):
   snowy-agents-codex   the generated ~/.codex/agents/snowy-*.toml worker agents
   snowy apply slice3 [--dry-run]              every piece above, in that order
   snowy gen [--check] [--dry-run]             regenerate plugins/ and the marketplace files in this
-                                              repo from content/ (--check: exit 1 when they differ)
+                                              repo from shared/ (--check: exit 1 when they differ)
   snowy route [claude|codex] [1-5] [--model] [--json]
                                               today's model and effort per difficulty; a Codex family
                                               resolves to the newest model \`codex debug models\` lists
@@ -172,7 +172,7 @@ Slice 8, session tree:
                                               (rolled back unless herdr says applied); herdr-radar's
                                               own order goes off; needs herdr-radar
 
-Slice 9, one source of truth (content/ generates each agent's native files):
+Slice 9, one source of truth (this repo generates each agent's native files):
   snowy sync [--dry-run] [--rebuild] [--replace a,b]
                                               instructions blocks in ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md,
                                               skill links into ~/.agents/skills and ~/.claude/skills (snowy.lock),
@@ -182,18 +182,18 @@ Slice 9, one source of truth (content/ generates each agent's native files):
   snowy update                                git pull --ff-only in this repo, then \`snowy sync --rebuild\`
   snowy switch instructions|skill-links on|off [--dry-run]   one piece of sync
   snowy apply slice9 [--dry-run]              the same as \`snowy sync\`
-  snowy vendor herdr [--dry-run]              refresh content/skills/herdr from \`herdr --skill\` and pin
+  snowy vendor herdr [--dry-run]              refresh shared/skills/herdr from \`herdr --skill\` and pin
                                               herdr's version in snowy.lock (writes the repo only)
 
 Slice 11, Codex parity and the personal home (each piece covers both Codex homes, $CODEX_HOME
 (default ~/.codex) and ~/.codex-personal; snowy switch <piece> on|off [--dry-run]):
   codex-perms        default_permissions = "snowy" and [permissions.snowy] in config.toml: the
-                     :workspace sandbox with the agents' login files unreadable (content/codex/deny.txt)
+                     :workspace sandbox with the agents' login files unreadable (codex/deny.txt)
   codex-env          the envguard consumer (Codex PreToolUse: direct .env reads point to \`snowy env\`)
                      and rules/snowy.rules (forbids \`snowy env --reveal\`: you run it in your own shell)
-  codex-trust        drop the [projects] trust entries in content/codex/untrust.txt (~ and ~/code)
+  codex-trust        drop the [projects] trust entries in codex/untrust.txt (~ and ~/code)
   codex-stale        drop keys Codex no longer reads (features.js_repl) and stale [hooks.state] trust
-  codex-ui           [tui] status_line and notifications from content/codex/tui.toml
+  codex-ui           [tui] status_line and notifications from codex/tui.toml
   codexp             ~/.local/bin/codexp: codex with CODEX_HOME=~/.codex-personal
   snowy apply slice11 [--dry-run]             every piece above, in that order
 
@@ -247,7 +247,7 @@ Slice 12, usage and calibration:
   snowy stats --recalibrate [--days N] [--apply [--dry-run]] [--json]
                                               propose pace thresholds from the last 90 days of turns;
                                               --apply writes them to pipeline.json (journaled)
-  snowy evals [--json]                        list the snowy plugin's skill trigger evals (content/evals)
+  snowy evals [--json]                        list the snowy plugin's skill trigger evals (shared/evals)
                                               and check their structure; no model runs
   snowy evals --run                           run them: claude plugin eval plugins/claude-plugin
                                               --no-publish (costs tokens; results in ~/.local/state/snowy/evals)
@@ -539,13 +539,13 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           for (const f of d.missing) o.out(`missing  ${f}`);
           for (const f of d.changed) o.out(`changed  ${f}`);
           for (const f of d.extra) o.out(`extra    ${f}`);
-          o.out(driftCount(d) ? `gen: ${driftCount(d)} files differ from content/; run \`snowy gen\`` : 'gen: generated files match content/');
+          o.out(driftCount(d) ? `gen: ${driftCount(d)} files differ from their sources; run \`snowy gen\`` : 'gen: generated files match their sources');
           return driftCount(d) ? 1 : 0;
         }
         const r = writeRepo(paths.repoDir, dry);
         for (const f of r.written) o.out(`${dry ? 'would write' : 'wrote'}  ${f}`);
         for (const f of r.removed) o.out(`${dry ? 'would remove' : 'removed'}  ${f}`);
-        if (!r.written.length && !r.removed.length) o.out('gen: generated files match content/');
+        if (!r.written.length && !r.removed.length) o.out('gen: generated files match their sources');
         return 0;
       }
       case 'route': {

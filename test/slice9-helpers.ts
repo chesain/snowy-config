@@ -2,7 +2,7 @@
 // personal section and the env, attribution and turns blocks; AGENTS.md with the turns block;
 // the kept skills as real folders in ~/.agents/skills, relative links in ~/.claude/skills,
 // claude.ai's synced/ folder, and the skills CLI's lock. Values are synthetic; the repo is this
-// checkout, or personalRepo(): a copy with an invented personal skill (content/skills has no
+// checkout, or personalRepo(): a copy with an invented personal skill (shared/skills has no
 // personal skill of its own any more), whose copy in the home differs in one line.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ export const S9 = path.join(FIX, 'slice9');
 export const SAMPLE_OVERLAY = path.join(S9, 'overlay');
 /** The tests' own personal instructions (claude.md only), so editing yours in content/ breaks nothing. */
 export const PERSONAL = '# Personal preferences\n\n## Parallel work\nHand long, independent parts to helpers in their own panes, and collect their results here.\n';
-const SYNC_PARTS = ['content', 'plugins', '.claude-plugin', '.agents', 'snowy.lock'];
+const SYNC_PARTS = ['content', 'shared', 'claude', 'codex', 'herdr', 'plugins', '.claude-plugin', '.agents', 'snowy.lock'];
 
 /** A copy of the parts of this checkout that sync reads, with PERSONAL as its only instructions. */
 function syncCopy(prefix: string): string {
@@ -31,7 +31,7 @@ function syncCopy(prefix: string): string {
 let testRepo: string | null = null;
 /** syncCopy() made once per test file: the repo every Slice 9 test syncs from unless it passes another. */
 export const TEST_REPO = (): string => (testRepo ??= syncCopy('repo9t-'));
-export const KEPT = fs.readdirSync(path.join(ROOT, 'content', 'skills')).filter((n) => !n.startsWith('snowy-') && !n.startsWith('_') && fs.statSync(path.join(ROOT, 'content', 'skills', n)).isDirectory()).sort();
+export const KEPT = fs.readdirSync(path.join(ROOT, 'shared', 'skills')).filter((n) => !n.startsWith('snowy-') && !n.startsWith('_') && fs.statSync(path.join(ROOT, 'shared', 'skills', n)).isDirectory()).sort();
 const LOCK = JSON.parse(fs.readFileSync(path.join(ROOT, 'snowy.lock'), 'utf8'));
 export const THIRD_PARTY = KEPT.filter((n) => LOCK.skills[n]?.source !== 'personal');
 
@@ -39,10 +39,10 @@ export const THIRD_PARTY = KEPT.filter((n) => LOCK.skills[n]?.source !== 'person
 export const PERSONAL_SKILL = 'notes-to-self';
 const PERSONAL_SKILL_MD = `---\nname: ${PERSONAL_SKILL}\ndescription: Synthetic personal skill for snowy tests.\n---\n\n# ${PERSONAL_SKILL}\n\nSave the note under \`~/notes/\`.\n`;
 
-/** The parts of this checkout that sync reads, copied, plus PERSONAL_SKILL in content/skills and snowy.lock. */
+/** The parts of this checkout that sync reads, copied, plus PERSONAL_SKILL in shared/skills and snowy.lock. */
 export function personalRepo(): string {
   const dir = syncCopy('repo9p-');
-  write(path.join(dir, 'content', 'skills', PERSONAL_SKILL, 'SKILL.md'), PERSONAL_SKILL_MD);
+  write(path.join(dir, 'shared', 'skills', PERSONAL_SKILL, 'SKILL.md'), PERSONAL_SKILL_MD);
   const lock = JSON.parse(fs.readFileSync(path.join(dir, 'snowy.lock'), 'utf8'));
   lock.skills[PERSONAL_SKILL] = { source: 'personal' };
   write(path.join(dir, 'snowy.lock'), JSON.stringify(lock, null, 2) + '\n');
@@ -78,11 +78,11 @@ export function makeSlice9Home(opts: S9Opts = {}): string {
   const claude = path.join(home, '.claude', 'skills');
   fs.mkdirSync(claude, { recursive: true });
   for (const n of KEPT) {
-    fs.cpSync(path.join(ROOT, 'content', 'skills', n), path.join(agents, n), { recursive: true });
+    fs.cpSync(path.join(ROOT, 'shared', 'skills', n), path.join(agents, n), { recursive: true });
     fs.symlinkSync(`../../.agents/skills/${n}`, path.join(claude, n));
   }
   if (opts.repo) {
-    fs.cpSync(path.join(opts.repo, 'content', 'skills', PERSONAL_SKILL), path.join(agents, PERSONAL_SKILL), { recursive: true });
+    fs.cpSync(path.join(opts.repo, 'shared', 'skills', PERSONAL_SKILL), path.join(agents, PERSONAL_SKILL), { recursive: true });
     fs.symlinkSync(`../../.agents/skills/${PERSONAL_SKILL}`, path.join(claude, PERSONAL_SKILL));
     const md = path.join(agents, PERSONAL_SKILL, 'SKILL.md');
     if (!opts.personalSame) fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('`~/notes/`', '`/Users/someone/notes/`'));
@@ -100,8 +100,8 @@ export const run9 = (home: string, argv: string[], opts: Partial<MainOpts> & { o
 /** A minimal repo with linked skills only, for refusal tests (no plugin sources, no routing). */
 export function skillRepo(skills: Record<string, Record<string, string>>, lock: any, extra: Record<string, string> = {}): string {
   const dir = tempDir('repo9-');
-  write(path.join(dir, 'content', 'skills', 'remove.txt'), '# none\nold-skill\n');
-  for (const [name, files] of Object.entries(skills)) for (const [rel, text] of Object.entries(files)) write(path.join(dir, 'content', 'skills', name, rel), text);
+  write(path.join(dir, 'shared', 'skills', 'remove.txt'), '# none\nold-skill\n');
+  for (const [name, files] of Object.entries(skills)) for (const [rel, text] of Object.entries(files)) write(path.join(dir, 'shared', 'skills', name, rel), text);
   for (const [rel, text] of Object.entries(extra)) write(path.join(dir, rel), text);
   write(path.join(dir, 'snowy.lock'), JSON.stringify({ version: 1, skills: lock }, null, 2) + '\n');
   return dir;

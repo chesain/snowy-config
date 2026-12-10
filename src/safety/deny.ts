@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Paths } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
+import { repoPath } from '../core/layout.ts';
 
 type DenySource = { file: string; rules: string[] };
 
@@ -17,9 +18,9 @@ export function parseRuleLines(text: string): string[] {
   return out;
 }
 
-/** Rules from content/ (required) plus the overlay (optional), de-duplicated, in order. */
+/** Rules from the repo (required) plus the overlay (optional), de-duplicated, in order. */
 export function loadDenyRules(paths: Paths): { rules: string[]; sources: DenySource[] } {
-  const core = path.join(paths.repoDir, 'content', 'permissions', 'deny-read.txt');
+  const core = repoPath(paths.repoDir, 'permissions', 'deny-read.txt');
   const overlay = path.join(paths.overlayDir, 'permissions', 'deny-read.txt');
   const sources: DenySource[] = [];
   if (!fs.existsSync(core)) throw new Error(`missing ${core}`);
@@ -87,9 +88,9 @@ export function removeDeny(input: any, change: DenyChange): { data: any; removed
   return removeRules(input, 'deny', { added: change.added, createdPermissions: change.createdPermissions, createdList: change.createdDeny });
 }
 
-/** Rules from a content/permissions/<name> file (required). */
+/** Rules from a shared/permissions/<name> file (required). */
 export function loadRuleFile(paths: Paths, name: string): { rules: string[]; file: string } {
-  const file = path.join(paths.repoDir, 'content', 'permissions', name);
+  const file = repoPath(paths.repoDir, 'permissions', name);
   if (!fs.existsSync(file)) throw new Error(`missing ${file}`);
   return { rules: [...new Set(parseRuleLines(fs.readFileSync(file, 'utf8')))], file };
 }

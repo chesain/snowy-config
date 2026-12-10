@@ -27,7 +27,7 @@ test('slice9 1. --dry-run writes nothing, not even the journal', async () => {
   assert.deepEqual(snapshot(home), before);
   assert.match(out, /instructions: ~\/\.claude\/CLAUDE\.md: wrap the instructions already there in snowy:instructions markers/);
   assert.match(out, /^\+<!-- snowy:instructions:begin -->$/m);
-  assert.match(out, /~\/\.agents\/skills\/caveman: would move the identical folder into the backup folder, then link -> content\/skills\/caveman/);
+  assert.match(out, /~\/\.agents\/skills\/caveman: would move the identical folder into the backup folder, then link -> shared\/skills\/caveman/);
 });
 
 test('slice9 2. first sync on a home like the real one: markers only, links, a refusal for the differing copy', async () => {
@@ -35,7 +35,7 @@ test('slice9 2. first sync on a home like the real one: markers only, links, a r
   const home = makeSlice9Home({ repo });
   const refused = await run9(home, ['sync'], { repo });
   assert.equal(refused.code, 1);
-  assert.match(refused.err, new RegExp(`~/\\.agents/skills/${PERSONAL_SKILL} is a folder that differs from content/ \\(SKILL\\.md \\(differs\\)\\)`));
+  assert.match(refused.err, new RegExp(`~/\\.agents/skills/${PERSONAL_SKILL} is a folder that differs from the repo \\(SKILL\\.md \\(differs\\)\\)`));
   assert.match(refused.err, new RegExp(`--replace ${PERSONAL_SKILL}`));
   // the instructions piece still ran; the skills were left exactly as they were
   assert.equal(claudeMd(home), `<!-- snowy:instructions:begin -->\n${PERSONAL}<!-- snowy:instructions:end -->\n${CLAUDE_MD.slice(PERSONAL.length)}`);
@@ -44,7 +44,7 @@ test('slice9 2. first sync on a home like the real one: markers only, links, a r
   const ok = await run9(home, ['sync', '--replace', PERSONAL_SKILL], { repo });
   assert.equal(ok.code, 0, ok.err);
   for (const n of [...KEPT, PERSONAL_SKILL]) {
-    assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), path.join(repo, 'content', 'skills', n));
+    assert.equal(linkOf(path.join(home, '.agents', 'skills', n)), path.join(repo, 'shared', 'skills', n));
     assert.equal(linkOf(path.join(home, '.claude', 'skills', n)), `../../.agents/skills/${n}`, 'the existing Claude links stay');
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', n, 'SKILL.md')), `${n} resolves through both links`);
   }
@@ -82,7 +82,7 @@ test('slice9 4. a fresh home: CLAUDE.md is made, folders made for the links go a
   assert.equal(r.code, 0, r.err);
   assert.ok(claudeMd(home).startsWith('<!-- snowy:instructions:begin -->\n# Personal preferences'));
   assert.match(agentsMd(home), /^<!-- snowy:instructions:begin -->\n## Work notes \(sample overlay\)/);
-  assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(TEST_REPO(), 'content', 'skills', 'herdr'));
+  assert.equal(linkOf(path.join(home, '.agents', 'skills', 'herdr')), path.join(TEST_REPO(), 'shared', 'skills', 'herdr'));
   assert.equal((await run9(home, ['uninstall'])).code, 0);
   assert.deepEqual(homeState(home), before);
   assert.ok(!fs.existsSync(path.join(home, '.agents')));
@@ -121,7 +121,7 @@ test('slice9 6. refusals: an unowned file, folder or link in a link spot stops s
   const cases: { what: RegExp; make: (spot: string) => void }[] = [
     { what: /a file/, make: (spot) => (fs.rmSync(spot, { recursive: true }), fs.writeFileSync(spot, 'not a skill\n')) },
     { what: /a symlink to \/nowhere\/else/, make: (spot) => (fs.rmSync(spot, { recursive: true }), fs.symlinkSync('/nowhere/else', spot)) },
-    { what: /a folder that differs from content\/ \(extra\.md \(only here\)\)/, make: (spot) => fs.writeFileSync(path.join(spot, 'extra.md'), 'mine\n') },
+    { what: /a folder that differs from the repo \(extra\.md \(only here\)\)/, make: (spot) => fs.writeFileSync(path.join(spot, 'extra.md'), 'mine\n') },
   ];
   for (const c of cases) {
     const home = makeSlice9Home();
@@ -135,7 +135,7 @@ test('slice9 6. refusals: an unowned file, folder or link in a link spot stops s
     assert.deepEqual(snapshot(home), before, 'nothing written, not even the journal');
     // --replace moves it into the backup folder, and off puts it back exactly
     assert.equal((await run9(home, ['switch', 'skill-links', 'on', '--replace', 'caveman'])).code, 0);
-    assert.equal(linkOf(spot), path.join(TEST_REPO(), 'content', 'skills', 'caveman'));
+    assert.equal(linkOf(spot), path.join(TEST_REPO(), 'shared', 'skills', 'caveman'));
     assert.equal((await run9(home, ['switch', 'skill-links', 'off'])).code, 0);
     const after = snapshot(home, (rel) => rel === '.local' || rel.startsWith('.local/'));
     const want = Object.fromEntries(Object.entries(before).filter(([rel]) => !(rel === '.local' || rel.startsWith('.local/'))));
@@ -195,5 +195,5 @@ test('slice9 9. the skills CLI lock keeps entries snowy does not link; off puts 
 test('slice9 10. snowy gen --check stays clean with the Slice 9 content in the repo', async () => {
   const r = await run9(tempDir('home-'), ['gen', '--check']);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /gen: generated files match content\//);
+  assert.match(r.out, /gen: generated files match their sources/);
 });

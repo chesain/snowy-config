@@ -41,6 +41,7 @@ import { RADAR_ID } from './marks.ts';
 import { emitKey, emitRows, emitValue, isTable, parseToml, toTable } from './sidetoml.ts';
 import { SNOWY_BLOCK, TREE_CELL, clearView, radarOrder, radarOrderFile, setView } from './sideview.ts';
 import type { TomlTable, TomlValue } from './sidetoml.ts';
+import { repoPath } from '../core/layout.ts';
 
 export const FEATURE = 'sidebar';
 const marks = (name: string, begin: string, end: string): CodexBlock => ({ name, begin, end, text: '' });
@@ -64,7 +65,7 @@ const RULE_FIELDS = [...CONDS, 'ignore_case', 'fg', 'bold', 'dim', 'hide'];
 const HEX = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 const TOKEN = /^\$[A-Za-z0-9_-]{1,32}$/;
 
-const layoutFile = (paths: Paths): string => path.join(paths.repoDir, 'content', 'herdr', 'sidebar.toml');
+const layoutFile = (paths: Paths): string => repoPath(paths.repoDir, 'herdr', 'sidebar.toml');
 const overlayFile = (paths: Paths): string => path.join(paths.overlayDir, 'herdr', 'sidebar-rules.toml');
 export const sidebarStateFile = (paths: Paths): string => path.join(paths.stateDir, 'herdr', 'sidebar.json');
 
@@ -128,7 +129,7 @@ export function parseOverlay(text: string): Overlay {
   return out;
 }
 
-/** content/herdr/sidebar.toml and the overlay (null when there is none). Throws `<file>: line N: …`. */
+/** herdr/sidebar.toml and the overlay (null when there is none). Throws `<file>: line N: …`. */
 function loadInputs(paths: Paths): { layout: Layout; overlay: Overlay | null } {
   const read = <T>(file: string, parse: (s: string) => T, optional: boolean): T | null => {
     let text: string;
@@ -271,7 +272,7 @@ export function buildBlock(radarText: string, layout: Layout, overlay: Overlay |
   const lines = [
     SNOWY_BLOCK.begin,
     '# Written by `snowy switch sidebar on` (Slices 8c, 8d): herdr-radar\'s sidebar layout, cell for cell, with',
-    "# snowy's cells, the session tree's rows and dark styles (content/herdr/sidebar.toml). `snowy switch sidebar off` puts herdr-radar's block back.",
+    "# snowy's cells, the session tree's rows and dark styles (herdr/sidebar.toml in snowy-config). `snowy switch sidebar off` puts herdr-radar's block back.",
   ];
   sections.slice(1).forEach((s, i) => {
     if (i) lines.push('');

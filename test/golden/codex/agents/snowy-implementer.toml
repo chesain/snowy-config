@@ -1,4 +1,4 @@
-# snowy:generated from content/agents/implementer.md. `snowy switch snowy-agents-codex off` removes this file;
+# snowy:generated from shared/agents/implementer.md. `snowy switch snowy-agents-codex off` removes this file;
 # edits here are overwritten the next time it is switched on.
 name = "snowy-implementer"
 description = "Implements one snowy task test-first (RED, then GREEN, then refactor). Used by /snowy:execute; its model and effort are set per task."
