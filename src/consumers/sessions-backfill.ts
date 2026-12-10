@@ -167,9 +167,13 @@ function forkFieldVersionOk(version: string | null): boolean {
 }
 
 /**
- * Claude's `forkedFrom` (best effort): the lines a fork copies from its parent carry
- * `forkedFrom{sessionId, messageUuid}`; the parent is their sessionId and the fork point the
- * last copied message. Reads at most maxBytes from the start and keeps only those two ids.
+ * A Claude fork's parent (best effort), from the lines the fork copied from its parent.
+ * - Older 2.1.x: those lines carry `forkedFrom{sessionId, messageUuid}`.
+ * - 2.1.341 (checked 2026-12-09): no `forkedFrom`; every copied line gets the fork's `sessionId`,
+ *   but keeps the `session_id` (and a reply its `requestSessionId`) of the session that wrote it.
+ *   The parent is that id on the last copied line before the fork's own lines (so a fork of a
+ *   fork names its direct parent), and the fork point that line's uuid.
+ * Reads at most maxBytes from the start and keeps only those ids.
  */
 export function readClaudeFork(transcript: string, version: string | null, maxBytes = 4 * 1024 * 1024): { session: string; message: string | null } | null {
   if (!forkFieldVersionOk(version)) return null;
@@ -181,6 +185,10 @@ export function readClaudeFork(transcript: string, version: string | null, maxBy
   }
   let parent: string | null = null;
   let message: string | null = null;
+  let own: string | null = null;
+  let copied: string | null = null;
+  let copiedMsg: string | null = null;
+  const msgId = (v: unknown): string | null => (typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v) ? v : null);
   try {
     const chunk = Buffer.alloc(256 * 1024);
     let pos = 0;
@@ -194,7 +202,9 @@ export function readClaudeFork(transcript: string, version: string | null, maxBy
       rest = lines.pop() ?? '';
       for (const line of lines) {
         seen++;
-        if (!line.includes('"forkedFrom"')) {
+        const hasFork = line.includes('"forkedFrom"');
+        const hasSource = !parent && (line.includes('"session_id"') || line.includes('"requestSessionId"'));
+        if (!hasFork && !hasSource) {
           if (parent && seen > 2) break outer;
           continue;
         }
@@ -202,6 +212,16 @@ export function readClaudeFork(transcript: string, version: string | null, maxBy
         try {
           o = JSON.parse(line);
         } catch {
+          continue;
+        }
+        if (!hasFork) {
+          // the 2.1.341 layout: stop at the fork's own lines
+          own ??= isId(o?.sessionId) ? o.sessionId : null;
+          const src = isId(o?.session_id) ? o.session_id : isId(o?.requestSessionId) ? o.requestSessionId : null;
+          if (!src || !own) continue;
+          if (src === own) break outer;
+          copied = src;
+          copiedMsg = msgId(o?.uuid) ?? copiedMsg;
           continue;
         }
         const f = o?.forkedFrom;
@@ -214,7 +234,8 @@ export function readClaudeFork(transcript: string, version: string | null, maxBy
   } finally {
     fs.closeSync(fd);
   }
-  return parent ? { session: parent, message } : null;
+  if (parent) return { session: parent, message };
+  return copied ? { session: copied, message: copiedMsg } : null;
 }
 
 export type ClaudeSubMeta = { id: string; type: string | null; finished: boolean; depth: number | null; isFork: boolean };

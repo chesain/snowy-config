@@ -137,6 +137,21 @@ test('claude forks: one snowy launched (recorded at spawn) and the transcript fa
   const plain = path.join(state, 'plain.jsonl');
   fs.writeFileSync(plain, JSON.stringify({ type: 'user', sessionId: CL }) + '\n');
   assert.equal(readClaudeFork(plain, '2.1.339'), null);
+  // Claude 2.1.341 writes no forkedFrom: copied lines get the fork's sessionId but keep the
+  // session_id (a reply also requestSessionId) of the session that wrote them
+  const GP = 'cccccccc-0000-4000-8000-00000000000a';
+  const u = (n: number): string => `dddddddd-0000-4000-8000-00000000000${n}`;
+  const layout341 = (file: string, child: string, sources: (string | null)[]): void =>
+    fs.writeFileSync(file, [{ type: 'ai-title', sessionId: child }, ...sources.map((s, i) => ({ type: i % 2 ? 'assistant' : 'attachment', sessionId: child, uuid: u(i), ...(s ? { session_id: s } : {}), ...(s && i % 2 ? { requestSessionId: s } : {}) }))].map((o) => JSON.stringify(o)).join('\n') + '\n');
+  const t341 = path.join(state, 'fork-341.jsonl');
+  layout341(t341, CL_FORK2, [CL, null, CL, CL, CL_FORK2, CL_FORK2]);
+  assert.deepEqual(readClaudeFork(t341, '2.1.341'), { session: CL, message: u(3) }, 'the parent and fork point from the last copied line');
+  // a fork of a fork names its direct parent: the copied lines end with the parent's own
+  layout341(t341, CL_FORK2, [GP, GP, CL, CL, CL_FORK2]);
+  assert.deepEqual(readClaudeFork(t341, '2.1.341'), { session: CL, message: u(3) });
+  // a plain 2.1.341 transcript: every session_id is its own, so no parent
+  layout341(t341, CL, [CL, CL, CL]);
+  assert.equal(readClaudeFork(t341, '2.1.341'), null);
   // both forks nest under the parent, with a dotted connector in the tree
   const band = nest(g.snapshot(new Date())).repos[0].branches[0];
   assert.deepEqual(band.sessions[0].forks.map((x) => x.s.id).sort(), [CL_FORK, CL_FORK2].sort());
