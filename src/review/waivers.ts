@@ -5,11 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './git.ts';
+import { EXCLUDE_LINE } from '../plans/git.ts';
 
 export type Waiver = { id: string; reason: string; author: string; created: string; expires: string };
 
 export const ID_RE = /^[0-9a-f]{16}$/;
-export const EXCLUDE_LINE = '.snowy/';
 
 export function waiversFile(root: string): string {
   return path.join(root, '.snowy', 'waivers.json');

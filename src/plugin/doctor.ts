@@ -89,9 +89,10 @@ function codexStatus(paths: Paths): Pick<Slice3Status, 'codex' | 'agents'> {
   return { codex: { home: codexHome, config }, agents };
 }
 
+const ok = (b: boolean): string => (b ? 'ok  ' : 'WARN');
+
 export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
   const t = (p: string): string => tilde(p, paths);
-  const ok = (b: boolean): string => (b ? 'ok  ' : 'WARN');
   const out: string[] = ['8. Workflow commands (slice3)'];
   const R = r.repo;
   if (R.error) out.push(`   WARN  generated plugin files: ${R.error}`);
@@ -113,7 +114,6 @@ export function formatSlice3(r: Slice3Status, paths: Paths): string[] {
 
 function formatCodex(r: Pick<Slice3Status, 'codex' | 'agents'>, paths: Paths): string[] {
   const t = (p: string): string => tilde(p, paths);
-  const ok = (b: boolean): string => (b ? 'ok  ' : 'WARN');
   const out: string[] = [];
   const x = r.codex;
   if (!x.home) out.push(`   info  ${t(paths.codexDir)} does not exist; Codex pieces are skipped`);

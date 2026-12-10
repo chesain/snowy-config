@@ -33,9 +33,9 @@ const SCHEMA_FILE = CONTENT('model-findings.schema.json');
 export const DEFAULT_MAX_LINES = 1000;
 const MODEL_TIMEOUT = 30 * 60_000;
 
-export type Driver = 'claude' | 'codex' | 'unknown';
-export type Reviewer = 'codex' | 'claude' | 'agy';
-export type Pick = { reviewer: Reviewer; fresh: boolean; why: string };
+type Driver = 'claude' | 'codex' | 'unknown';
+type Reviewer = 'codex' | 'claude' | 'agy';
+type Pick = { reviewer: Reviewer; fresh: boolean; why: string };
 
 export function detectDriver(flag: string | undefined, env: NodeJS.ProcessEnv): Driver {
   if (flag === 'claude' || flag === 'codex') return flag;
@@ -76,8 +76,8 @@ export function pickReviewer(driver: Driver, which: (cmd: string) => string | nu
 const BRANCH_SCOPE = 'The changes are the working tree compared with {{BASE_REF}} (merge base {{MERGE_BASE}}).';
 const TURN_SCOPE = 'The changes are what one agent turn changed ({{BASE_REF}}): its stop snapshot compared with its start snapshot {{MERGE_BASE}}. Files on disk may have changed since that turn; the diff below is the change under review.';
 
-export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase: string; diff: string; context: Finding[]; template?: string; turn?: boolean }): string {
-  const raw = o.template ?? fs.readFileSync(PROMPT_FILE, 'utf8');
+export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase: string; diff: string; context: Finding[]; turn?: boolean }): string {
+  const raw = fs.readFileSync(PROMPT_FILE, 'utf8');
   const stripped = raw.replace(/^<!--[\s\S]*?-->\s*/, '');
   const body = o.turn ? stripped.replace(BRANCH_SCOPE, TURN_SCOPE) : stripped;
   const [main, rest = ''] = body.split('<!-- output:json -->');
@@ -98,8 +98,8 @@ export function buildPrompt(o: { reviewer: Reviewer; baseRef: string; mergeBase:
   return main.replace(/\{\{(BASE_REF|MERGE_BASE|SCANNER_RESULTS|DIFF|OUTPUT_FORMAT)\}\}/g, (_, k: string) => fill[k]).trimEnd() + '\n';
 }
 
-export type Command = { cmd: string; args: string[]; input: string };
-export type Tier = { model: string; effort: string };
+type Command = { cmd: string; args: string[]; input: string };
+type Tier = { model: string; effort: string };
 
 /**
  * The model and effort the reviewer runs at: the difficulty-5 tier of shared/routing.json (docs/07
@@ -303,7 +303,7 @@ function reviewDiff(root: string, base: Base): string {
 /** One agent turn instead of the branch: its diff (start → stop snapshot) and its changed lines. */
 export type TurnTarget = { diff: string; lines: number };
 
-export type CrossOpts = { root: string; base: Base; tools: ScanTools; driver: Driver; maxLines: number; yes: boolean; context: Finding[]; codex?: CodexRunner | null; turn?: TurnTarget };
+type CrossOpts = { root: string; base: Base; tools: ScanTools; driver: Driver; maxLines: number; yes: boolean; context: Finding[]; codex?: CodexRunner | null; turn?: TurnTarget };
 
 export async function reviewCross(o: CrossOpts): Promise<{ findings: Finding[]; notes: string[] }> {
   const notes: string[] = [];

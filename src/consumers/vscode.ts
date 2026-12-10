@@ -22,7 +22,7 @@ import type { TurnRecord } from '../turns/record.ts';
 import { readSlice6Config } from '../turn-review/config.ts';
 
 /** Opens VS Code on a folder; throws when it cannot (`code` missing). */
-export type CodeOpener = (dir: string) => void;
+type CodeOpener = (dir: string) => void;
 
 function realCodeOpener(paths: Paths, log: (m: string) => void = () => {}): CodeOpener {
   return (dir) => {
@@ -38,16 +38,15 @@ export function windowCovers(paths: Paths, worktree: string, nowMs: number): boo
   return liveWindows(paths, nowMs).some((w) => w.folders.includes(worktree));
 }
 
+type VscodeStatus = { records: number; opened: number; covered: number; closedByUser: number; disabled: number; noRunner: number; errors: number; sessions: number; lastOpen: { at: string; worktree: string } | null };
 
-export type VscodeStatus = { records: number; opened: number; covered: number; closedByUser: number; disabled: number; noRunner: number; errors: number; sessions: number; lastOpen: { at: string; worktree: string } | null };
-
-export type VscodeOpts = {
+type VscodeOpts = {
   /** how VS Code opens; null = never. Default: the real `code` only in the real home */
   code?: CodeOpener | null;
   clock?: () => number;
 };
 
-type Sess = { opened: boolean; sawWindow: boolean; at: number };
+type Sess = { opened: boolean; sawWindow: boolean };
 
 export class VscodeOpener {
   paths!: Paths;
@@ -93,7 +92,7 @@ export class VscodeOpener {
     const key = `${rec.agent}:${rec.session}`;
     let s = this.sessions.get(key);
     if (!s) {
-      s = { opened: false, sawWindow: false, at: this.clock() };
+      s = { opened: false, sawWindow: false };
       this.sessions.set(key, s);
       if (this.sessions.size > 500) this.sessions.delete(this.sessions.keys().next().value!);
     }

@@ -14,13 +14,12 @@ import { skillsToRemove } from '../prune/pieces.ts';
 import { LAYOUT, repoPath } from '../core/layout.ts';
 
 export type Agent = 'claude' | 'codex';
-export const AGENTS: Agent[] = ['claude', 'codex'];
-export type Layer = 'core' | 'personal' | 'overlay';
+type Layer = 'core' | 'personal' | 'overlay';
 
 export const LOCK_FILE = 'snowy.lock';
 
 /** SPDX ids whose terms allow passing on a verbatim copy. Anything else is refused (D15). */
-export const REDISTRIBUTABLE = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'Unlicense', 'CC0-1.0', 'MPL-2.0', 'CC-BY-4.0']);
+const REDISTRIBUTABLE = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'Unlicense', 'CC0-1.0', 'MPL-2.0', 'CC-BY-4.0']);
 
 export type LockEntry = {
   /** "personal" (your own skill), or the upstream repository URL */
@@ -35,7 +34,7 @@ export type LockEntry = {
   vendoredFrom?: string;
   herdrVersion?: string;
 };
-export type Lock = { version: number; skills: Record<string, LockEntry> };
+type Lock = { version: number; skills: Record<string, LockEntry> };
 
 export type Skill = { name: string; dir: string; layer: 'personal' | 'third-party'; entry: LockEntry; label: string };
 
@@ -152,7 +151,7 @@ export function contentSkills(paths: Paths): { skills: Skill[]; errors: string[]
 
 // ---------- instructions ----------
 
-export type InstrPart = { layer: Layer; file: string; text: string };
+type InstrPart = { layer: Layer; file: string; text: string };
 
 const MARKER = /<!--\s*snowy:/;
 

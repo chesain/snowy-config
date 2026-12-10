@@ -88,8 +88,8 @@ export function paintRow(row: Row, mode: Mode, opts: { selected?: boolean; width
   return out + '\x1b[0m';
 }
 
-export function paint(rows: Row[], mode: Mode, selected = -1, w?: number): string[] {
-  return rows.map((r, i) => paintRow(r, mode, { selected: i === selected, width: w }));
+export function paint(rows: Row[], mode: Mode): string[] {
+  return rows.map((r) => paintRow(r, mode));
 }
 
 /** NO_COLOR (https://no-color.org) and TERM=dumb fall back to monochrome; a non-terminal gets plain text. */

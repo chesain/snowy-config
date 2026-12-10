@@ -1,7 +1,4 @@
 // Terminal-cell widths, grapheme aware, so CJK titles, combining marks and emoji stay aligned.
-// Copied from the user's agent-board renderer (~/.config/herdr/agent-board.cjs: glyphs, cells,
-// width, cut, clip, clean), unchanged apart from types.
-import { stripVTControlCharacters } from 'node:util';
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -9,7 +6,7 @@ export function glyphs(s: string): string[] {
   return Array.from(segmenter.segment(s), (x) => x.segment);
 }
 
-export function cells(g: string): number {
+function cells(g: string): number {
   const n = g.codePointAt(0) ?? 0;
   if (/^\p{M}+$/u.test(g)) return 0;
   if (/\p{Emoji_Presentation}|️/u.test(g)) return 2;
@@ -31,7 +28,7 @@ export function width(s: string): number {
 }
 
 /** The longest prefix of s that fits in limit cells. */
-export function cut(s: string, limit: number): string {
+function cut(s: string, limit: number): string {
   if (limit < 1) return '';
   let out = '';
   let used = 0;
@@ -47,18 +44,4 @@ export function cut(s: string, limit: number): string {
 /** s in at most n cells, with … when cut. */
 export function clip(s: string, n: number): string {
   return width(s) <= n ? s : n < 1 ? '' : cut(s, n - 1) + '…';
-}
-
-/** Control characters and bidi overrides out, whitespace collapsed (titles come from agents). */
-export function clean(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return stripVTControlCharacters(value)
-    .replace(/[\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]/gu, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
-
-export function pad(s: string, n: number): string {
-  const w = width(s);
-  return w >= n ? s : s + ' '.repeat(n - w);
 }

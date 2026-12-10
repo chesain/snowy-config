@@ -20,17 +20,15 @@ import type { Agent } from './content.ts';
 import { otherCodexHomes, withCodexHome } from '../core/paths.ts';
 
 export const INSTRUCTIONS = 'instructions';
-export const BEGIN = '<!-- snowy:instructions:begin -->';
-export const END = '<!-- snowy:instructions:end -->';
+const BEGIN = '<!-- snowy:instructions:begin -->';
+const END = '<!-- snowy:instructions:end -->';
 /** Codex reads at most 32 KiB of AGENTS.md by default (docs/01, [CX-AGM]). */
 const CODEX_CAP = 32 * 1024;
 
-export const blockText = (body: string): string => `${BEGIN}\n${body}${END}`;
-
-export type Found = { state: 'absent' } | { state: 'present'; start: number; stop: number; text: string } | { state: 'broken' };
+type Found = { state: 'absent' } | { state: 'present'; start: number; stop: number; text: string } | { state: 'broken' };
 
 /** The block's character span (end marker included, its newline not). */
-export function findInstructions(text: string): Found {
+function findInstructions(text: string): Found {
   const at = (marker: string): number[] => {
     const out: number[] = [];
     for (let i = text.indexOf(marker); i >= 0; i = text.indexOf(marker, i + 1)) if (i === 0 || text[i - 1] === '\n') out.push(i);
@@ -45,7 +43,7 @@ export function findInstructions(text: string): Found {
 }
 
 /** An instructions record from before 2026-12-10, when snowy kept one marked block in the file. */
-export type InstrChange = {
+type InstrChange = {
   part: 'instructions';
   agent: Agent;
   /** the block snowy wrote; null when it removed its block */
@@ -60,12 +58,12 @@ export const HEADER = '<!-- Written by `snowy sync` from claude/CLAUDE.md in you
 export const wholeText = (body: string): string => `${HEADER}\n\n${body}`;
 
 /** A whole-file write: what the file held before it. */
-export type WholeChange = { part: 'instructions'; agent: Agent; whole: true; created: boolean; replaced: 'none' | 'ours' | 'snowy-blocks' | 'foreign' };
+type WholeChange = { part: 'instructions'; agent: Agent; whole: true; created: boolean; replaced: 'none' | 'ours' | 'snowy-blocks' | 'foreign' };
 
-export type Plan = { kind: 'current' } | { kind: 'nothing' } | { kind: 'refuse'; why: string } | { kind: 'write'; text: string; change: WholeChange; summary: string; warn?: string };
+type Plan = { kind: 'current' } | { kind: 'nothing' } | { kind: 'refuse'; why: string } | { kind: 'write'; text: string; change: WholeChange; summary: string; warn?: string };
 
 /** True when everything outside snowy's marked blocks is whitespace: a file an older snowy wrote block by block. */
-export function onlySnowyBlocks(text: string): boolean {
+function onlySnowyBlocks(text: string): boolean {
   return text.replace(/^<!-- snowy:([a-z-]+):begin -->$[\s\S]*?^<!-- snowy:\1:end -->$/gm, '').trim() === '';
 }
 
@@ -117,18 +115,18 @@ export function instructionTargets(paths: Paths): { agent: Agent; paths: Paths; 
   ];
 }
 
-export function instructionsTarget(paths: Paths, agent: Agent): string | null {
+function instructionsTarget(paths: Paths, agent: Agent): string | null {
   if (agent === 'claude') return fs.existsSync(paths.claudeDir) ? paths.claudeMd : null;
   return fs.existsSync(paths.codexDir) ? codexInstructions(paths).file : null;
 }
 
 /** sha256 of snowy's newest active whole-file write to this file; undefined when it never wrote it whole. */
-export function lastWrittenSha(paths: Paths, file: string): string | null | undefined {
+function lastWrittenSha(paths: Paths, file: string): string | null | undefined {
   const recs = activeRecords(readJournal(paths)).filter((r) => r.op === 'edit' && r.target === file && r.details?.part === 'instructions' && r.details?.whole);
   return recs.length ? recs[recs.length - 1].sha_after : undefined;
 }
 
-export type InstrState = { agent: Agent; file: string | null; body: string; state: 'current' | 'missing' | 'differs' | 'edited' | 'foreign' | 'none' | 'skipped'; layers: { layer: string; file: string }[] };
+type InstrState = { agent: Agent; file: string | null; body: string; state: 'current' | 'missing' | 'differs' | 'edited' | 'foreign' | 'none' | 'skipped'; layers: { layer: string; file: string }[] };
 
 /** Read-only: how one agent's file compares with what the repo generates. */
 export function instructionsState(paths: Paths, agent: Agent, work = true): InstrState {
