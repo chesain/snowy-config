@@ -2,8 +2,9 @@
   "name": "snowy-turns",
   "displayName": "Snowy Turns",
   "description": "Review what each Claude Code or Codex turn changed: per-turn multi-file diffs, mark reviewed, unreviewed count.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "snowy",
+  "icon": "media/icon.png",
   "license": "UNLICENSED",
   "private": true,
   "repository": {
@@ -152,7 +153,7 @@
   },
   "scripts": {
     "compile": "tsc -p .",
-    "package": "tsc -p . && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --skip-license -o dist/snowy-turns-0.1.0.vsix",
+    "package": "tsc -p . && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --skip-license -o dist/snowy-turns-0.1.1.vsix",
     "test": "tsc -p . && node test/run.ts"
   },
   "devDependencies": {
