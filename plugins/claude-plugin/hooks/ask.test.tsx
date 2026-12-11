@@ -69,15 +69,20 @@ test('a side question is answered from a fork, display-only, and saved', async (
   }
 })
 
-test('nothing to fork yet says so instead of answering', async ($, on) => {
-  const files = new Map<string, string>()
-  const clock = world(on, files)
+test('nothing to fork yet (new, cleared or just compacted) falls back to the read-only fork agent', async ($, on) => {
+  const clock = world(on, new Map())
+  const spawned: any[] = []
   on('model.fork', () => ({ value: { isAnswered: false, reason: 'nothing-to-fork' } }))
+  on('agent.spawn', (_: any, e: any) => {
+    spawned.push(JSON.parse(JSON.stringify(e)))
+    return { model: 'inherit' }
+  })
   await $.command.run(ask('anything?'))
   await clock.settle()
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /Nothing to fork yet/ }))?.text).toMatch(/use \/btw/)
-  await ui.unmount()
+  expect(spawned.length).toBe(1)
+  expect(spawned[0].subagent_type).toBe('fork')
+  expect(spawned[0].prompt).toMatch(/read-only tools/)
+  expect(spawned[0].prompt).toMatch(/Question: anything\?/)
 })
 
 test('--tools starts a fork of the conversation with a read-only prompt', async ($, on) => {

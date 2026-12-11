@@ -101,11 +101,13 @@ async function answerByFork($: $, entry: AskEntry): Promise<void> {
   const earlier = (await read($, asks)).filter((a) => a.id !== entry.id)
   const r = await $.model.fork({ prompt: framePrompt(entry.question, false, earlier) })
   if (r.isAnswered) return finish($, entry.id, r.text.trim() || '(no answer)', 'answered')
-  const why =
-    r.reason === 'nothing-to-fork'
-      ? 'Nothing to fork yet (a new or just-cleared conversation): ask again after the next reply, or use /btw.'
-      : `The side question failed (${r.reason}). Use /btw instead.`
-  return finish($, entry.id, why, 'failed')
+  if (r.reason === 'nothing-to-fork') {
+    // A new, cleared or just-compacted conversation has no request to replay until the next
+    // reply; a fork agent starts from the conversation as it is (slower, but it answers).
+    await update($, asks, (list) => list.map((a) => (a.id === entry.id ? { ...a, tools: true } : a)))
+    return answerWithTools($, entry)
+  }
+  return finish($, entry.id, `The side question failed (${r.reason}). Use /btw instead.`, 'failed')
 }
 
 async function answerWithTools($: $, entry: AskEntry): Promise<void> {
