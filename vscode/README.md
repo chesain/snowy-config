@@ -4,7 +4,7 @@ Review what each Claude Code or Codex turn changed, in the VS Code window that h
 Part of snowy-config (Slice 6). snowy's daemon records each agent turn that changes files
 (`snowy switch turns on`); this extension shows those records.
 
-- **Snowy Turns view** (Source Control side bar): session → turn (files, ±lines, pace level,
+- **Snowy Turns view** (its own Snowy button in the activity bar, with the unreviewed count on it): session → turn (files, ±lines, pace level,
   flags) → file (status, who changed it). Click a turn for its multi-file diff, a file for its
   diff. Mark reviewed (one turn) or Mark all reviewed (the view, or one session).
 - **Status bar**: `$(git-compare) N unreviewed`; click to open the oldest.
