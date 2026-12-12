@@ -17,5 +17,5 @@ heartbeat to `$XDG_STATE_HOME/snowy/vscode/windows/` so snowy knows which repos 
 and takes reveal requests from `snowy tree` and `snowy turns review` for its repos. Diffs read
 snapshot blobs with `git cat-file blob`, so the extension also works in Restricted Mode.
 
-Install: `snowy switch vscode on`, or by hand `code --install-extension dist/snowy-turns-0.1.0.vsix`.
+Install: `snowy switch vscode on` (it builds the .vsix first when it is missing), or by hand `code --install-extension dist/snowy-turns-<version>.vsix`.
 Build: `npm ci && npm run package`. Tests: `npm test` (a downloaded VS Code, isolated from yours).

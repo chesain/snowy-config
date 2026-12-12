@@ -16,6 +16,7 @@ import type { ServerResponse } from 'node:http';
 import type { Consumer, ConsumerCtx } from '../daemon/bus.ts';
 import { sendJson } from '../daemon/bus.ts';
 import type { Paths } from '../core/paths.ts';
+import { codeBinary } from '../core/paths.ts';
 import { liveWindows, requestsDir, writeRevealRequest } from '../tree/actions.ts';
 import { recordListeners } from '../turns/record.ts';
 import type { TurnRecord } from '../turns/record.ts';
@@ -27,7 +28,7 @@ type CodeOpener = (dir: string) => void;
 function realCodeOpener(paths: Paths, log: (m: string) => void = () => {}): CodeOpener {
   return (dir) => {
     if (!paths.isRealHome) throw new Error('internal: the real `code` used outside the real home');
-    const p = spawn('code', [dir], { detached: true, stdio: 'ignore' });
+    const p = spawn(codeBinary(paths.home), [dir], { detached: true, stdio: 'ignore' });
     p.on('error', (e: any) => log(`vscode: \`code ${dir}\` failed: ${e?.code ?? e?.message}`));
     p.unref();
   };

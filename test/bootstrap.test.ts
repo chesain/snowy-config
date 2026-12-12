@@ -82,7 +82,7 @@ type Expect = {
 
 const NO_CODEX_PERSONAL = /^codex-perms: ~\/\.codex-personal does not exist \(no personal Codex home\); skipped$/m;
 const COMMON: RegExp[] = [
-  /^vscode: skipped: vscode\/dist\/snowy-turns-[\d.]+\.vsix is not built yet; build it with `npm --prefix vscode ci && npm --prefix vscode run package` in /m,
+  /^vscode: skipped: cannot list VS Code extensions: `code` is not installed or not on PATH$/m,
   /^work-overlay: no overlay file local\/overlay\/claude\/settings\.json \(`snowy overlay capture` writes it\); nothing to do$/m,
   /^herdr-rule: ~\/\.claude\/CLAUDE\.md has no herdr paragraph; nothing to reword$/m,
   NO_CODEX_PERSONAL,
@@ -106,14 +106,14 @@ const EXPECT: Record<Kind, Expect> = {
     doctorWarns: ['WARN  ~/.local/bin on PATH: no', 'WARN  cross-model reviewers: none; absent: codex, claude, agy (a cross-family review needs both codex and claude)'],
     // ~/.local and ~/.local/share hold snowy's data folder, which stays
     leftovers: ['.local', '.local/share'],
-    programs: ['cc', 'herdr'],
+    programs: ['cc', 'code', 'herdr'],
   },
   fresh: {
     installErr: [FALLBACK, CODEXP],
     skips: [...COMMON, ...NO_HERDR, /^pipeline: install ~\/\.local\/bin\/snowy-hook \(sh \+ curl fallback: cc is not installed\)$/m],
     doctorWarns: [],
     leftovers: [],
-    programs: ['cc', 'herdr'],
+    programs: ['cc', 'code', 'herdr'],
   },
   full: {
     installErr: [CODEXP],
@@ -126,7 +126,7 @@ const EXPECT: Record<Kind, Expect> = {
     doctorWarns: [],
     // herdr's own folders: `herdr plugin link` makes them and `herdr plugin unlink` leaves them (plugins.mdx)
     leftovers: ['.config/herdr/plugins', '.config/herdr/plugins/config', '.config/herdr/plugins/config/snowy', '.local/state', '.local/state/herdr', '.local/state/herdr/plugins', '.local/state/herdr/plugins/snowy'],
-    programs: ['herdr'],
+    programs: ['code', 'herdr'],
   },
 };
 
@@ -219,7 +219,7 @@ for (const kind of ['bare', 'fresh', 'full'] as Kind[]) {
     if (kind === 'full') assert.deepEqual(cloneChanges.map((k) => k.replace(/[0-9a-f]{12}$/, '<hash>')), ['build', 'build/snowy-hook-<hash>']);
     else assert.deepEqual(cloneChanges, []);
     assert.deepEqual([...new Set(calls.map((c) => c[0]))].sort(), want.programs, JSON.stringify(calls));
-    if (kind === 'full') assert.deepEqual(calls.filter((c) => c[1] !== '--skill' && c[1] !== '--version').map((c) => c.slice(0, 3).join(' ')), ['herdr plugin link', 'herdr server reload-config']);
+    if (kind === 'full') assert.deepEqual(calls.filter((c) => !['--skill', '--version', '--list-extensions'].includes(c[1])).map((c) => c.slice(0, 3).join(' ')), ['herdr plugin link', 'herdr server reload-config']);
   });
 }
 

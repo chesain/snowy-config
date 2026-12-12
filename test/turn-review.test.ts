@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, envFor, journalLines, makeHome, run, snapshot, tempDir } from './helpers.ts';
-import { resolvePaths } from '../src/core/paths.ts';
+import { codeBinary, resolvePaths } from '../src/core/paths.ts';
 import { writeRecord } from '../src/turns/record.ts';
 import { repoLookup } from '../src/pipeline/repo.ts';
 import { requestsDir } from '../src/tree/actions.ts';
@@ -96,7 +96,7 @@ test('switch vscode on refuses without a built .vsix or a working `code`; apply 
   const r = await run(home, ['switch', 'vscode', 'on'], { code: f.code, env: envFor(home, { SNOWY_REPO_DIR: repo }) });
   assert.equal(r.code, 1);
   assert.match(r.err, /snowy-turns-0\.1\.0\.vsix is not built yet; build it with `npm --prefix vscode ci && npm --prefix vscode run package`/);
-  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.calls, [['--list-extensions', '--show-versions']], 'a trial home never runs the real npm');
   const enoent = Object.assign(new Error('spawn code ENOENT'), { code: 'ENOENT' });
   const r2 = await run(home, ['switch', 'vscode', 'on'], { code: fakeCode(null, enoent).code });
   assert.equal(r2.code, 1);
@@ -110,6 +110,57 @@ test('switch vscode on refuses without a built .vsix or a working `code`; apply 
   assert.match(a.out, /vscode: skipped: `code` is never run outside the real home/);
   assert.match(a.out, /the VS Code opener stays off until the extension is installed/);
   assert.deepEqual(pipelineJson(home), { consumers: { paceguard: true } });
+});
+
+test('switch vscode on builds a missing .vsix with npm, then installs it; a failed build is reported', async () => {
+  const repo = tempRepoWithoutVsix();
+  const vsix = path.join(repo, 'vscode', 'dist', 'snowy-turns-0.1.0.vsix');
+  const npmCalls: string[][] = [];
+  const npm = (args: string[]): string => {
+    npmCalls.push(args);
+    if (args.includes('package')) {
+      fs.mkdirSync(path.dirname(vsix), { recursive: true });
+      fs.copyFileSync(VSIX, vsix);
+    }
+    return '';
+  };
+  const home = makeHome();
+  const env = envFor(home, { SNOWY_REPO_DIR: repo });
+  const dry = await run(home, ['switch', 'vscode', 'on', '--dry-run'], { code: fakeCode().code, npm, env });
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.out, /vscode: would build vscode\/dist\/snowy-turns-0\.1\.0\.vsix/);
+  assert.deepEqual(npmCalls, [], 'a dry run builds nothing');
+  const f = fakeCode();
+  const r = await run(home, ['switch', 'vscode', 'on'], { code: f.code, npm, env });
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(npmCalls, [['--prefix', path.join(repo, 'vscode'), 'ci'], ['--prefix', path.join(repo, 'vscode'), 'run', 'package']]);
+  assert.deepEqual(f.calls.at(-1), ['--install-extension', vsix, '--force']);
+  const broken = await run(makeHome(), ['switch', 'vscode', 'on'], {
+    code: fakeCode().code,
+    npm: () => {
+      throw Object.assign(new Error('spawn npm ENOENT'), { code: 'ENOENT' });
+    },
+    env: envFor(home, { SNOWY_REPO_DIR: tempRepoWithoutVsix() }),
+  });
+  assert.equal(broken.code, 1);
+  assert.match(broken.err, /building the extension failed: npm is not installed or not on PATH; .*is not built yet/);
+});
+
+function tempRepoWithoutVsix(): string {
+  const repo = tempDir('repo-');
+  fs.mkdirSync(path.join(repo, 'vscode'));
+  fs.copyFileSync(path.join(FIX, 'repo', 'vscode', 'package.json'), path.join(repo, 'vscode', 'package.json'));
+  return repo;
+}
+
+test('codeBinary: code on PATH, else the copy inside VS Code.app, else plain code', () => {
+  const app = '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code';
+  const userApp = '/Users/x/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code';
+  const has = (...files: string[]) => (p: string) => files.includes(p);
+  assert.equal(codeBinary('/Users/x', '/usr/bin:/usr/local/bin', has('/usr/local/bin/code', app)), 'code');
+  assert.equal(codeBinary('/Users/x', '/usr/bin', has(app)), app);
+  assert.equal(codeBinary('/Users/x', '/usr/bin', has(userApp)), userApp);
+  assert.equal(codeBinary('/Users/x', '/usr/bin', has()), 'code');
 });
 
 test('an extension installed by hand is left alone (no marker, off does not uninstall it)', async () => {

@@ -17,7 +17,7 @@ On a new Mac, three steps: what `npx` can't do for you, the install itself, then
 - **Node.js 22.18 or newer**, from nodejs.org or `brew install node`.
 - **Claude Code, Codex, or both**, installed and signed in. Run Codex once, because snowy sets Codex up only where `~/.codex` exists. For a second, personal Codex account, also create its home: `mkdir ~/.codex-personal`.
 - **Work machine:** the work overlay (`local/overlay/`) is private and never in git. Clone first with `npx github:chesain/snowy-config --no-install`, copy your `local/overlay/` from your old machine into `~/snowy-config/local/`, then run step 2.
-- **Optional:** VS Code with its `code` command (in VS Code, ⇧⌘P → "Shell Command: Install 'code' command in PATH") for turn review, and herdr with herdr-radar for the session tree.
+- **Optional:** VS Code in `/Applications` for turn review (the install builds and adds snowy's extension), and herdr with herdr-radar for the session tree.
 
 **2. Install:**
 
@@ -32,7 +32,7 @@ The repo has to stay where it is, because your skills, the plugins and `~/.local
 - Put `~/.local/bin` on your PATH if `snowy doctor` says it isn't there.
 - In Codex, open `/hooks` and trust snowy's hooks. With a personal Codex home, run `codexp`, sign in with that account, and trust them there too.
 - In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears. In Codex the commands are `$snowy:plan` and so on.
-- For the VS Code extension, in `~/snowy-config`: `npm --prefix vscode ci && npm --prefix vscode run package`, then `snowy switch vscode on`, then reload VS Code's windows.
+- In VS Code, reload any open windows (⇧⌘P → "Developer: Reload Window") so the Snowy Turns extension starts. If you install VS Code later, run `snowy switch vscode on`.
 - With herdr: the Claude and Codex logos in its sidebar need the font herdr-radar installs. Ghostty finds it on its own. In iTerm2 and other terminals, set the profile's font to **JetBrains Mono Herdr**, or the logos show as empty boxes.
 - Last, run `snowy doctor`: it lists anything still missing.
 

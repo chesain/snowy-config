@@ -190,3 +190,13 @@ export function tilde(p: string, paths: Paths): string {
   if (p.startsWith(paths.repoDir + path.sep)) return path.relative(paths.repoDir, p);
   return p;
 }
+
+const VSCODE_CLI = path.join('Visual Studio Code.app', 'Contents', 'Resources', 'app', 'bin', 'code');
+
+/** VS Code's `code`: plain `code` when it is on PATH, else the copy inside VS Code.app (when VS Code's
+ *  "Install 'code' command in PATH" was never run), else plain `code` (which then fails with ENOENT). */
+export function codeBinary(home: string, envPath = process.env.PATH ?? '', exists: (p: string) => boolean = fs.existsSync): string {
+  if (envPath.split(path.delimiter).some((dir) => dir && exists(path.join(dir, 'code')))) return 'code';
+  for (const apps of ['/Applications', path.join(home, 'Applications')]) if (exists(path.join(apps, VSCODE_CLI))) return path.join(apps, VSCODE_CLI);
+  return 'code';
+}

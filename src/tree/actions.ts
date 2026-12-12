@@ -11,6 +11,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
+import { codeBinary } from '../core/paths.ts';
 import { pidAlive } from '../daemon/control.ts';
 import type { HerdrRunner } from '../prune/herdr.ts';
 import { herdrFor } from '../prune/herdr.ts';
@@ -31,7 +32,7 @@ export function realRunners(paths: Paths, injected: Partial<Runners> = {}): Runn
         ? injected.code
         : real
           ? (args) => {
-              const p = spawn('code', args, { detached: true, stdio: 'ignore' });
+              const p = spawn(codeBinary(paths.home), args, { detached: true, stdio: 'ignore' });
               p.on('error', () => {});
               p.unref();
               return '';

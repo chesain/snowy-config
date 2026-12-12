@@ -137,7 +137,8 @@ Slice 5, turn snapshots (what each agent turn changed, kept in refs/snowy/* of t
 
 Slice 6, VS Code review extension and pace guard:
   snowy switch vscode on|off [--dry-run]      install the Snowy Turns extension (code --install-extension
-                                              vscode/dist/snowy-turns-<v>.vsix) and the daemon's VS Code opener
+                                              vscode/dist/snowy-turns-<v>.vsix, built first with npm when
+                                              missing) and the daemon's VS Code opener
   snowy switch paceguard on|gate|off [--dry-run]
                                               on: notice + warn (the next prompt after a large unreviewed
                                               turn tells the agent to keep it small); gate: also hold the next
@@ -275,6 +276,8 @@ export type MainOpts = {
   /** how tmux and `code` run for `snowy tree`; null = never. Default: real only in the real home */
   tmux?: Runner | null;
   code?: Runner | null;
+  /** npm, to build the VS Code extension when its .vsix is missing; null = never. Default: real only in the real home */
+  npm?: Runner | null;
   /** the node binary herdr's config.toml entries run (default: this process's) */
   node?: string;
   /** herdr's socket for `snowy switch herdr off`; null = never. Default: the real one only in the real home */
@@ -399,7 +402,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         }
         if (a1 === 'vscode' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
-          return await vscodeSwitch({ ...ctx, code: opts.code }, a2 === 'on', dry);
+          return await vscodeSwitch({ ...ctx, code: opts.code, npm: opts.npm }, a2 === 'on', dry);
         }
         if (a1 === 'paceguard' && ['on', 'off', 'gate'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
@@ -470,7 +473,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         }
         if (a1 === 'slice6' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
-          return await applySlice6({ ...ctx, code: opts.code }, dry);
+          return await applySlice6({ ...ctx, code: opts.code, npm: opts.npm }, dry);
         }
         if (a1 === 'slice9' && a2 === undefined) {
           if (!allow(o, p, ['--dry-run'])) return 2;
@@ -496,7 +499,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
           applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry)) ||
           (await applySlice5(ctx, dry)) ||
-          (await applySlice6({ ...ctx, code: opts.code }, dry)) ||
+          (await applySlice6({ ...ctx, code: opts.code, npm: opts.npm }, dry)) ||
           (await applySlice7({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, dry)) ||
           (await applySlice8({ ...ctx, env: opts.env ?? process.env, node: opts.node }, dry)) ||
           (hasSlice11Content(ctx.paths.repoDir) ? await applySlice11({ ...ctx, env: opts.env ?? process.env }, dry) : 0) ||

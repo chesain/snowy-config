@@ -6,16 +6,17 @@
 //     2. pipeline.json consumers.vscode = true (the daemon's VS Code opener)
 //   snowy switch paceguard on|gate|off [--dry-run]
 //     pipeline.json consumers.paceguard = true (notice + warn); gate adds paceguard.gate = true
-//   snowy apply slice6 = vscode on (skipped with a note when the .vsix or `code` is missing) +
-//     paceguard on
-// `code` runs only in the real home or when a runner is injected (tests); VS Code settings are
-// never touched. Every write is backed up and journaled; off undoes it newest first.
+//   snowy apply slice6 = vscode on (skipped with a note when VS Code is missing) + paceguard on
+//   A .vsix that is not built yet is built first (`npm --prefix vscode ci`, `npm --prefix vscode run
+//   package`); `code` is the one on PATH, else the copy inside VS Code.app.
+// `code` and npm run only in the real home or when a runner is injected (tests); VS Code settings
+// are never touched. Every write is backed up and journaled; off undoes it newest first.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { commandErrorLine } from '../core/redact.ts';
 import type { Paths } from '../core/paths.ts';
-import { tilde } from '../core/paths.ts';
+import { codeBinary, tilde } from '../core/paths.ts';
 import { clone } from '../core/jsonfile.ts';
 import { activeRecords, missingDirs, readJournal, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, now, registerUndo, switchOff } from '../safety/ops.ts';
@@ -28,15 +29,21 @@ export const EXTENSION_ID = 'snowy.snowy-turns';
 const VSCODE_FEATURE = 'vscode';
 const PACE_FEATURE = 'paceguard';
 
-/** Runs `code <args>` and returns stdout; throws on failure (err.code ENOENT: not installed). */
+/** Runs `code <args>` (or `npm <args>`) and returns stdout; throws on failure (err.code ENOENT: not installed). */
 type CodeCli = (args: string[]) => string;
 
-type Slice6Ctx = Ctx & { code?: CodeCli | null };
+type Slice6Ctx = Ctx & { code?: CodeCli | null; npm?: CodeCli | null };
 
 function codeCliFor(paths: Paths, injected: CodeCli | null | undefined): CodeCli | null {
   if (injected !== undefined) return injected;
   if (!paths.isRealHome) return null;
-  return (args) => execFileSync('code', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+  return (args) => execFileSync(codeBinary(paths.home), args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+}
+
+function npmCliFor(paths: Paths, injected: CodeCli | null | undefined): CodeCli | null {
+  if (injected !== undefined) return injected;
+  if (!paths.isRealHome) return null;
+  return (args) => execFileSync('npm', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 600_000 });
 }
 
 export const markerFile = (paths: Paths): string => path.join(paths.dataDir, 'vscode-extension.json');
@@ -205,9 +212,9 @@ function installExtension(ctx: Slice6Ctx, dryRun: boolean, strict: boolean): num
     return 3;
   };
   if (!v.file || !v.version) return skip(`${tilde(path.join(extensionDir(paths), 'package.json'), paths)} is missing or has no version`);
-  if (!fs.existsSync(v.file)) return skip(`${tilde(v.file, paths)} is not built yet; build it with \`npm --prefix vscode ci && npm --prefix vscode run package\` in ${tilde(paths.repoDir, paths)}`);
+  const build = `npm --prefix vscode ci && npm --prefix vscode run package`;
   const run = codeCliFor(paths, ctx.code);
-  if (!run) return skip(`\`code\` is never run outside the real home (SNOWY_HOME is a trial home); install by hand: code --install-extension ${v.file}`);
+  if (!run) return skip(`\`code\` is never run outside the real home (SNOWY_HOME is a trial home); install by hand: ${fs.existsSync(v.file) ? '' : `${build} in ${tilde(paths.repoDir, paths)}, then `}code --install-extension ${v.file}`);
   let have: string | null;
   try {
     have = installedVersion(run);
@@ -217,6 +224,21 @@ function installExtension(ctx: Slice6Ctx, dryRun: boolean, strict: boolean): num
   if (have === v.version) {
     o.out(`vscode: ${EXTENSION_ID} ${have} is already installed${markerActive(paths) ? '' : ' (not by snowy; left as is)'}`);
     return 0;
+  }
+  if (!fs.existsSync(v.file)) {
+    const notBuilt = `${tilde(v.file, paths)} is not built yet; build it with \`${build}\` in ${tilde(paths.repoDir, paths)}`;
+    const npm = npmCliFor(paths, ctx.npm);
+    if (!npm) return skip(notBuilt);
+    o.out(`vscode: ${dryRun ? 'would build' : 'build'} ${tilde(v.file, paths)} (\`${build}\`)`);
+    if (!dryRun) {
+      try {
+        npm(['--prefix', extensionDir(paths), 'ci']);
+        npm(['--prefix', extensionDir(paths), 'run', 'package']);
+      } catch (e: any) {
+        return skip(`building the extension failed: ${e?.code === 'ENOENT' ? 'npm is not installed or not on PATH' : commandErrorLine(e)}; ${notBuilt}`);
+      }
+      if (!fs.existsSync(v.file)) return skip(`the build did not make ${tilde(v.file, paths)}`);
+    }
   }
   o.out(`vscode: ${dryRun ? 'would run' : 'run'} \`code --install-extension ${tilde(v.file, paths)} --force\`${have ? ` (replaces ${have})` : ''}`);
   if (!dryRun) {
