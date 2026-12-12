@@ -10,22 +10,33 @@ A personal, standard setup for AI-assisted coding with **Claude Code** and **Cod
 
 ## Install
 
+On a new Mac, three steps: what `npx` can't do for you, the install itself, then a few one-time steps inside the apps.
+
+**1. Before you start** (`npx` can't do these):
+- **Apple's Command Line Tools:** `xcode-select --install`. They bring git, and `cc` for the faster hook client.
+- **Node.js 22.18 or newer**, from nodejs.org or `brew install node`.
+- **Claude Code, Codex, or both**, installed and signed in. Run Codex once, because snowy sets Codex up only where `~/.codex` exists. For a second, personal Codex account, also create its home: `mkdir ~/.codex-personal`.
+- **Work machine:** the work overlay (`local/overlay/`) is private and never in git. Clone first with `npx github:chesain/snowy-config --no-install`, copy your `local/overlay/` from your old machine into `~/snowy-config/local/`, then run step 2.
+- **Optional:** VS Code with its `code` command (in VS Code, ⇧⌘P → "Shell Command: Install 'code' command in PATH") for turn review, and herdr with herdr-radar for the session tree.
+
+**2. Install:**
+
 ```sh
 npx github:chesain/snowy-config --dry-run   # what it would clone and install
 npx github:chesain/snowy-config             # clone into ~/snowy-config (or update it), then install
 ```
 
-Needs macOS, git, Node.js 22.18 or newer, and Claude Code, Codex, or both. Run Codex once first: snowy sets Codex up only where `~/.codex` exists. Optional: herdr for the session tree, VS Code for turn review, and `cc` from Apple's Command Line Tools (`xcode-select --install`) for the faster hook client.
-
 The repo has to stay where it is, because your skills, the plugins and `~/.local/bin/snowy` link into it. `npx` clones it into `~/snowy-config` (`--dir <folder>` for another place; an existing install is found and updated with `git pull --ff-only`), then runs `bin/snowy install`. Nothing is published to npm. `--no-install` only clones or updates.
 
-Then, once:
+**3. Then, once:**
 - Put `~/.local/bin` on your PATH if `snowy doctor` says it isn't there.
-- In Codex, open `/hooks` and trust snowy's hooks (with a personal Codex home, also in `codexp`).
-- In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears.
-- For the VS Code extension: `npm --prefix vscode ci && npm --prefix vscode run package`, then `snowy switch vscode on`.
+- In Codex, open `/hooks` and trust snowy's hooks. With a personal Codex home, run `codexp`, sign in with that account, and trust them there too.
+- In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears. In Codex the commands are `$snowy:plan` and so on.
+- For the VS Code extension, in `~/snowy-config`: `npm --prefix vscode ci && npm --prefix vscode run package`, then `snowy switch vscode on`, then reload VS Code's windows.
+- With herdr: the Claude and Codex logos in its sidebar need the font herdr-radar installs. Ghostty finds it on its own. In iTerm2 and other terminals, set the profile's font to **JetBrains Mono Herdr**, or the logos show as empty boxes.
+- Last, run `snowy doctor`: it lists anything still missing.
 
-If you add Codex or herdr later, run the install again; it changes only what is new.
+If you add Codex, a personal Codex home or herdr later, run the install again; it changes only what is new.
 
 ## What it sets up
 
