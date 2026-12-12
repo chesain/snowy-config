@@ -230,7 +230,8 @@ test('vsix manifest: limited trust, activation, the view and the reveal setting'
   assert.equal(`${pkg.publisher}.${pkg.name}`, 'snowy.snowy-turns');
   assert.equal(pkg.capabilities.untrustedWorkspaces.supported, 'limited');
   assert.deepEqual(pkg.activationEvents, ['onStartupFinished']);
-  assert.equal(pkg.contributes.views.scm[0].id, 'snowy.turns');
+  assert.deepEqual(pkg.contributes.viewsContainers.activitybar.map((c: any) => c.id), ['snowy']);
+  assert.equal(pkg.contributes.views.snowy[0].id, 'snowy.turns');
   const reveal = pkg.contributes.configuration.properties['snowy.turns.reveal'];
   assert.deepEqual(reveal.enum, ['off', 'badge', 'reveal', 'open']);
   assert.equal(reveal.default, 'reveal');
