@@ -1,0 +1,148 @@
+# snowy's own code-analysis rules for opengrep (review stage 3, `snowy scan sast`): a few
+# high-signal patterns for JS/TS, Python and shell, written for snowy (not copied from any rule set).
+# ERROR is HIGH (blocks in changed lines), WARNING is MEDIUM. Each rule has examples that must
+# and must not match in test/fixtures/sast/, checked by `opengrep test` (test/sast-rules.test.ts).
+rules:
+  # ---------- JavaScript / TypeScript ----------
+  - id: snowy.js.shell-command-from-string
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A shell command is built from a string with values in it. Use execFile or spawn with an argument array.
+    metadata: { cwe: CWE-78, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: $CP.$EXEC($A + $B, ...)
+          - pattern: $CP.$EXEC(`...${$X}...`, ...)
+          - pattern: $EXEC($A + $B, ...)
+          - pattern: $EXEC(`...${$X}...`, ...)
+      - metavariable-regex: { metavariable: $EXEC, regex: ^(exec|execSync)$ }
+  - id: snowy.js.eval-dynamic
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Code is evaluated from a non-constant string (eval or new Function).
+    metadata: { cwe: CWE-95, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(..., $X)
+      - pattern-not: eval("...")
+      - pattern-not: new Function(..., "...")
+  - id: snowy.js.sql-from-string
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: An SQL query is built from a string with values in it. Pass the values as parameters.
+    metadata: { cwe: CWE-89, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$Q($A + $B, ...)
+          - pattern: $DB.$Q(`...${$X}...`, ...)
+      - metavariable-regex: { metavariable: $Q, regex: ^(query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)$ }
+  - id: snowy.js.tls-verification-off
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: TLS certificate checks are turned off, so any server can pretend to be this one.
+    metadata: { cwe: CWE-295, owasp: "A04:2025" }
+    pattern-either:
+      - pattern: "{..., rejectUnauthorized: false, ...}"
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
+  - id: snowy.js.html-from-variable
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: HTML is inserted from a variable. Escape it, or use textContent.
+    metadata: { cwe: CWE-79, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: document.write($X)
+          - pattern: "<$TAG dangerouslySetInnerHTML={{__html: $X}} />"
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: document.write("...")
+  # ---------- Python ----------
+  - id: snowy.py.shell-command-from-string
+    languages: [python]
+    severity: ERROR
+    message: A shell command is built from a non-constant string. Pass a list of arguments without shell=True.
+    metadata: { cwe: CWE-78, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+          - pattern: os.system($CMD)
+          - pattern: os.popen($CMD, ...)
+      - pattern-not: subprocess.$F("...", ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+  - id: snowy.py.eval-dynamic
+    languages: [python]
+    severity: ERROR
+    message: Code is evaluated from a non-constant string (eval or exec).
+    metadata: { cwe: CWE-95, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+  - id: snowy.py.unsafe-deserialization
+    languages: [python]
+    severity: WARNING
+    message: This loader can run code from its input. Use it only on trusted data, or switch to json or yaml.safe_load.
+    metadata: { cwe: CWE-502, owasp: "A08:2025" }
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: yaml.unsafe_load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+  - id: snowy.py.sql-from-string
+    languages: [python]
+    severity: ERROR
+    message: An SQL query is built from a string with values in it. Pass the values as parameters.
+    metadata: { cwe: CWE-89, owasp: "A05:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.$M(f"...", ...)
+          - pattern: $CUR.$M("..." % $X, ...)
+          - pattern: $CUR.$M("..." + $X, ...)
+          - pattern: $CUR.$M("...".format(...), ...)
+      - metavariable-regex: { metavariable: $M, regex: ^(execute|executemany|executescript|raw)$ }
+  - id: snowy.py.tls-verification-off
+    languages: [python]
+    severity: ERROR
+    message: TLS certificate checks are turned off, so any server can pretend to be this one.
+    metadata: { cwe: CWE-295, owasp: "A04:2025" }
+    pattern-either:
+      - pattern: $F(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+  - id: snowy.py.flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Flask's debug mode runs an interactive debugger that executes code; keep it out of anything reachable.
+    metadata: { cwe: CWE-489, owasp: "A02:2025" }
+    pattern: $APP.run(..., debug=True, ...)
+  # ---------- Shell ----------
+  - id: snowy.sh.download-piped-to-shell
+    languages: [bash]
+    severity: ERROR
+    message: A downloaded script is piped straight into a shell, unchecked. Download it, check it, then run it.
+    metadata: { cwe: CWE-494, owasp: "A08:2025" }
+    patterns:
+      - pattern-either:
+          - pattern: $DL ... | $SH
+          - pattern: $DL ... | $SH ...
+      - metavariable-regex: { metavariable: $DL, regex: ^(curl|wget)$ }
+      - metavariable-regex: { metavariable: $SH, regex: ^(sh|bash|zsh)$ }
+  - id: snowy.sh.world-writable
+    languages: [bash]
+    severity: WARNING
+    message: chmod 777 lets every user on the machine change this file.
+    metadata: { cwe: CWE-732, owasp: "A01:2025" }
+    pattern-either:
+      - pattern: chmod 777 ...
+      - pattern: chmod -R 777 ...
