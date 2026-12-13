@@ -162,6 +162,8 @@ Instructions come from one file, `claude/CLAUDE.md` (`codex/AGENTS.md` is genera
 
 ## Credentials: what agents can read
 
+**Since 2026-12-12 these rules are opt-in.** Claude Code and Codex deny none of these files by default, and snowy no longer makes either agent stricter than that: install adds no read denies, and the Codex profile denies no reads (it is the workspace sandbox with the internet on). `snowy switch cred-deny on` and `snowy switch env-mask on` (Claude) and `snowy switch codex-env on` (Codex) add them back; the rest of this section describes what they do when on. `snowy env` works either way.
+
 Agents need project secrets to build and debug, but whatever a model reads lands in its transcript, and managed org telemetry may export tool details. So personal login stores are denied, and `.env` files are shown **masked**: every key, and enough of each secret value to identify it, never the whole secret unless you approve.
 
 | Kind | Examples | Claude Code | Codex |

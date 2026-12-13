@@ -43,15 +43,17 @@ If you add Codex, a personal Codex home or herdr later, run the install again; i
 | Where | What |
 |---|---|
 | `~/.claude/CLAUDE.md`, every Codex home's `AGENTS.md` | Your global rules from `claude/CLAUDE.md`, as the whole file (work homes also get the overlay's work-only rules) |
-| `~/.claude/settings.json` | Deny rules for credential stores and `.env` files, the snowy plugin, snowy's hooks, plugins you don't use turned off, no AI attribution in PRs |
+| `~/.claude/settings.json` | The snowy plugin, snowy's hooks, plugins you don't use turned off, no AI attribution in PRs |
 | `~/.codex/config.toml` | The `snowy` permission profile (the workspace sandbox with the internet on), the snowy plugin, trust for named repos only, status line and notifications |
-| `~/.codex/hooks.json`, `rules/`, `agents/` | snowy's hooks, a rule that blocks revealing `.env` values, the worker agents |
+| `~/.codex/hooks.json`, `agents/` | snowy's hooks and the worker agents |
 | `~/.agents/skills/`, `~/.claude/skills/` | Links to the skills in this repo |
 | `~/.local/bin/` | `snowy`, the `snowy-hook` client, and `codexp` (Codex with a personal home); a line at the end of `~/.zshrc` puts this folder on PATH when it isn't there yet |
 | herdr | Each session's state, "needs you" notifications, and the session tree in the Agents list |
 | VS Code | The Snowy Turns extension, to review what each agent turn changed |
 
 Work-only settings live in a private `local/overlay/` that never leaves your machine; `snowy sync` adds them on top.
+
+Neither agent is stricter than its defaults about reading files: blocking reads of `.env` files and credential stores (`~/.ssh`, tokens) is opt-in, with `snowy switch cred-deny on` and `snowy switch env-mask on` for Claude and `snowy switch codex-env on` for Codex.
 
 ## Use it
 

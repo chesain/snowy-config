@@ -23,7 +23,7 @@
 
 ## Privacy
 - Never open credential stores, keychains, or auth and token files.
-- Direct reads of `.env` files are blocked. Run `snowy env` to see every key, with secret values masked. Ask me before running `snowy env --reveal KEY`.
+- To see what's in a `.env` file, prefer `snowy env`: it lists every key with secret values masked. Ask me before running `snowy env --reveal KEY`.
 - Keep employer names, work tickets and work-only tools out of public repos; they go in the private overlay.
 
 ## Sites and downloads
