@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { assertGolden, envFor, journalLines, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
+import { assertGolden, envFor, journalLines, journalPath, makeHome, ROOT, run, snapshot, tempDir, write } from './helpers.ts';
 import { SLICE11_PIECES } from '../src/codex/pieces.ts';
 
 const FIX11 = path.join(ROOT, 'test', 'fixtures', 'codex-homes');
@@ -274,4 +274,29 @@ test('Codex rules: snowy.rules forbids revealing a full value and leaves plain s
   fs.writeFileSync(broken, read(rules).replace('match = ["snowy env --reveal API_KEY"', 'match = ["snowy env API_KEY"'));
   const bad = spawnSync('codex', ['execpolicy', 'check', '--rules', broken, '--', 'snowy', 'env'], { env: { ...process.env, CODEX_HOME: tempDir('codex-rules-') }, encoding: 'utf8' });
   assert.notEqual(bad.status, 0, 'a wrong match example fails to load');
+});
+
+test('codex-perms on updates a block an older snowy wrote (its old lines are snowy\'s, not foreign); lines you added still stop it', async () => {
+  const home = home11();
+  assert.equal((await run11(home, ['apply', 'slice11'])).code, 0);
+  // make it look like an older snowy wrote the block: an older line in the file and in the journal
+  const now = read(work(home));
+  const oldLine = 'description = "Workspace sandbox (an older snowy)"';
+  const current = /^description = .*$/m.exec(now)![0];
+  fs.writeFileSync(work(home), now.replace(current, oldLine));
+  const older = (rec: any) => {
+    if (rec.details?.piece !== 'codex-perms' || rec.target !== work(home)) return rec;
+    for (const k of ['block', 'inserted']) rec.details[k] = rec.details[k].replace(current, oldLine);
+    return rec;
+  };
+  fs.writeFileSync(journalPath(home), journalLines(home).map((l) => JSON.stringify(older(JSON.parse(l)))).join('\n') + '\n');
+  const up = await run11(home, ['switch', 'codex-perms', 'on']);
+  assert.equal(up.code, 0, up.err);
+  assert.match(up.out, /codex-perms: update snowy's block in ~\/\.codex\/config\.toml/);
+  assert.equal(read(work(home)), now);
+  // a line you put inside the block is not snowy's: the update stops there
+  fs.writeFileSync(work(home), now.replace(current, `${oldLine}\nmine = 1`));
+  const stop = await run11(home, ['switch', 'codex-perms', 'on']);
+  assert.notEqual(stop.code, 0);
+  assert.match(stop.err, /its block holds lines snowy did not write \("mine = 1"\)/);
 });

@@ -18,7 +18,7 @@ import { tilde } from '../core/paths.ts';
 import type { Paths } from '../core/paths.ts';
 import { clone, readJson, readTextOrNull } from '../core/jsonfile.ts';
 import { isSnowyCodex } from '../pipeline/install.ts';
-import { featureOn, missingDirs, removeCreatedDirs } from '../core/journal.ts';
+import { activeRecords, featureOn, missingDirs, readJournal, removeCreatedDirs } from '../core/journal.ts';
 import { editSettings, editText, registerUndo, switchOff, writeEdit } from '../safety/ops.ts';
 import type { Ctx, Transform } from '../safety/ops.ts';
 import { readPipelineConfig } from '../daemon/config.ts';
@@ -63,7 +63,8 @@ function blockOn(ctx: Ctx, piece: Slice11Piece, h: Home, b: CodexBlock, where: P
       const before = t ?? '';
       const now = findBlock(before, b);
       if (now.state === 'present' && now.text === b.text) return null;
-      const r = placeBlock(before, b, where);
+      const earlier = activeRecords(readJournal(ctx.paths)).filter((x) => x.target === h.config && x.details?.part === 'codex11-block' && x.details.piece === piece).map((x) => String(x.details.block));
+      const r = placeBlock(before, b, where, earlier);
       if ('error' in r) throw new Error(`${name}: ${r.error}`);
       const change: BlockChange = { piece, inserted: r.inserted, block: b.text, ...(r.replaced !== undefined ? { replaced: r.replaced } : {}) };
       return { text: r.text, details: { part: 'codex11-block', home: h.kind, ...change, what: `${piece} block in the ${h.kind} home` }, summary: [`${piece}: ${r.replaced !== undefined ? 'update' : t === null ? 'create' : 'add'} snowy's block in ${name}`] };

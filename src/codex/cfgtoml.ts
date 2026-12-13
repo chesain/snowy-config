@@ -57,15 +57,16 @@ export type Placement = { at: 'before-first-table' | 'after-header' | 'end'; hea
 export type BlockChange = { piece: string; inserted: string; block: string; replaced?: string };
 
 /**
- * Put `b` into `text`: replace a present block in place; otherwise insert it at the placement.
+ * Put `b` into `text`: replace a present block in place (`earlier`: the blocks snowy wrote before,
+ * whose lines are snowy's too); otherwise insert it at the placement.
  * `before-first-table`: just above the first table (root keys must come before any table),
  * `after-header`: right below the `[header]` line (keys inside that table), else at the end.
  */
-export function placeBlock(text: string, b: CodexBlock, where: Placement): { text: string; inserted: string; replaced?: string } | { error: string } {
+export function placeBlock(text: string, b: CodexBlock, where: Placement, earlier: string[] = []): { text: string; inserted: string; replaced?: string } | { error: string } {
   const f = findBlock(text, b);
   if (f.state === 'broken') return { error: `snowy's ${b.name} block is damaged (${f.why}); fix or remove its "# snowy:" lines by hand` };
   if (f.state === 'present') {
-    const extra = foreign(f.text, [b.text]);
+    const extra = foreign(f.text, [b.text, ...earlier]);
     if (extra.length) return { error: `its block holds lines snowy did not write (${extra.map((l) => JSON.stringify(l.trim())).join(', ')}); move them out of the block` };
     return { text: text.slice(0, f.start) + b.text + text.slice(f.stop), inserted: b.text, replaced: f.text };
   }
