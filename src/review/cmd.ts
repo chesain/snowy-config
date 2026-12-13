@@ -79,6 +79,7 @@ async function deterministic(c: ReviewCtx, o: Output, root: string, base: Base, 
   const parts = [
     await scanDeps({ root, base, tools: c.tools, cacheDir: c.paths.cacheDir, now: c.now, offline: offlineDeps }),
     await scanSecrets({ root, base, tools: c.tools, secrets: o.secrets, list }),
+    await scanSast({ root, base, tools: c.tools, cacheDir: c.paths.cacheDir, list }),
     await scanHygiene({ root, base, list }),
   ];
   return { findings: parts.flatMap((p) => p.findings), notes: parts.flatMap((p) => p.notes) };
@@ -162,7 +163,7 @@ export async function reviewMain(o: Output, args: string[], flags: Set<string>, 
       else {
         const det = await deterministic(c, o, root, base, false);
         findings = det.findings;
-        extra.push('no --findings: gating the deterministic scans (deps, secrets, hygiene) run now', ...det.notes);
+        extra.push('no --findings: gating the deterministic scans (deps, secrets, sast, hygiene) run now', ...det.notes);
       }
       const r = runGate(findings, changedLineMap(changes(root, base)), readWaivers(root), c.now, root);
       if (json) {

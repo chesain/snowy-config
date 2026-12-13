@@ -18,6 +18,7 @@ On a new Mac, three steps: what `npx` can't do for you, the install itself, then
 - **Claude Code, Codex, or both**, installed and signed in. Run Codex once, because snowy sets Codex up only where `~/.codex` exists. For a second, personal Codex account, also create its home: `mkdir ~/.codex-personal`.
 - **Work machine:** the work overlay (`local/overlay/`) is private and never in git. Clone first with `npx github:chesain/snowy-config --no-install`, copy your `local/overlay/` from your old machine into `~/snowy-config/local/`, then run step 2.
 - **Optional:** VS Code in `/Applications` for turn review (the install builds and adds snowy's extension), and herdr with herdr-radar for the session tree.
+- **Optional, for `/snowy:review`:** gitleaks for a fuller secret scan (`brew install gitleaks`), and opengrep for code analysis (`brew install cosign`, then `curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash -s -- --verify-signatures`, which checks the download's signature).
 
 **2. Install:**
 
@@ -66,7 +67,7 @@ The workflow commands, in order: `plan → tasks → execute → review → vali
 | `/snowy:plan` | Interviews you, writes `PLAN.md`, and has it reviewed |
 | `/snowy:tasks` | Splits the plan into test-first tasks, each with a model and effort sized to its difficulty |
 | `/snowy:execute` | Runs an implementer and a reviewer per task, RED before GREEN, in waves |
-| `/snowy:review` | Checks dependencies against CISA's exploited-vulnerability list, scans for secrets, then has the *other* agent review; blocks on high or critical findings |
+| `/snowy:review` | Checks dependencies against CISA's exploited-vulnerability list, scans for secrets and risky code (opengrep), then has the *other* agent review; blocks on high or critical findings |
 | `/snowy:validate` | Walks through each done criterion with you and records pass or fail |
 | `/snowy:push` | Commits, pushes and opens the PR |
 | `/snowy:ask` | Answers a side question in a pane; the answer stays out of the session (between turns; mid-turn use `/btw`) |

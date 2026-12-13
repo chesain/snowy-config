@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review this branch with snowy - dependency, secret and hygiene scanners, then the other agent family read-only, then the gate that blocks high or critical findings."
+description: "Review this branch with snowy - dependency, secret, code-analysis and hygiene scanners, then the other agent family read-only, then the gate that blocks high or critical findings."
 argument-hint: "[base]"
 disable-model-invocation: true
 ---
@@ -65,7 +65,7 @@ Run each, and keep its findings:
 
 1. Dependencies: `snowy scan deps --json --base <base>` (lockfiles → OSV → CISA Known Exploited Vulnerabilities, plus `npm audit` and `uv audit` where their lockfile exists).
 2. Secrets: `snowy scan secrets --json --base <base>` (added lines and new files).
-3. Optional SAST: skipped in this version; say so in `REVIEW.md`.
+3. Code analysis: `snowy scan sast --json --base <base>` (opengrep over changed JS/TS, Python and shell with snowy's rules and the pinned community rules; added lines only). When opengrep is not installed it finds nothing and its note says so: record the stage as skipped in `REVIEW.md`, not as passed.
 4. Hygiene: `snowy scan hygiene --json --base <base>` (big files, merge markers, debug leftovers, `.only`).
 
 If a command is missing or fails, record that in `REVIEW.md` and go on; never treat a scanner that didn't run as a pass.
