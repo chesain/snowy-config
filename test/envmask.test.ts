@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BIN, GOLDEN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
+import { BIN, ORIGINAL, exists, journalLines, makeHome, readSettings, run, snapshot } from './helpers.ts';
 import { claudeTransform } from '../src/pipeline/install.ts';
 
 const md = (home: string): string => path.join(home, '.claude', 'CLAUDE.md');
@@ -62,7 +62,7 @@ test('link collision is refused; the other parts still apply; apply stops before
     assert.match(r.err, /refusing to replace ~\/\.local\/bin\/snowy: it is (a file|a symlink to \/usr\/local\/bin\/other-snowy)/);
     const after = fs.lstatSync(link(home)).isSymbolicLink() ? fs.readlinkSync(link(home)) : fs.readFileSync(link(home), 'utf8');
     assert.equal(after, before, 'not touched');
-    assert.equal(readSettings(home), GOLDEN, 'settings parts applied');
+    assert.doesNotMatch(readSettings(home), /agent-dag\/hook\.js/, 'the settings part (dead-hooks) applied');
     assert.ok(exists(home, '.agents-deck'), 'cleanup did not run');
     const doc = await run(home, ['doctor']);
     assert.match(doc.out, /WARN {2}~\/\.local\/bin\/snowy: taken by/);
@@ -94,7 +94,9 @@ test('install is apply slice1, slice2, slice4, slice5, slice6, slice7, then slic
   const db = await run(b, ['install', '--dry-run']);
   assert.equal(db.out.replaceAll(b, '~H'), da.replaceAll(a, '~H'));
   assert.equal((await run(b, ['install'])).code, 0);
-  const golden = JSON.parse(GOLDEN);
+  const c = makeHome({ leftovers: true });
+  await run(c, ['switch', 'dead-hooks', 'on']); // slice1's only settings edit; the read denies are opt-in
+  const golden = JSON.parse(readSettings(c));
   golden.attribution = { pr: '' };
   // Slice 4 adds its hooks and allowedHttpHookUrls on top (its own golden file is in pipeline.test.ts)
   const withPipeline = claudeTransform(47615, path.join(b, '.local', 'bin', 'snowy-hook'))(golden).data;
@@ -103,7 +105,7 @@ test('install is apply slice1, slice2, slice4, slice5, slice6, slice7, then slic
   assert.equal(fs.readlinkSync(link(b)), BIN);
   assert.equal(exists(b, '.agents-deck'), false);
   const order = journalLines(b).map((l) => JSON.parse(l)).map((x) => x.details.feature ?? x.op);
-  assert.deepEqual(order, ['dead-hooks', 'cred-deny', 'env-mask', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pipeline', 'pipeline', 'turns', 'paceguard', 'herdr', 'notify', 'tree']);
+  assert.deepEqual(order, ['dead-hooks', 'env-mask', ...Array(6).fill('trash'), 'pr-attribution', 'pipeline', 'pipeline', 'turns', 'paceguard', 'herdr', 'notify', 'tree']);
   const help = await run(b, ['--help']);
   assert.match(help.out, /snowy install \[--dry-run\] +apply every implemented slice, in order/);
   // second install: nothing new

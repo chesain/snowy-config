@@ -81,8 +81,8 @@ Usage:
   snowy switch shell-path on|off [--dry-run]  put ~/.local/bin on PATH at the end of ~/.zshrc (only when it
                                               is not on PATH yet and the shell is zsh)
   snowy cleanup ccdeck [--dry-run]            move ccdeck leftovers to the Trash
-  snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck,
-                                              shell-path on
+  snowy apply slice1 [--dry-run]              dead-hooks on, the ~/.local/bin/snowy link, cleanup ccdeck,
+                                              shell-path on (cred-deny and env-mask's .env rules are opt-in)
 
 Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
   skills             move the skills in shared/skills/remove.txt out of ~/.agents/skills

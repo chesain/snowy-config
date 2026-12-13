@@ -17,6 +17,12 @@ const SNOWY_RULES = [
   'Read(~/notes/*.rtf)',
 ];
 
+/** apply slice1, then the opt-in read denies (cred-deny, env-mask's .env rules): the settings GOLDEN holds */
+async function applyWithDenies(home: string): Promise<void> {
+  assert.equal((await run(home, ['apply', 'slice1'])).code, 0);
+  for (const piece of ['cred-deny', 'env-mask']) assert.equal((await run(home, ['switch', piece, 'on'])).code, 0);
+}
+
 test('1. --dry-run changes nothing on disk (no journal or state dirs either)', async () => {
   const home = makeHome({ leftovers: true });
   const before = snapshot(home);
@@ -33,7 +39,8 @@ test('1. --dry-run changes nothing on disk (no journal or state dirs either)', a
   const r = await run(home, ['apply', 'slice1', '--dry-run']);
   assert.match(r.out, /^--- a\/~\/.claude\/settings.json$/m);
   assert.match(r.out, /^-\s+"command": ".*agent-dag\/hook.js/m);
-  assert.match(r.out, /^\+\s+"Read\(~\/.ssh\/\*\*\)",?$/m);
+  assert.doesNotMatch(r.out, /Read\(~\/.ssh/, 'the read denies are opt-in');
+  assert.match((await run(home, ['switch', 'cred-deny', 'on', '--dry-run'])).out, /^\+\s+"Read\(~\/.ssh\/\*\*\)",?$/m);
   assert.match(r.out, /would move 6 items/);
   assert.deepEqual(snapshot(home), before);
   assert.equal(fs.existsSync(path.join(home, '.local')), false);
@@ -49,18 +56,21 @@ test('2. apply slice1 gives the golden file; mode kept; backups and journal writ
   const home = makeHome({ leftovers: true });
   const r = await run(home, ['apply', 'slice1']);
   assert.equal(r.code, 0, r.err);
+  assert.ok(!readSettings(home).includes('Read(~/.ssh/**)'), 'apply adds no read denies');
+  for (const piece of ['cred-deny', 'env-mask']) assert.equal((await run(home, ['switch', piece, 'on'])).code, 0);
   assert.equal(readSettings(home), GOLDEN);
   assert.equal(fs.statSync(settingsPath(home)).mode & 0o7777, 0o640);
   const data = JSON.parse(readSettings(home));
   for (const rule of SNOWY_RULES) assert.equal(data.permissions.deny.filter((x: string) => x === rule).length, 1);
   assert.equal(data.permissions.deny.filter((x: string) => x === 'Read(~/.netrc)').length, 1, 'existing rule not duplicated');
   const recs = journalLines(home).map((l) => JSON.parse(l));
-  assert.deepEqual(recs.map((x) => x.op), ['edit', 'edit', 'edit', 'link', ...Array(6).fill('trash')], 'no CLAUDE.md edit: snowy sync writes that file');
-  assert.equal(recs[0].details.removed.length, 23);
-  assert.deepEqual(recs[1].details.added, SNOWY_RULES);
-  assert.deepEqual(recs[2].details.deny.added, ENV_DENY);
-  assert.deepEqual(recs[2].details.ask.added, ASK);
-  for (const rec of recs.slice(0, 3)) {
+  assert.deepEqual(recs.map((x) => x.op), ['edit', 'link', ...Array(6).fill('trash'), 'edit', 'edit'], 'no CLAUDE.md edit: snowy sync writes that file');
+  const edits = recs.filter((x) => x.op === 'edit');
+  assert.equal(edits[0].details.removed.length, 23);
+  assert.deepEqual(edits[1].details.added, SNOWY_RULES);
+  assert.deepEqual(edits[2].details.deny.added, ENV_DENY);
+  assert.deepEqual(edits[2].details.ask.added, ASK);
+  for (const rec of edits) {
     assert.ok(rec.id && rec.ts && rec.sha_before && rec.sha_after);
     assert.equal(fs.statSync(rec.backup).mode & 0o777, 0o600);
   }
@@ -80,7 +90,7 @@ test('3. running apply twice is idempotent: the second run journals nothing', as
   const r = await run(home, ['apply', 'slice1']);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /dead-hooks: nothing to change/);
-  assert.match(r.out, /cred-deny: nothing to change/);
+  assert.doesNotMatch(r.out, /cred-deny/, 'cred-deny is opt-in');
   assert.match(r.out, /nothing to move/);
   assert.equal(journalLines(home).length, n);
   assert.deepEqual(snapshot(home), snap);
@@ -115,7 +125,7 @@ function userEdit(text: string): string {
 
 test('5. a user edit after apply survives uninstall: hooks back, only snowy rules gone', async () => {
   const home = makeHome({ leftovers: true });
-  assert.equal((await run(home, ['apply', 'slice1'])).code, 0);
+  await applyWithDenies(home);
   fs.writeFileSync(settingsPath(home), userEdit(readSettings(home)));
   const r = await run(home, ['uninstall']);
   assert.equal(r.code, 0, r.err);
@@ -144,7 +154,7 @@ test('switch off one piece at a time (restore path and inverse path)', async () 
 
   // dead-hooks off while cred-deny stays: hooks re-inserted at their positions
   home = makeHome();
-  await run(home, ['apply', 'slice1']);
+  await applyWithDenies(home);
   r = await run(home, ['switch', 'dead-hooks', 'off']);
   assert.equal(r.code, 0, r.err);
   const expected = JSON.parse(ORIGINAL);
@@ -270,7 +280,7 @@ test('XDG variables outside a sandboxed SNOWY_HOME are ignored', async () => {
 
 test('backup list and backup restore <id>', async () => {
   const home = makeHome({ leftovers: true });
-  await run(home, ['apply', 'slice1']);
+  await applyWithDenies(home);
   const recs = journalLines(home).map((l) => JSON.parse(l));
   const list = await run(home, ['backup', 'list']);
   assert.equal(list.out.trim().split('\n').length, recs.length);
@@ -306,7 +316,7 @@ test('a symlinked settings.json stays a symlink', async () => {
   fs.mkdirSync(path.dirname(real));
   fs.renameSync(settingsPath(home), real);
   fs.symlinkSync(real, settingsPath(home));
-  await run(home, ['apply', 'slice1']);
+  await applyWithDenies(home);
   assert.ok(fs.lstatSync(settingsPath(home)).isSymbolicLink());
   assert.equal(fs.readFileSync(real, 'utf8'), GOLDEN);
   await run(home, ['uninstall']);

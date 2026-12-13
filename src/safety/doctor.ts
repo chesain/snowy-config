@@ -236,8 +236,11 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   out.push('2. Credential-store deny rules (permissions.deny)');
   if (r.deny.error) out.push(`   WARN  ${r.deny.error}`);
   else {
-    out.push(`   ${ok(r.deny.missing.length === 0)}  ${r.deny.present} of ${r.deny.expected} present (${r.deny.addedBySnowy} added by snowy)`);
-    for (const m of r.deny.missing) out.push(`         missing: ${m}`);
+    if (r.deny.addedBySnowy === 0) out.push(`   info  off, as in Claude's defaults (opt-in: \`snowy switch cred-deny on\`)${r.deny.present ? `; you have ${r.deny.present} of its ${r.deny.expected} rules yourself` : ''}`);
+    else {
+      out.push(`   ${ok(r.deny.missing.length === 0)}  ${r.deny.present} of ${r.deny.expected} present (${r.deny.addedBySnowy} added by snowy)`);
+      for (const m of r.deny.missing) out.push(`         missing: ${m}`);
+    }
   }
   out.push('');
 
@@ -269,8 +272,11 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   const em = r.envMask;
   out.push('6. .env masking (env-mask)');
   if (em.error) out.push(`   WARN  ${em.error}`);
-  else out.push(`   ${ok(em.deny.present === em.deny.expected)}  .env deny rules: ${em.deny.present} of ${em.deny.expected} present`);
-  out.push(`   ${ok(em.ask.present === em.ask.expected)}  ask rules for \`snowy env --reveal\`: ${em.ask.present} of ${em.ask.expected} present`);
+  else if (em.deny.present === 0 && em.ask.present === 0) out.push("   info  .env rules off, as in Claude's defaults (opt-in: `snowy switch env-mask on`); `snowy env` still masks values");
+  else {
+    out.push(`   ${ok(em.deny.present === em.deny.expected)}  .env deny rules: ${em.deny.present} of ${em.deny.expected} present`);
+    out.push(`   ${ok(em.ask.present === em.ask.expected)}  ask rules for \`snowy env --reveal\`: ${em.ask.present} of ${em.ask.expected} present`);
+  }
   const linkText = em.link.state === 'ours' ? 'links to snowy' : em.link.state === 'absent' ? 'absent' : `taken by ${em.link.what}`;
   out.push(`   ${ok(em.link.state === 'ours')}  ${t(paths.linkPath)}: ${linkText}`);
   out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : em.linkDirInZshrc ? 'no (~/.zshrc adds it; open a new terminal)' : 'no (`snowy switch shell-path on` adds it for zsh)'}`);

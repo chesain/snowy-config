@@ -53,6 +53,15 @@ test('doctor: hook table, deny status, leftovers, managed flags, hook cost; prin
   }
 
   await run(home, ['apply', 'slice1']);
+  const off = JSON.parse((await run(home, ['doctor', '--json'])).out);
+  assert.equal(off.deny.addedBySnowy, 0, 'the read denies are opt-in');
+  assert.deepEqual(off.envMask.deny, { expected: 7, present: 0 });
+  assert.equal(off.journal.active, 8, 'slice1: the dead-hooks edit, the snowy link and 6 trash moves');
+  const offText = (await run(home, ['doctor'])).out;
+  assert.match(offText, /info {2}off, as in Claude's defaults \(opt-in: `snowy switch cred-deny on`\); you have 1 of its 8 rules yourself/);
+  assert.match(offText, /info {2}\.env rules off, as in Claude's defaults \(opt-in: `snowy switch env-mask on`\)/);
+  assert.doesNotMatch(offText, /missing: Read/);
+  for (const piece of ['cred-deny', 'env-mask']) await run(home, ['switch', piece, 'on']);
   const after = JSON.parse((await run(home, ['doctor', '--json'])).out);
   assert.equal(after.hooks.legacy, 0);
   assert.equal(after.deny.missing.length, 0);

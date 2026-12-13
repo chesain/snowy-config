@@ -473,23 +473,24 @@ export function cleanupCcdeck(ctx: Ctx, dryRun: boolean, plannedSettings?: any):
   return 0;
 }
 
-/** dead-hooks on → cred-deny on → env-mask on → cleanup ccdeck; stops at the first failure. */
+/**
+ * dead-hooks on → the ~/.local/bin/snowy link → cleanup ccdeck; stops at the first failure.
+ * The read denies (cred-deny, and env-mask's .env rules) are stricter than Claude's defaults, so
+ * they are opt-in: `snowy switch cred-deny on`, `snowy switch env-mask on`.
+ */
 export function applySlice1(ctx: Ctx, dryRun: boolean): number {
   if (dryRun) {
     const doc = loadSettings(ctx);
     const a = deadHooksTransform(doc.data);
-    const b = credDenyTransform(ctx)(a.data);
-    const c = envMaskSettingsTransform(ctx)(b.data);
-    for (const s of [...a.summary, ...b.summary, ...c.summary]) ctx.o.out(s);
-    if (!a.changed && !b.changed && !c.changed) ctx.o.out(`settings: nothing to change in ${tilde(ctx.paths.claudeSettings, ctx.paths)}`);
-    else showDiff(ctx, doc, doc.data, c.data);
+    for (const s of a.summary) ctx.o.out(s);
+    if (!a.changed) ctx.o.out(`settings: nothing to change in ${tilde(ctx.paths.claudeSettings, ctx.paths)}`);
+    else showDiff(ctx, doc, doc.data, a.data);
     const code = envMaskOn(ctx, true, { skipSettings: true });
     if (code) return code;
-    return cleanupCcdeck(ctx, true, c.data);
+    return cleanupCcdeck(ctx, true, a.data);
   }
   switchOn(ctx, 'dead-hooks', false);
-  switchOn(ctx, 'cred-deny', false);
-  const code = switchOn(ctx, 'env-mask', false);
+  const code = envMaskOn(ctx, false, { skipSettings: true });
   if (code) return code;
   return cleanupCcdeck(ctx, false);
 }
