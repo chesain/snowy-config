@@ -48,25 +48,26 @@ async function allOff(home: string): Promise<void> {
   }
 }
 
-test('apply slice11 writes the golden configs for both homes, the rules files and codexp', async () => {
+test('apply slice11 writes the golden configs for both homes and codexp; codex-env (opt-in) adds the rules files', async () => {
   const home = home11();
   const r = await run11(home, ['apply', 'slice11']);
   assert.equal(r.code, 0, r.err);
   golden('work.config.toml', read(work(home)), home);
   golden('personal.config.toml', read(personal(home)), home);
   golden('codexp', read(path.join(home, '.local', 'bin', 'codexp')), home);
-  const rules = read(path.join(ROOT, 'codex', 'snowy.rules'));
-  for (const h of ['.codex', '.codex-personal']) assert.equal(read(path.join(home, h, 'rules', 'snowy.rules')), rules);
   assert.equal(fs.statSync(path.join(home, '.local', 'bin', 'codexp')).mode & 0o777, 0o755);
-  assert.deepEqual(JSON.parse(read(path.join(home, '.config', 'snowy', 'pipeline.json'))), { consumers: { envguard: true } });
-  // the work overlay's deny path goes to the work home only
-  assert.match(read(work(home)), /"~\/notes\/vault\/\*\*" = "deny"/);
-  assert.doesNotMatch(read(personal(home)), /notes\/vault/);
-  assert.match(r.out, /personal home; its rules file does/);
+  for (const cfg of [work(home), personal(home)]) assert.doesNotMatch(read(cfg), /= "deny"/, 'reads are as in Codex\'s defaults');
+  for (const h of ['.codex', '.codex-personal']) assert.equal(fs.existsSync(path.join(home, h, 'rules', 'snowy.rules')), false, 'codex-env is opt-in');
   assert.match(r.out, /codex-trust: remove from ~\/.codex\/config.toml: \[projects\."~"\], \[projects\."~\/code"\]/, 'paths are shown with ~');
   const again = await run11(home, ['apply', 'slice11']);
   assert.equal(again.code, 0, again.err);
   assert.doesNotMatch(again.out, /wrote/, 'a second apply changes nothing');
+  const env = await run11(home, ['switch', 'codex-env', 'on']);
+  assert.equal(env.code, 0, env.err);
+  const rules = read(path.join(ROOT, 'codex', 'snowy.rules'));
+  for (const h of ['.codex', '.codex-personal']) assert.equal(read(path.join(home, h, 'rules', 'snowy.rules')), rules);
+  assert.deepEqual(JSON.parse(read(path.join(home, '.config', 'snowy', 'pipeline.json'))), { consumers: { envguard: true } });
+  assert.match(env.out, /personal home; its rules file does/);
 });
 
 test('--dry-run writes nothing, for apply and for every switch', async () => {
@@ -179,17 +180,21 @@ test('doctor shows each piece per home, before and after', async () => {
   for (const h of after.homes) {
     assert.equal(h.perms, 'on');
     assert.equal(h.ui, 'on');
-    assert.equal(h.rules, 'current');
+    assert.equal(h.rules, 'missing', 'codex-env is opt-in');
     assert.deepEqual(h.trust.drop, []);
     assert.deepEqual(h.stale, []);
     assert.equal(h.preToolHook, false);
   }
   assert.equal(after.codexp, 'current');
-  assert.equal(after.envguard.config, true);
-  assert.ok(Object.values(after.journal).every(Boolean));
-  const text = (await run11(home, ['doctor'])).out;
+  assert.notEqual(after.envguard.config, true);
+  assert.deepEqual(Object.keys(after.journal).filter((k) => !after.journal[k]), ['codex-env']);
+  let text = (await run11(home, ['doctor'])).out;
   assert.match(text, /Slice 11, Codex parity and the personal home:/);
-  assert.match(text, /permission profile: on \(default_permissions = "snowy"; denies ~\/.codex\*\/auth.json/);
+  assert.match(text, /permission profile: on \(default_permissions = "snowy": the workspace sandbox with the internet\)/);
+  assert.match(text, /\.env: rules\/snowy\.rules missing \(opt-in: `snowy switch codex-env on`\)/);
+  assert.equal((await run11(home, ['switch', 'codex-env', 'on'])).code, 0);
+  assert.equal(JSON.parse((await run11(home, ['doctor', '--json'])).out).slice11.envguard.config, true);
+  text = (await run11(home, ['doctor'])).out;
   assert.match(text, /\.env: rules\/snowy\.rules current \(forbids `snowy env --reveal`\)/);
   // a checkout without codex/ (the fixture repo) still gets a doctor report
   const plain = await run(home, ['doctor']);
@@ -244,7 +249,7 @@ test('Codex loads both generated configs, and refuses a profile it cannot compil
     assert.match(r.stdout, /^js_repl\s+removed/m);
   }
   const neg = tempDir('codex-neg-');
-  fs.writeFileSync(path.join(neg, 'config.toml'), read(work(home)).replace('"~/.codex*/auth.json" = "deny"', '"relative/auth.json" = "deny"'));
+  fs.writeFileSync(path.join(neg, 'config.toml'), `${read(work(home))}\n[permissions.snowy.filesystem]\n"relative/auth.json" = "deny"\n`);
   const bad = load(neg);
   assert.notEqual(bad.status, 0, 'the check is real: a bad filesystem path fails to load');
   assert.match(bad.stderr + bad.stdout, /must be absolute/);

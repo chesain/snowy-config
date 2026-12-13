@@ -5,7 +5,7 @@
 # helpers put theirs (SNOWY_TEST_TMP), so other apps' sockets (browser, ssh-agent, herdr)
 # stay out of reach.
 # A whole profile, not an addition to snowy's `snowy` one, so it loads in a Codex home
-# without snowy too; its deny rules match codex/deny.txt (test/codex-project.test.ts).
+# without snowy too. Reads are as in Codex's defaults (test/codex-project.test.ts).
 # Docs: https://learn.chatgpt.com/codex/permissions (checked 2026-12-10).
 
 default_permissions = "snowy-dev"
@@ -17,12 +17,8 @@ network_proxy = true
 set = { SNOWY_TEST_TMP = "/private/tmp/snowy-test" }
 
 [permissions.snowy-dev]
-description = "Workspace sandbox for this repo: login files unreadable, local ports for the tests"
+description = "Workspace sandbox for this repo: local ports for the tests"
 extends = ":workspace"
-
-[permissions.snowy-dev.filesystem]
-"~/.codex*/auth.json" = "deny"
-"~/.claude/.credentials*.json" = "deny"
 
 [permissions.snowy-dev.network]
 enabled = true

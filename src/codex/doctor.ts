@@ -7,7 +7,7 @@ import { consumerState, daemonState, switchText } from '../daemon/control.ts';
 import type { ConsumerState } from '../daemon/control.ts';
 import { blockLines, findBlock, findConflicts } from '../plugin/toml.ts';
 import type { CodexBlock } from '../plugin/toml.ts';
-import { denyPaths, exists, homes, PERMS_CONFLICTS, permsBlock, rulesText, RULES_OWNED, tuiBlockFor } from './content.ts';
+import { exists, homes, PERMS_CONFLICTS, permsBlock, rulesText, RULES_OWNED, tuiBlockFor } from './content.ts';
 import { CODEXP_MARK, codexpText, hasPreToolHook, keptTrust, SLICE11_PIECES, staleItems, trustGone, untrustTables } from './pieces.ts';
 
 type BlockState = 'on' | 'off' | 'outdated' | 'damaged' | 'conflict';
@@ -18,7 +18,6 @@ export type HomeStatus = {
   dir: string;
   present: boolean;
   perms: BlockState;
-  deny: string[];
   ui: BlockState;
   /** gone: the entries in drop whose folder no longer exists */
   trust: { drop: string[]; keep: string[]; gone: string[] };
@@ -59,8 +58,7 @@ export async function slice11Status(paths: Paths): Promise<Slice11Status> {
       kind: h.kind,
       dir: tilde(h.dir, paths),
       present: exists(h.dir),
-      perms: blockState(text, permsBlock(paths, h.kind), PERMS_CONFLICTS),
-      deny: denyPaths(paths, h.kind),
+      perms: blockState(text, permsBlock(), PERMS_CONFLICTS),
       ui: ((t) => blockState(text, t.block, t.keys.map((k) => ['tui', ...k.split('.')])))(tuiBlockFor(paths, text)),
       trust: { drop: untrustTables(paths, h, text).map((s) => tilde(s.path[1], paths)), keep: keptTrust(paths, h, text).map((p) => tilde(p, paths)), gone: untrustTables(paths, h, text).filter((s) => trustGone(paths, s.path[1])).map((s) => tilde(s.path[1], paths)) },
       stale: [...stale.keys.map((k) => k.label), ...stale.tables.map((s) => `hooks.state "${tilde(s.path[2], paths)}"`)],
@@ -99,8 +97,8 @@ export function formatSlice11(r: Slice11Status | { error: string }, paths: Paths
       continue;
     }
     out.push(`  ${h.kind} home ${h.dir}:`);
-    out.push(`    permission profile: ${h.perms}${h.perms === 'on' ? ` (default_permissions = "snowy"; denies ${h.deny.join(', ')})` : ''}`);
-    out.push(`    .env: rules/snowy.rules ${h.rules}${h.rules === 'current' ? ' (forbids `snowy env --reveal`)' : ''}; snowy PreToolUse hook ${h.preToolHook ? 'in hooks.json' : 'not in hooks.json (the .env guard does not run here)'}`);
+    out.push(`    permission profile: ${h.perms}${h.perms === 'on' ? ' (default_permissions = "snowy": the workspace sandbox with the internet)' : ''}`);
+    out.push(`    .env: rules/snowy.rules ${h.rules}${h.rules === 'current' ? ' (forbids `snowy env --reveal`)' : h.rules === 'missing' ? ' (opt-in: `snowy switch codex-env on`)' : ''}; snowy PreToolUse hook ${h.preToolHook ? 'in hooks.json' : 'not in hooks.json (the .env guard does not run here)'}`);
     out.push(`    trust: ${h.trust.keep.length} trusted ${h.trust.keep.length === 1 ? 'entry stays' : 'entries stay'}${h.trust.drop.length ? `; to drop: ${h.trust.drop.map((p) => (h.trust.gone.includes(p) ? `${p} (folder gone)` : p)).join(', ')}` : ''}`);
     out.push(`    stale keys: ${h.stale.length ? h.stale.join(', ') : 'none'}`);
     out.push(`    status line and notifications: ${h.ui}`);

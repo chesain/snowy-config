@@ -1,7 +1,6 @@
 // Slice 11's base, read from codex/ (both Codex homes) plus the work overlay
 // (local/overlay/codex/: the work home only, except untrust.txt, which applies to both),
 // and the fragments generated from it.
-//   deny.txt     paths the `snowy` permission profile makes unreadable
 //   untrust.txt  [projects."<path>"] trust entries to drop (entries whose folder is gone go too)
 //   stale.txt    dotted keys Codex no longer reads
 //   tui.toml     snowy's keys in [tui] (status line, notifications)
@@ -65,19 +64,15 @@ export const expand = (p: string, paths: Paths): string => (p === '~' ? paths.ho
 
 // ---------- codex-perms ----------
 
-export function permsBlock(paths: Paths, kind: HomeKind): CodexBlock {
-  const deny = list(paths, 'deny.txt', kind);
+export function permsBlock(): CodexBlock {
   return codexBlock('codex-perms', [
     "# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox with the",
-    "# internet on, plus deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.",
+    "# internet on; reads are Codex's defaults. Owned by snowy: `snowy switch codex-perms off`.",
     `default_permissions = ${tomlString(PROFILE)}`,
     '',
     `[permissions.${PROFILE}]`,
-    `description = ${tomlString("Workspace sandbox with the internet; the agents' login files are unreadable (snowy)")}`,
+    `description = ${tomlString('Workspace sandbox with the internet (snowy)')}`,
     'extends = ":workspace"',
-    '',
-    `[permissions.${PROFILE}.filesystem]`,
-    ...deny.map((p) => `${tomlString(p)} = "deny"`),
     '',
     `[permissions.${PROFILE}.network]`,
     'enabled = true',
@@ -116,11 +111,6 @@ export function rulesText(paths: Paths): string {
   const t = required(paths, 'snowy.rules');
   if (!t.startsWith(RULES_MARK)) throw new Error(`${contentFile(paths, 'snowy.rules')} must start with "${RULES_MARK}"`);
   return t;
-}
-
-/** The deny paths each home gets, for doctor and the report. */
-export function denyPaths(paths: Paths, kind: HomeKind): string[] {
-  return list(paths, 'deny.txt', kind);
 }
 
 export const exists = (p: string): boolean => {

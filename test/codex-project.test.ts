@@ -10,9 +10,8 @@ import { ROOT, tempDir } from './helpers.ts';
 const CONFIG = fs.readFileSync(path.join(ROOT, '.codex', 'config.toml'), 'utf8');
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 
-test('it denies the same paths as the snowy profile (codex/deny.txt)', () => {
-  const want = lines(fs.readFileSync(path.join(ROOT, 'codex', 'deny.txt'), 'utf8')).map((p) => `"${p}" = "deny"`);
-  assert.deepEqual(lines(CONFIG).filter((l) => l.endsWith('= "deny"')), want);
+test('it denies no reads, as in Codex\'s defaults (like the snowy profile)', () => {
+  assert.deepEqual(lines(CONFIG).filter((l) => l.endsWith('= "deny"')), []);
 });
 
 const codexThere = spawnSync('codex', ['--version'], { encoding: 'utf8' }).status === 0;

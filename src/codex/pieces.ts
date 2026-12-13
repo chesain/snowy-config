@@ -3,8 +3,8 @@
 // ~/.codex; personal: ~/.codex-personal), generated from codex/ (Slice 1's backup and
 // journal; off restores the file when it is unchanged, else takes out only snowy's part):
 //   codex-perms  a marked block above the first table of config.toml: default_permissions = "snowy"
-//                and [permissions.snowy] (extends :workspace with the internet on, denies the agents' login files)
-//   codex-env    the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
+//                and [permissions.snowy] (extends :workspace with the internet on; reads as in Codex's defaults)
+//   codex-env    opt-in (install skips it: stricter than Codex's defaults): the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
 //                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
 //   codex-trust  drops the [projects."<path>"] trust entries in codex/untrust.txt (plus the
 //                overlay's, in both homes) and every entry whose folder no longer exists
@@ -307,7 +307,7 @@ async function envOn(ctx: Slice11Ctx, dryRun: boolean): Promise<number> {
 }
 
 const ON: Record<Slice11Piece, (ctx: Slice11Ctx, dryRun: boolean) => number | Promise<number>> = {
-  'codex-perms': (ctx, dryRun) => eachHome(ctx, 'codex-perms', (h) => blockOn(ctx, 'codex-perms', h, permsBlock(ctx.paths, h.kind), { at: 'before-first-table' }, PERMS_CONFLICTS, dryRun)),
+  'codex-perms': (ctx, dryRun) => eachHome(ctx, 'codex-perms', (h) => blockOn(ctx, 'codex-perms', h, permsBlock(), { at: 'before-first-table' }, PERMS_CONFLICTS, dryRun)),
   'codex-ui': (ctx, dryRun) =>
     eachHome(ctx, 'codex-ui', (h) => {
       const { block, keys, headed } = tuiBlockFor(ctx.paths, readTextOrNull(h.config) ?? '');
@@ -336,14 +336,15 @@ export async function slice11Switch(ctx: Slice11Ctx, piece: Slice11Piece, on: bo
   return code;
 }
 
-/** A repo from before Slice 11 (no codex/deny.txt) has nothing for `snowy install` to apply here. */
+/** A repo from before Slice 11 (no codex/untrust.txt) has nothing for `snowy install` to apply here. */
 export function hasSlice11Content(repoDir: string): boolean {
-  return fs.existsSync(repoPath(repoDir, 'codex', 'deny.txt')) || fs.existsSync(path.join(repoDir, 'content', 'codex', 'deny.txt'));
+  return fs.existsSync(repoPath(repoDir, 'codex', 'untrust.txt')) || fs.existsSync(path.join(repoDir, 'content', 'codex', 'untrust.txt'));
 }
 
 /** Every piece, in order; stops at the first failure. */
+/** Every piece but codex-env, which is opt-in (its .env guard is stricter than Codex's defaults). */
 export async function applySlice11(ctx: Slice11Ctx, dryRun: boolean): Promise<number> {
-  for (const p of SLICE11_PIECES) {
+  for (const p of SLICE11_PIECES.filter((x) => x !== 'codex-env')) {
     const code = await ON[p](ctx, dryRun);
     if (code) return code;
   }
