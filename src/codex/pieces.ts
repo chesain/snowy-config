@@ -3,7 +3,7 @@
 // ~/.codex; personal: ~/.codex-personal), generated from codex/ (Slice 1's backup and
 // journal; off restores the file when it is unchanged, else takes out only snowy's part):
 //   codex-perms  a marked block above the first table of config.toml: default_permissions = "snowy"
-//                and [permissions.snowy] (extends :workspace, denies the agents' login files)
+//                and [permissions.snowy] (extends :workspace with the internet on, denies the agents' login files)
 //   codex-env    the `envguard` consumer in pipeline.json (Codex PreToolUse denies direct .env
 //                reads, pointing to `snowy env`) and <home>/rules/snowy.rules (forbids the reveal)
 //   codex-trust  drops the [projects."<path>"] trust entries in codex/untrust.txt (plus the

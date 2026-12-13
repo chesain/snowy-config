@@ -6,18 +6,21 @@ approvals_reviewer = "auto_review"
 notify = ["/Applications/Example.app/notify", "turn-ended"]
 
 # snowy:begin codex-perms
-# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox, plus
-# deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.
+# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox with the
+# internet on, plus deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.
 default_permissions = "snowy"
 
 [permissions.snowy]
-description = "Workspace sandbox; the agents' login files are unreadable (snowy)"
+description = "Workspace sandbox with the internet; the agents' login files are unreadable (snowy)"
 extends = ":workspace"
 
 [permissions.snowy.filesystem]
 "~/.codex*/auth.json" = "deny"
 "~/.claude/.credentials*.json" = "deny"
 "~/notes/vault/**" = "deny"
+
+[permissions.snowy.network]
+enabled = true
 # snowy:end codex-perms
 
 [features]

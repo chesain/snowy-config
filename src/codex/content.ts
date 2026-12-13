@@ -68,16 +68,19 @@ export const expand = (p: string, paths: Paths): string => (p === '~' ? paths.ho
 export function permsBlock(paths: Paths, kind: HomeKind): CodexBlock {
   const deny = list(paths, 'deny.txt', kind);
   return codexBlock('codex-perms', [
-    "# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox, plus",
-    "# deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.",
+    "# snowy's Codex permission profile (docs/03 §Credentials): the :workspace sandbox with the",
+    "# internet on, plus deny rules for the agents' login files. Owned by snowy: `snowy switch codex-perms off`.",
     `default_permissions = ${tomlString(PROFILE)}`,
     '',
     `[permissions.${PROFILE}]`,
-    `description = ${tomlString("Workspace sandbox; the agents' login files are unreadable (snowy)")}`,
+    `description = ${tomlString("Workspace sandbox with the internet; the agents' login files are unreadable (snowy)")}`,
     'extends = ":workspace"',
     '',
     `[permissions.${PROFILE}.filesystem]`,
     ...deny.map((p) => `${tomlString(p)} = "deny"`),
+    '',
+    `[permissions.${PROFILE}.network]`,
+    'enabled = true',
   ]);
 }
 
