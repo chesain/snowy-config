@@ -231,6 +231,9 @@ Slice 3, review tools (run inside a git repository; findings as JSON with --json
                      lockfiles → OSV → CISA KEV (plus npm audit / uv audit when present);
                      only public-registry package names and versions are sent
   snowy scan secrets [--json] [--base <ref>]   added lines vs vendored gitleaks rules, tracked .env
+  snowy scan sast [--json] [--base <ref>] [--offline]
+                     opengrep (when on PATH) over changed JS/TS, Python and shell files, with
+                     snowy's rules and the pinned community rules (fetched once, rule files only)
   snowy scan hygiene [--json] [--base <ref>]   large files, merge markers, debug leftovers, .only
   snowy review cross [--json] [--base <ref>] [--driver claude|codex] [--max-lines N]
                      [--findings <file>] [--yes]

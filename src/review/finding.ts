@@ -15,6 +15,8 @@ export type Source =
   | 'gitleaks'
   | 'betterleaks'
   | 'hygiene'
+  | 'snowy-sast'
+  | 'opengrep-rules'
   | 'codex'
   | 'claude'
   | 'agy';

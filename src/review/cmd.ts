@@ -1,4 +1,4 @@
-// `snowy scan deps|secrets|hygiene` and `snowy review cross|gate|waive|waivers`.
+// `snowy scan deps|secrets|sast|hygiene` and `snowy review cross|gate|waive|waivers`.
 // Scans and `review cross` print a JSON array of findings with --json (a table
 // otherwise) and exit 0 even when they find something; 1 means an error. `review gate`
 // exits 0 on pass and 1 when blocked (or when its input can't be read: it fails
@@ -19,6 +19,7 @@ import { scanDeps } from '../scan/deps.ts';
 import type { ScanResult } from '../scan/deps.ts';
 import { scanSecrets } from '../scan/secrets.ts';
 import { scanHygiene } from '../scan/hygiene.ts';
+import { scanSast } from '../scan/sast.ts';
 import type { ScanTools } from '../scan/tools.ts';
 import type { CodexRunner } from '../plugin/route.ts';
 import { findTurn, turnTarget } from './turn.ts';
@@ -85,8 +86,8 @@ async function deterministic(c: ReviewCtx, o: Output, root: string, base: Base, 
 
 export async function scanMain(o: Output, args: string[], flags: Set<string>, values: Map<string, string>, c: ReviewCtx): Promise<number> {
   const [sub, ...rest] = args;
-  if (!['deps', 'secrets', 'hygiene'].includes(sub) || rest.length) return usage(o, 'usage: snowy scan deps|secrets|hygiene [--json] [--base <ref>] (deps also takes --offline)');
-  if (!onlyFlags(o, flags, sub === 'deps' ? ['--json', '--base', '--offline'] : ['--json', '--base'], `scan ${sub}`)) return 2;
+  if (!['deps', 'secrets', 'sast', 'hygiene'].includes(sub) || rest.length) return usage(o, 'usage: snowy scan deps|secrets|sast|hygiene [--json] [--base <ref>] (deps and sast also take --offline)');
+  if (!onlyFlags(o, flags, sub === 'deps' || sub === 'sast' ? ['--json', '--base', '--offline'] : ['--json', '--base'], `scan ${sub}`)) return 2;
   const root = repoRoot(c.cwd);
   const base = resolveBase(root, values.get('--base'));
   const r =
@@ -94,7 +95,9 @@ export async function scanMain(o: Output, args: string[], flags: Set<string>, va
       ? await scanDeps({ root, base, tools: c.tools, cacheDir: c.paths.cacheDir, now: c.now, offline: flags.has('--offline') })
       : sub === 'secrets'
         ? await scanSecrets({ root, base, tools: c.tools, secrets: o.secrets })
-        : await scanHygiene({ root, base });
+        : sub === 'sast'
+          ? await scanSast({ root, base, tools: c.tools, cacheDir: c.paths.cacheDir, offline: flags.has('--offline') })
+          : await scanHygiene({ root, base });
   print(o, r.findings, flags.has('--json'));
   notes(o, base, r.notes);
   return 0;

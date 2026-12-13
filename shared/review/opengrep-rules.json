@@ -1,0 +1,7 @@
+{
+  "repo": "https://github.com/opengrep/opengrep-rules",
+  "commit": "f1d2b562b414783763fd02a6ed2736eaed622efa",
+  "dirs": ["javascript", "typescript", "python", "bash"],
+  "license": "LGPL-2.1 with the Commons Clause (no selling); a fork of semgrep-rules. Fetched into the cache (rule files only), never copied into this repo",
+  "checked": "2026-12-12"
+}
