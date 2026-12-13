@@ -40,6 +40,7 @@ import { formatTree, treeStatus } from '../tree/doctor.ts';
 import { reloadAfterOff, sidebarActive, sidebarSwitch } from '../tree/sidebar.ts';
 import type { ConfigCheck } from '../tree/sidebar.ts';
 import { formatSidebar, sidebarStatus } from '../tree/sidebar-doctor.ts';
+import type { ItermReader } from '../tree/sidebar-doctor.ts';
 import { applySlice6, paceSwitch, vscodeSwitch } from '../turn-review/install.ts';
 import { formatSlice6, slice6Status } from '../turn-review/doctor.ts';
 import { reviewOpen } from '../turn-review/review.ts';
@@ -287,7 +288,7 @@ export type MainOpts = {
   /** herdr's socket for `snowy switch herdr off`; null = never. Default: the real one only in the real home */
   herdrCaller?: HerdrCaller | null;
   /** \`snowy switch sidebar\`: \`herdr config check\` (null = skip) and herdr-radar's daemon liveness; default: real only in the real home */
-  sidebar?: { check?: ConfigCheck | null; alive?: (pid: number) => boolean };
+  sidebar?: { check?: ConfigCheck | null; alive?: (pid: number) => boolean; iterm?: ItermReader | null };
   /** git for `snowy update`; null = never. Default: the real git only in the real home */
   git?: GitExec | null;
   /** `snowy update` runs `snowy sync --rebuild` from the pulled code through this; default: a child process */
@@ -383,7 +384,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const tree = await treeStatus(paths, ctx.now ? ctx.now() : new Date());
         const slice6 = await slice6Status(paths, ctx.now ? ctx.now() : new Date());
         const slice7 = await slice7Status(paths, ctx.now ? ctx.now() : new Date());
-        const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive });
+        const sidebar = await sidebarStatus(paths, { herdrCaller: opts.herdrCaller, env: opts.env ?? process.env, alive: opts.sidebar?.alive, iterm: opts.sidebar?.iterm });
         const slice9 = slice9Status(paths, { herdr: ctx.herdr });
         const slice11 = await slice11Doctor(paths);
         const overlay = overlayStatus(paths);

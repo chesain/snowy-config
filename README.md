@@ -33,7 +33,7 @@ The repo has to stay where it is, because your skills, the plugins and `~/.local
 - In Codex, open `/hooks` and trust snowy's hooks. With a personal Codex home, run `codexp`, sign in with that account, and trust them there too.
 - In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears. In Codex the commands are `$snowy:plan` and so on.
 - In VS Code, reload any open windows (⇧⌘P → "Developer: Reload Window") so the Snowy Turns extension starts. If you install VS Code later, run `snowy switch vscode on`.
-- With herdr: the Claude and Codex logos in its sidebar need the font herdr-radar installs. Ghostty finds it on its own. In iTerm2 and other terminals, set the profile's font to **JetBrains Mono Herdr**, or the logos show as empty boxes.
+- With herdr: the Claude and Codex logos in its sidebar need the font herdr-radar installs. Ghostty finds it on its own. In iTerm2 and other terminals, set the profile's font to **JetBrains Mono Herdr**, or the logos show as empty boxes (`snowy doctor` checks iTerm2's default profile).
 - Last, run `snowy doctor`: it lists anything still missing.
 
 If you add Codex, a personal Codex home or herdr later, run the install again; it changes only what is new.

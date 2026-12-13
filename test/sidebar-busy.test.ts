@@ -168,3 +168,22 @@ test('snowy tree --once uses the logos when herdr-radar says font', async () => 
   const after = await run(home, ['tree', '--once', '--width', '70'], { env });
   assert.ok(after.out.includes(LOGOS.claude) && !after.out.includes('◆'), after.out);
 });
+
+test('doctor, with logos: the herdr font in ~/Library/Fonts, and iTerm2 using it', async () => {
+  const home = tempDir('home-');
+  const env = envFor(home);
+  const paths = resolvePaths(env);
+  const doctor = async (iterm: { normal: string; nonAscii: string | null } | null) => (await run(home, ['doctor'], { env, sidebar: { check: null, alive: () => false, iterm: () => iterm } })).out;
+  assert.doesNotMatch(await doctor({ normal: 'Monaco 12', nonAscii: null }), /logo font|empty boxes/, 'no check without logos');
+  fs.mkdirSync(path.dirname(radarSettingsFile(paths)), { recursive: true });
+  fs.writeFileSync(radarSettingsFile(paths), 'variant = "font"\n');
+  let out = await doctor(null);
+  assert.match(out, /logo font: NOT INSTALLED in ~\/Library\/Fonts\n/);
+  assert.match(out, /warning: herdr-radar draws logos with its font, but no herdr font is in ~\/Library\/Fonts/);
+  fs.mkdirSync(path.join(home, 'Library', 'Fonts'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'Library', 'Fonts', 'JetBrainsMonoHerdr-Regular.ttf'), '');
+  out = await doctor({ normal: 'Monaco 12', nonAscii: null });
+  assert.match(out, /logo font: JetBrainsMonoHerdr-Regular\.ttf in ~\/Library\/Fonts; iTerm2's default profile: Monaco 12\n/);
+  assert.match(out, /warning: iTerm2's default profile font is Monaco 12: herdr's Claude and Codex logos show as empty boxes there; set Settings → Profiles → Text → Font to JetBrains Mono Herdr/);
+  for (const ok of [{ normal: 'JetBrainsMonoHerdr-Regular 13', nonAscii: null }, { normal: 'Monaco 12', nonAscii: 'HerdrAgentIconsMax 12' }, null]) assert.doesNotMatch(await doctor(ok), /empty boxes/, JSON.stringify(ok));
+});
