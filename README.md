@@ -30,13 +30,15 @@ The repo has to stay where it is, because your skills, the plugins and `~/.local
 
 **3. Then, once:**
 - Open a new terminal, so `snowy` and `codexp` are on PATH. (With a shell other than zsh, put `~/.local/bin` on PATH yourself.)
-- In Codex, open `/hooks` and trust snowy's hooks. With a personal Codex home, run `codexp`, sign in with that account, and trust them there too.
+- In Codex, open `/hooks` and trust snowy's `snowy-hook` entries. Leave hooks you don't recognize untrusted: a hook whose program isn't installed fails on every event ("hook exited with code 127"). With a personal Codex home, run `codexp`, sign in with that account, and trust snowy's hooks there too.
 - In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears. In Codex the commands are `$snowy:plan` and so on.
 - In VS Code, reload any open windows (⇧⌘P → "Developer: Reload Window") so the Snowy Turns extension starts. If you install VS Code later, run `snowy switch vscode on`.
 - With herdr: the Claude and Codex logos in its sidebar need the font herdr-radar installs. Ghostty finds it on its own. In iTerm2 and other terminals, set the profile's font to **JetBrains Mono Herdr**, or the logos show as empty boxes (`snowy doctor` checks iTerm2's default profile).
 - Last, run `snowy doctor`: it lists anything still missing.
 
-If you add Codex, a personal Codex home or herdr later, run the install again; it changes only what is new.
+If you add Codex, a personal Codex home or herdr later, run `snowy install` again; it changes only what is new.
+
+**Already installed?** `snowy update` pulls the latest and re-applies your rules, skills and plugin. Then run `snowy install` for the rest (the Codex profile, hooks, settings); note that it also turns back on any piece you switched off. If you installed before 2026-12-12, that version also blocked reading `.env` and credential files. To match the new defaults, run `snowy switch cred-deny off`, `snowy switch codex-env off` and `snowy switch env-mask off`, then `~/snowy-config/bin/snowy install` (it puts the `snowy` link back).
 
 ## What it sets up
 
@@ -76,7 +78,8 @@ From the shell:
 
 | Command | Does |
 |---|---|
-| `snowy sync` | Re-apply this repo after you edit it (`snowy update` pulls first) |
+| `snowy update` | Pull the latest snowy-config, then re-apply your rules, skills and plugin (`snowy install` applies the rest) |
+| `snowy sync` | Re-apply your rules, skills and plugin after you edit them |
 | `snowy doctor` | Read-only health check |
 | `snowy env` | Every key in the repo's `.env` files, secrets masked |
 | `snowy new <task>` | A branch and worktree for the task, with an agent started in it |
