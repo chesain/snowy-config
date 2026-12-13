@@ -20,6 +20,7 @@ Snowy backs up existing files and records its changes in the journal under `$XDG
 | 10 · Work overlay | Dec 9. Private settings live in `local/overlay/`. Capture leaves secret-looking values in place. | Tests cover adopting matching entries without changing their bytes, respecting managed policy, drift refusal and undo. |
 | 11 · Codex homes | Dec 9. Uses `codex/` for permission rules, trust cleanup and TUI settings in both homes. Installs the `codexp` launcher. | Golden configs cover existing tables and user edits. Each home trusts its own hook entries. The overlay's untrust list applies to both homes. |
 | 12 · Bootstrap and additions | Dec 9. Added clean-home installation checks, aggregate stats, threshold recalibration, cross-review of one turn, skill evals, `snowy new` and the Claude turn pane. | Fresh-clone tests exercise bare, agent-initialized and Herdr-equipped homes through preview, install, doctor, sync and uninstall. Recalibration writes only with `--apply`. Evals check structure locally and run models on request. |
+| 13 · Keeping current | Planned Dec 12, not built. `snowy outdated` reports what snowy depends on; `snowy bump` updates repo pins through a PR. [Keeping current](08-keeping-current.md) | Each of its eight steps has a check. Home tools are only reported; their own updaters run with your OK. |
 
 ## Dependencies
 
