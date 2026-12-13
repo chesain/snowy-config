@@ -7,6 +7,7 @@ import { collectSecrets, makeOutput, usage } from '../core/redact.ts';
 import type { Output } from '../core/redact.ts';
 import { formatDoctor, runDoctor } from '../safety/doctor.ts';
 import { applySlice1, backupList, backupRestore, cleanupCcdeck, switchOff, switchOn, uninstall } from '../safety/ops.ts';
+import { shellPathOn } from '../safety/shellpath.ts';
 import type { Ctx, Feature } from '../safety/ops.ts';
 import type { OsascriptRunner, TrashMover } from '../safety/ccdeck.ts';
 import { applySlice2, isPiece, slice2Switch, SLICE2_PIECES } from '../prune/pieces.ts';
@@ -76,8 +77,11 @@ Usage:
   snowy switch cred-deny on|off [--dry-run]   add / remove snowy's credential-store deny rules
   snowy switch env-mask on|off [--dry-run]    .env read denies, an ask rule for --reveal and the
                                               ~/.local/bin/snowy link (the rule is in claude/CLAUDE.md)
+  snowy switch shell-path on|off [--dry-run]  put ~/.local/bin on PATH at the end of ~/.zshrc (only when it
+                                              is not on PATH yet and the shell is zsh)
   snowy cleanup ccdeck [--dry-run]            move ccdeck leftovers to the Trash
-  snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck
+  snowy apply slice1 [--dry-run]              dead-hooks on, cred-deny on, env-mask on, cleanup ccdeck,
+                                              shell-path on
 
 Slice 2, prune and tidy (snowy switch <piece> on|off [--dry-run]):
   skills             move the skills in shared/skills/remove.txt out of ~/.agents/skills
@@ -396,6 +400,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await sidebarSwitch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller, checkConfig: opts.sidebar?.check, alive: opts.sidebar?.alive }, a2 === 'on', dry);
         }
+        if (a1 === 'shell-path' && ['on', 'off'].includes(a2) && !rest.length) {
+          if (!allow(o, p, ['--dry-run'])) return 2;
+          return a2 === 'on' ? shellPathOn({ ...ctx, env: opts.env ?? process.env }, dry) : switchOff(ctx, 'shell-path', dry);
+        }
         if (a1 === 'pipeline' && ['on', 'off'].includes(a2) && !rest.length) {
           if (!allow(o, p, ['--dry-run'])) return 2;
           return await pipelineSwitch({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, a2 === 'on', dry);
@@ -430,7 +438,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
           return await slice7Switch({ ...ctx, env: opts.env ?? process.env, herdrCaller: opts.herdrCaller }, a1, a2 === 'on', dry);
         }
         if (!['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES].includes(a1) || !['on', 'off'].includes(a2) || rest.length)
-          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', 'instructions', 'skill-links', ...SLICE11_PIECES, 'work-overlay', 'org-duplicates'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
+          return usage(o, `usage: snowy switch ${['dead-hooks', 'cred-deny', 'env-mask', 'shell-path', ...SLICE2_PIECES, ...SLICE3_PIECES, 'pipeline', 'turns', 'vscode', 'herdr', 'notify', 'tree', 'sidebar', 'instructions', 'skill-links', ...SLICE11_PIECES, 'work-overlay', 'org-duplicates'].join('|')} on|off [--dry-run]\n       snowy switch paceguard on|gate|off [--dry-run]`);
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (isPiece(a1)) return slice2Switch(ctx, a1, a2 === 'on', dry);
         if (isSlice3Piece(a1)) return slice3Switch(ctx, a1, a2 === 'on', dry);
@@ -486,7 +494,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         if (!['slice1', 'slice2', 'slice3'].includes(a1) || a2 !== undefined) return usage(o, 'usage: snowy apply slice1|slice2|slice3|slice4|slice5|slice6|slice7|slice8|slice9|slice11 [--dry-run]');
         if (!allow(o, p, ['--dry-run'])) return 2;
         if (a1 === 'slice3') return applySlice3(ctx, dry);
-        return a1 === 'slice1' ? applySlice1(ctx, dry) : applySlice2(ctx, dry);
+        return a1 === 'slice1' ? applySlice1(ctx, dry) || shellPathOn({ ...ctx, env: opts.env ?? process.env }, dry) : applySlice2(ctx, dry);
       }
       case 'install': {
         // install = apply every implemented slice, in order; each piece is a no-op where its target is absent
@@ -495,6 +503,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
         const before = dry ? dryState(paths) : null;
         const installed = (
           (applySlice1(ctx, dry) ||
+          shellPathOn({ ...ctx, env: opts.env ?? process.env }, dry) ||
           applySlice2(ctx, dry) ||
           (hasSlice3Content(ctx.paths.repoDir) ? applySlice3(ctx, dry) : 0) ||
           applySlice4({ ...ctx, cc: opts.cc, env: opts.env ?? process.env }, dry)) ||

@@ -273,7 +273,7 @@ export function formatDoctor(r: DoctorReport, paths: Paths): string[] {
   out.push(`   ${ok(em.ask.present === em.ask.expected)}  ask rules for \`snowy env --reveal\`: ${em.ask.present} of ${em.ask.expected} present`);
   const linkText = em.link.state === 'ours' ? 'links to snowy' : em.link.state === 'absent' ? 'absent' : `taken by ${em.link.what}`;
   out.push(`   ${ok(em.link.state === 'ours')}  ${t(paths.linkPath)}: ${linkText}`);
-  out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : 'no'}`);
+  out.push(`   ${ok(em.linkDirOnPath)}  ${t(path.dirname(paths.linkPath))} on PATH: ${em.linkDirOnPath ? 'yes' : em.linkDirInZshrc ? 'no (~/.zshrc adds it; open a new terminal)' : 'no (`snowy switch shell-path on` adds it for zsh)'}`);
   out.push('');
   out.push(...formatSlice2(r.slice2, paths));
   out.push('');

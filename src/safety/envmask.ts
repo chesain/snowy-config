@@ -143,8 +143,16 @@ export function createLink(paths: Paths): string[] {
   return created;
 }
 
-function onPath(paths: Paths, envPath: string | undefined): boolean {
+export function onPath(paths: Paths, envPath: string | undefined): boolean {
   return (envPath ?? '').split(':').some((p) => p && path.resolve(p) === path.dirname(paths.linkPath));
+}
+
+function zshrcHasPath(paths: Paths): boolean {
+  try {
+    return fs.readFileSync(path.join(paths.home, '.zshrc'), 'utf8').includes('.local/bin');
+  } catch {
+    return false;
+  }
 }
 
 export type EnvMaskStatus = {
@@ -153,11 +161,15 @@ export type EnvMaskStatus = {
   claudeMd: 'present' | 'absent' | 'differs';
   link: LinkState;
   linkDirOnPath: boolean;
+  /** ~/.zshrc puts .local/bin on PATH (shell-path), so new terminals have it */
+  linkDirInZshrc: boolean;
   error?: string;
 };
 
 export function envMaskStatus(paths: Paths, settings: any, envPath: string | undefined): EnvMaskStatus {
-  const st: EnvMaskStatus = { deny: { expected: 0, present: 0 }, ask: { expected: ASK_RULES.length, present: 0 }, claudeMd: 'absent', link: linkState(paths), linkDirOnPath: onPath(paths, envPath) };
+  const linkDirOnPath = onPath(paths, envPath);
+  // ~/.zshrc is read only when it matters (the folder is not on PATH), and only searched, never shown
+  const st: EnvMaskStatus = { deny: { expected: 0, present: 0 }, ask: { expected: ASK_RULES.length, present: 0 }, claudeMd: 'absent', link: linkState(paths), linkDirOnPath, linkDirInZshrc: !linkDirOnPath && zshrcHasPath(paths) };
   try {
     const { rules } = envDenyRules(paths);
     const have = new Set(currentRules(settings, 'deny'));

@@ -29,7 +29,7 @@ npx github:chesain/snowy-config             # clone into ~/snowy-config (or upda
 The repo has to stay where it is, because your skills, the plugins and `~/.local/bin/snowy` link into it. `npx` clones it into `~/snowy-config` (`--dir <folder>` for another place; an existing install is found and updated with `git pull --ff-only`), then runs `bin/snowy install`. Nothing is published to npm. `--no-install` only clones or updates.
 
 **3. Then, once:**
-- Put `~/.local/bin` on your PATH if `snowy doctor` says it isn't there.
+- Open a new terminal, so `snowy` and `codexp` are on PATH. (With a shell other than zsh, put `~/.local/bin` on PATH yourself.)
 - In Codex, open `/hooks` and trust snowy's hooks. With a personal Codex home, run `codexp`, sign in with that account, and trust them there too.
 - In Claude, run `/reload-plugins` (or start a new session) so `/snowy:*` appears. In Codex the commands are `$snowy:plan` and so on.
 - In VS Code, reload any open windows (⇧⌘P → "Developer: Reload Window") so the Snowy Turns extension starts. If you install VS Code later, run `snowy switch vscode on`.
@@ -47,7 +47,7 @@ If you add Codex, a personal Codex home or herdr later, run the install again; i
 | `~/.codex/config.toml` | The `snowy` permission profile, the snowy plugin, trust for named repos only, status line and notifications |
 | `~/.codex/hooks.json`, `rules/`, `agents/` | snowy's hooks, a rule that blocks revealing `.env` values, the worker agents |
 | `~/.agents/skills/`, `~/.claude/skills/` | Links to the skills in this repo |
-| `~/.local/bin/` | `snowy`, the `snowy-hook` client, and `codexp` (Codex with a personal home) |
+| `~/.local/bin/` | `snowy`, the `snowy-hook` client, and `codexp` (Codex with a personal home); a line at the end of `~/.zshrc` puts this folder on PATH when it isn't there yet |
 | herdr | Each session's state, "needs you" notifications, and the session tree in the Agents list |
 | VS Code | The Snowy Turns extension, to review what each agent turn changed |
 

@@ -35,7 +35,7 @@ function cliFor(kind: Kind, home: string, calls: string[][]): (argv: string[]) =
     let out = '';
     let err = '';
     const opts: MainOpts = {
-      env: { PATH, SNOWY_HOME: home, SNOWY_REPO_DIR: clone },
+      env: { PATH, SHELL: '/bin/zsh', SNOWY_HOME: home, SNOWY_REPO_DIR: clone },
       stdout: (s) => (out += s),
       stderr: (s) => (err += s),
       osascript: absent('osascript', calls),
@@ -103,7 +103,7 @@ const EXPECT: Record<Kind, Expect> = {
     ],
     // both true on a bare Mac: the snowy link in ~/.local/bin isn't reachable as `snowy` until PATH
     // has it, and with neither agent installed there is no one to ask for a second opinion
-    doctorWarns: ['WARN  ~/.local/bin on PATH: no', 'WARN  cross-model reviewers: none; absent: codex, claude, agy (a cross-family review needs both codex and claude)'],
+    doctorWarns: ['WARN  ~/.local/bin on PATH: no (~/.zshrc adds it; open a new terminal)', 'WARN  cross-model reviewers: none; absent: codex, claude, agy (a cross-family review needs both codex and claude)'],
     // ~/.local and ~/.local/share hold snowy's data folder, which stays
     leftovers: ['.local', '.local/share'],
     programs: ['cc', 'code', 'herdr'],
