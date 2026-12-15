@@ -64,8 +64,8 @@ The workflow commands, in order: `plan → tasks → execute → review → vali
 
 | Command | Does |
 |---|---|
-| `/snowy:plan` | Interviews you, writes `PLAN.md`, and has it reviewed |
-| `/snowy:tasks` | Splits the plan into test-first tasks, each with a model and effort sized to its difficulty |
+| `/snowy:plan` | Interviews you, has a read-only planner design the change, saves `PLAN.md` and gets a separate plan review |
+| `/snowy:tasks` | Has the planner turn the approved design into self-contained, test-first tasks with a worker model and effort |
 | `/snowy:execute` | Runs an implementer and a reviewer per task, RED before GREEN, in waves |
 | `/snowy:review` | Checks dependencies against CISA's exploited-vulnerability list, scans for secrets and risky code (opengrep), then has the *other* agent review; blocks on high or critical findings |
 | `/snowy:validate` | Walks through each done criterion with you and records pass or fail |
@@ -74,6 +74,16 @@ The workflow commands, in order: `plan → tasks → execute → review → vali
 | `/snowy:turn` | Shows this turn's files and its Changed / Why / Check lines in a pane beside the chat |
 
 In Codex, type `$snowy:plan` instead of `/snowy:plan`, and use `/side` for side questions.
+
+**Model allocation** — `snowy route plan` shows the planning models. `snowy route` shows only workers. Snowy keeps your session model unchanged and sets the model and effort on each agent it starts.
+
+| Work | Claude Code | Codex |
+|---|---|---|
+| Design, plan review and task breakdown | Fable at `max`, falling back to Opus at `max` | Newest listed Astra at `max` |
+| Lookups and mechanical changes | Haiku | Newest listed Sol |
+| Implementation and code review | Sonnet, or Haiku for easy tasks | Newest listed Sol |
+
+Retries stay on the [five worker levels](docs/07-workflow-commands.md#routing). If a worker needs a design decision or still fails at the top level, the planner gets the evidence to clarify or split the task. To apply changes from this checkout, preview `bin/snowy sync --dry-run`, run `bin/snowy sync` and start fresh sessions.
 
 From the shell:
 

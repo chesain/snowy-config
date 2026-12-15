@@ -1,6 +1,6 @@
 // Routing calibration (docs/07 §Routing, "Calibrate"): assigned versus needed difficulty, from
 // the TASKS.md files of snowy plans in the user's repos (.snowy/plans/*/TASKS.md).
-//   Assigned: the task header, "### T3 · <title>   wave 2 · difficulty 4 · claude opus/max".
+//   Assigned: the task header, "### T3 · <title>   wave 2 · difficulty 4 · claude sonnet/xhigh".
 //   Needed:   the routing row the task passed at, from its history line
 //             "- <date> pass at <model>/<effort> after <n> attempts": the lowest difficulty whose
 //             model and effort are at least that high on the ladders in shared/routing.json.
@@ -118,7 +118,8 @@ export function calibrate(dirs: Iterable<string>, r: Routing, w: { from: number;
   for (let d = 5; d >= 1; d--) {
     const list = passed.filter((t) => t.assigned === d).sort((a, b) => (a.pass!.date < b.pass!.date ? -1 : a.pass!.date > b.pass!.date ? 1 : 0));
     if (!list.length) continue;
-    const firstTry = (t: Task): boolean => t.pass!.attempts === 1 && (t.pass!.needed ?? d) <= d;
+    // A pass on a former planning-tier model says nothing about today's workers.
+    const firstTry = (t: Task): boolean => t.pass!.attempts === 1 && t.pass!.needed !== null && t.pass!.needed <= d;
     const needed: Record<string, number> = {};
     for (const t of list) needed[String(t.pass!.needed ?? '?')] = (needed[String(t.pass!.needed ?? '?')] ?? 0) + 1;
     byDifficulty.push({

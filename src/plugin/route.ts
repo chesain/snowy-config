@@ -1,5 +1,5 @@
-// `snowy route [claude|codex] [1-5] [--model] [--json]`: today's model and effort for each
-// difficulty in shared/routing.json.
+// `snowy route [claude|codex] [plan|1-5] [--model] [--json]`: today's model and effort for each
+// execution difficulty, or the separate planning route in shared/routing.json.
 //   Claude: the model is an alias, and Claude Code resolves it to the newest model of its family,
 //     so it prints as it is.
 //   Codex: there are no aliases, so each family resolves now, at the time of use, to the newest
@@ -86,9 +86,9 @@ export function resolveCodex(r: Routing, families: string[], run: CodexRunner): 
   return { slugs, lastKnown, note: `snowy route: ${reason}; using the last-known ${used}` };
 }
 
-export type RouteRow = { agent: Agent; difficulty: number; label: string; tier: string; model: string; effort: string; source: 'alias' | 'codex' | 'last-known' };
+export type RouteRow = { agent: Agent; difficulty: number | null; label: string; tier: string; model: string; effort: string; source: 'alias' | 'codex' | 'last-known' };
 
-const USAGE = 'usage: snowy route [claude|codex] [1-5] [--model] [--json]';
+const USAGE = 'usage: snowy route [claude|codex] [plan|1-5] [--model] [--json]';
 
 export function routeCommand(o: Output, args: string[], opts: { json: boolean; model: boolean }, deps: { repoDir: string; codex: CodexRunner }): number {
   const usage = (msg: string): number => {
@@ -99,19 +99,17 @@ export function routeCommand(o: Output, args: string[], opts: { json: boolean; m
   const rest = [...args];
   let agents: Agent[] = ['claude', 'codex'];
   if (rest[0] === 'claude' || rest[0] === 'codex') agents = [rest.shift() as Agent];
-  else if (rest[0] !== undefined && !/^\d+$/.test(rest[0])) return usage(`unknown agent "${rest[0]}" (claude or codex)`);
-  let difficulty: number | null = null;
-  if (rest.length) {
-    const d = rest.shift()!;
-    if (!/^[1-5]$/.test(d)) return usage(`difficulty must be 1-5, not "${d}"`);
-    difficulty = Number(d);
-  }
+  else if (rest[0] !== undefined && rest[0] !== 'plan' && !/^\d+$/.test(rest[0])) return usage(`unknown agent "${rest[0]}" (claude or codex)`);
+  const selector = rest.shift();
+  if (selector !== undefined && selector !== 'plan' && !/^[1-5]$/.test(selector)) return usage(`difficulty must be 1-5, not "${selector}"`);
   if (rest.length) return usage(`unexpected argument "${rest[0]}"`);
-  if (opts.model && (agents.length !== 1 || difficulty === null)) return usage('--model needs an agent and a difficulty, e.g. `snowy route codex 5 --model`');
+  if (opts.model && (agents.length !== 1 || selector === undefined)) return usage('--model needs an agent and a difficulty or plan, e.g. `snowy route codex 5 --model`');
   if (opts.model && opts.json) return usage('--model and --json do not go together');
 
   const r = loadRouting(deps.repoDir);
-  const levels = [...r.levels].filter((l) => difficulty === null || l.difficulty === difficulty).sort((x, y) => y.difficulty - x.difficulty);
+  const levels = selector === 'plan'
+    ? [{ ...r.plan, difficulty: null, label: 'plan' }]
+    : r.levels.filter((l) => selector === undefined || l.difficulty === Number(selector)).sort((x, y) => y.difficulty - x.difficulty);
   let codex: Resolution | null = null;
   if (agents.includes('codex')) {
     const families = [...new Set(levels.map((l) => l.codex.model))];
@@ -131,7 +129,7 @@ export function routeCommand(o: Output, args: string[], opts: { json: boolean; m
   if (opts.model) o.out(rows[0].model);
   else if (opts.json) o.out(JSON.stringify(rows, null, 2));
   else {
-    const table = [['agent', 'difficulty', 'model', 'effort', 'tier'], ...rows.map((x) => [x.agent, `${x.difficulty} ${x.label}`, x.model, x.effort, x.source === 'last-known' ? `${x.tier} (last known)` : x.tier])];
+    const table = [['agent', 'difficulty', 'model', 'effort', 'tier'], ...rows.map((x) => [x.agent, x.difficulty === null ? x.label : `${x.difficulty} ${x.label}`, x.model, x.effort, x.source === 'last-known' ? `${x.tier} (last known)` : x.tier])];
     const w = table[0].map((_, i) => Math.max(...table.map((row) => row[i].length)));
     for (const row of table) o.out(row.map((c, i) => (i === row.length - 1 ? c : c.padEnd(w[i]))).join('  '));
   }

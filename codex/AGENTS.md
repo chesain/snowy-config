@@ -15,7 +15,12 @@
 - Build what was asked, nothing extra: no options nobody asked for, no abstraction for code used once, no handling for cases that can't happen. Reuse what the codebase already has.
 - Touch only what the task needs, in the existing style. Don't reformat or refactor nearby code; mention unrelated dead code instead of deleting it, but remove what your own change left unused. Every changed line should trace back to the request.
 - If the result is much longer than the problem needs, rewrite it shorter.
-- Be economical with tokens: read the parts you need, and hand off only big, independent work.
+- Be economical with tokens. Read the parts you need and pass workers only the context for their task.
+
+## Model allocation
+- When coordinating planned work, use `snowy route claude plan` or `snowy route codex plan` for design, plan review and task breakdown. I want the strongest planner at `max` or `xhigh`. On Claude, use Opus if Fable is unavailable.
+- Give each worker a self-contained task with paths, decisions, constraints, ordered edits, tests and expected results. Use the numbered rows from `snowy route claude` or `snowy route codex` for implementation, tests and code review. Set the model and effort explicitly on each call.
+- Keep the session model unchanged. Never promote implementation to a planner. If a task still fails at the highest worker row, send the evidence back for a smaller or clearer plan. Workers never delegate.
 
 ## Prove it
 - Turn the task into a check before you start: a bug gets a failing test first, and a refactor keeps the tests passing before and after.

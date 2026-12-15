@@ -71,7 +71,15 @@ For each criterion:
 
 ## 3. Failures become tasks
 
-For each `fail`, add a task to `TASKS.md` in a new wave after the last one: it covers that criterion, its RED test reproduces the failure the user saw, and its difficulty and routing follow the rules in `/snowy:tasks`. Then `/snowy:execute` picks it up.
+Skip this step if nothing failed. For failures only, have the planner break down the fixes.
+
+Use a fresh read-only planner for the design and all revisions. You coordinate the conversation and write its result to disk. Give it the goal, constraints, relevant paths, prior answers and the instructions and format below.
+
+Start the Agent tool with `subagent_type: "snowy:planner"`, `model: "fable"` and `effort: "max"`. If that model is unavailable, retry with `model: "opus"` at the same effort.
+
+If the tool can't run an approved planning model at `max` or `xhigh`, stop and report the blocker. Never draft on a worker model or silently inherit the session model.
+
+Give it `PLAN.md`, `TASKS.md`, the failures from `UAT.md` and the worker rows from `snowy route claude`. Request one self-contained block per failure in the existing format, with criterion, dependencies, files, ordered edits, edge cases, a RED test reproducing the failure, GREEN condition, verify command and numbered worker route. Append the blocks to `TASKS.md` in a new wave, mark them `todo` and update `tasks.total`.
 
 ## 4. Done
 

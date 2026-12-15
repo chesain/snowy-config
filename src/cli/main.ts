@@ -106,9 +106,9 @@ Slice 3, workflow commands (snowy switch <piece> on|off [--dry-run]):
   snowy apply slice3 [--dry-run]              every piece above, in that order
   snowy gen [--check] [--dry-run]             regenerate plugins/ and the marketplace files in this
                                               repo from shared/ (--check: exit 1 when they differ)
-  snowy route [claude|codex] [1-5] [--model] [--json]
-                                              today's model and effort per difficulty; a Codex family
-                                              resolves to the newest model \`codex debug models\` lists
+  snowy route [claude|codex] [plan|1-5] [--model] [--json]
+                                              worker models and efforts by difficulty, or plan for planning
+                                              Codex uses the newest family member from \`codex debug models\`
   snowy plans init [<slug>] [--title T] [--dry-run] [--json]
                                               create .snowy/plans/ in this repo, exclude .snowy/ in
                                               .git/info/exclude, refresh INDEX.md; with a slug, a new plan

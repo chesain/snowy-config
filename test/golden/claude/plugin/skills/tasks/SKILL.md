@@ -51,11 +51,21 @@ If `snowy` isn't on `PATH`, say so and stop: the user installs it with `bin/snow
 
 Run `snowy plans current --json`. If there is no plan for this branch, say so and suggest `/snowy:plan`. If its `status` is `draft`, ask whether to approve it first. Read `PLAN.md`, and `TASKS.md` if it exists (then you are revising: keep the ids and statuses of tasks that still apply).
 
+Use a fresh read-only planner for the design and all revisions. You coordinate the conversation and write its result to disk. Give it the goal, constraints, relevant paths, prior answers and the instructions and format below.
+
+Start the Agent tool with `subagent_type: "snowy:planner"`, `model: "fable"` and `effort: "max"`. If that model is unavailable, retry with `model: "opus"` at the same effort.
+
+If the tool can't run an approved planning model at `max` or `xhigh`, stop and report the blocker. Never draft on a worker model or silently inherit the session model.
+
+Give the planner the approved plan, existing tasks and this agent's routing table. Ask it to return the complete task breakdown using steps 2–5. Preserve completed tasks and history. Split or clarify blocked tasks before returning them to `todo`.
+
 ## 2. Split
 
 Split the work into tasks that each fit one reviewable turn: about 8 files or 400 changed lines, split at natural boundaries. Each task leaves the code working, with its tests passing. A change that only works as a whole stays one task: mark it large and say why. Every acceptance criterion is covered by at least one task, and every task covers at least one criterion (`AC…`), or is marked as setup with the reason.
 
 Each task is test-first: name the test that is written first (RED), the command that shows it failing and the failure expected, what passing means (GREEN), and the verify command that must pass when the task is done.
+
+Make each block self-contained. Include the dependency outputs it consumes, files and symbols to change, ordered edits, interfaces, examples, edge cases and what must stay unchanged. Split or clarify any task that leaves a design choice to the implementer. If the approved approach must change, go back to `/snowy:plan` before dispatch.
 
 ## 3. Order into waves
 
@@ -63,21 +73,21 @@ Wave 1 holds tasks that depend on nothing. Each later wave holds tasks whose dep
 
 ## 4. Score and route
 
-Score each task's **difficulty from 1 to 5** from its ambiguity, coupling, risk (security, data, migrations, concurrency), size and how hard it is to test. Then take its model and effort from this table (generated from snowy's `shared/routing.json`):
+Score each task's **difficulty from 1 to 5** from coupling, risk (security, data, migrations, concurrency), size and test complexity. Use only the worker rows in this table (from `shared/routing.json`):
 
 | Difficulty | Task shape | Model (Agent tool `model`, an alias) | Effort (`effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `max` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `max` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `xhigh` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `xhigh` |
-| 1 lookup | Search, summarize, inventory | `sonnet` | `xhigh` |
+| 5 critical | Security-sensitive code, concurrency, data migration | `sonnet` | `max` |
+| 4 hard | Multi-file integration, subtle bug, complex tests | `sonnet` | `xhigh` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `sonnet` | `high` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `haiku` | `medium` |
+| 1 lookup | Search, summarize, inventory | `haiku` | `low` |
 
 Each model is an alias, which Claude Code resolves when the agent starts: on the Anthropic API, to the newest model of its family.
 
-Write the model and effort for this agent (claude). The model is the tier name: the Claude alias (`opus`), never a full model id.
+Record the tier and effort for claude as in `claude sonnet/high`. Use the alias so `/snowy:execute` can resolve the current model.
 
-**Calibrate:** read the `history` lines of earlier `TASKS.md` files in `.snowy/plans/*/` if there are any. When tasks of one difficulty passed first time three times in a row, suggest one level lower for similar tasks, and say so.
+Read prior `history` lines in `.snowy/plans/*/TASKS.md`. Suggest one level lower for similar tasks only after three consecutive first-try passes at that difficulty on current worker tiers. Ignore successes on former planning models.
 
 ## 5. Write TASKS.md
 
@@ -86,10 +96,12 @@ Write `.snowy/plans/<slug>/TASKS.md`, one block per task:
 ```markdown
 # Tasks: <plan title>
 
-### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude opus/max
+### T3 · Reject expired tokens                          wave 2 · difficulty 4 · claude sonnet/xhigh
 Covers: AC2 "WHEN a token's exp is past THEN the API returns 401"
-Depends: T1
-Files:  src/auth/verify.ts, test/auth/verify.test.ts
+Depends: T1 supplies the injected clock now() in Unix seconds
+Files:  src/auth/verify.ts (verify), test/auth/verify.test.ts
+Steps:  After signature verification, compare exp with now(). Return the existing 401 response for exp <= now() before loading the user.
+Edges:  Test exp one second before, equal to and one second after now(). Preserve the existing missing-exp policy.
 RED:    test "rejects a token whose exp is in the past" → `npm test -- verify` fails: expected 401, got 200
 GREEN:  that test passes and the suite stays green
 Verify: npm test && npm run typecheck
@@ -98,4 +110,4 @@ Status: todo
 
 `Status` is `todo`, `in-progress`, `done` or `blocked`. `/snowy:execute` appends `history` lines under a task (attempts, escalations, verdicts); keep them.
 
-Then set `state.json` `tasks.total` and `tasks.done`, `phase` to `tasks`, and run `snowy plans init`. Show the user the waves as a short list (id, title, difficulty, model and effort) and suggest `/snowy:execute`.
+Before saving, check every criterion has coverage, each dependency is in an earlier wave and every unfinished task can run from its block and the repo alone. Send gaps back to the planner. Then set `state.json` `tasks.total` and `tasks.done`, `phase` to `tasks`, and run `snowy plans init`. Show the user the waves as a short list (id, title, difficulty, model and effort) and suggest `/snowy:execute`.

@@ -59,8 +59,13 @@ If `snowy` isn't on `PATH`, say so and stop: the user installs it with `bin/snow
 
 ## 2. Read first
 
-Map the code the goal touches before asking anything, so you never ask what the code already answers.
-Use the built-in `explorer` agent for this, or read the files yourself when the area is small.
+Use a fresh read-only planner for the design and all revisions. You coordinate the conversation and write its result to disk. Give it the goal, constraints, relevant paths, prior answers and the instructions and format below.
+
+Run `snowy route codex plan --model`. Use `spawn_agent` with `agent_type: "snowy-planner"`, `fork_turns: "none"`, `model: "<the printed astra slug>"` and `reasoning_effort: "max"`, then `wait_agent`. Use the resolved slug for every local planning call.
+
+If the tool can't run an approved planning model at `max` or `xhigh`, stop and report the blocker. Never draft on a worker model or silently inherit the session model.
+
+Have the planner map the code the goal touches and identify the questions the repository can't answer.
 
 ## 3. Interview
 
@@ -80,7 +85,7 @@ Stop as soon as the plan is unambiguous, usually within eight questions.
 ## 4. Write the plan
 
 1. Pick a short kebab-case slug from the goal. For a new plan run `snowy plans init <slug> --title "<title>"`.
-2. Write `.snowy/plans/<slug>/PLAN.md`:
+2. Send the interview answers back to the planner for a complete draft. Save its response as `.snowy/plans/<slug>/PLAN.md`:
 
 ```markdown
 # <Title>
@@ -93,6 +98,10 @@ Status: draft · Branch: <branch> · Updated: <date>
 ### Non-goals
 ## Approach
 ### Alternatives considered
+### Implementation steps
+1. <AC ids, paths and symbols, exact change, dependencies and check>
+### Contracts and edge cases
+- <inputs, outputs, errors, invariants and compatibility>
 ## Acceptance criteria
 - AC1: WHEN <situation or action> THEN <observable result>
 - AC2: …
@@ -107,15 +116,17 @@ Every acceptance criterion is one `WHEN … THEN …` line with an id (`AC1`, `A
 
 3. Set `state.json` `phase` to `plan`, then run `snowy plans init` to refresh `INDEX.md`.
 
+Resolve open design choices with the planner before handoff. Each step must be implementable from the plan and repo alone.
+
 ## 5. Review
 
 Have the plan reviewed for ambiguity, untestable criteria, missing edge cases, scope creep and risk gaps. Prefer the other agent family, run headless and read-only:
 
 - If `claude` is on `PATH`, run:
-  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model fable --effort max --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
-- Otherwise run `snowy route codex 5 --model`, then spawn the `snowy-plan-reviewer` agent with `spawn_agent` (`agent_type: "snowy-plan-reviewer"`, `model: "<the slug it printed>"`, `reasoning_effort: "max"`) and give it the plan's path. `snowy route codex` returns only models that Codex lists. If a spawn is still refused for its model, use the next family down, `astra` → `sol`, at the same effort.
+  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model fable --effort max --fallback-model opus --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
+- If unavailable, use `spawn_agent` with `agent_type: "snowy-plan-reviewer"`, `fork_turns: "none"`, `model: "<the printed astra slug>"` and `reasoning_effort: "max"`. Give it the plan's path.
 
-Apply the findings you agree with and show the user each revision as a diff. Explain any finding you reject. At most two review rounds; after the second, list what is still open under "Open questions".
+Send findings to the planner for revision. Show the user each diff and explain any rejected findings. After two rounds, list remaining issues under "Open questions". Stop before approval if a decision still blocks implementation.
 
 ## 6. Approve
 

@@ -51,7 +51,7 @@ test('homes: the snowy plugin and worker agents go to both Codex homes; off, doc
   }
   assert.match(r.out, /~\/\.codex-personal\/config\.toml/);
   const n = journalLines(home).length;
-  assert.equal(n, 11, 'settings + 2 × (config.toml + 4 agent files)');
+  assert.equal(n, 13, 'settings + 2 × (config.toml + 5 agent files)');
   assert.equal((await run3(home, ['apply', 'slice3'])).code, 0);
   assert.equal(journalLines(home).length, n, 'a second run journals nothing');
 

@@ -53,7 +53,7 @@ test('slice3 2. apply: the end state, then a second run journals nothing', async
   assert.equal(readSettings(home), expectedSettings());
   assert.equal(read(cfg(home)), CONFIG + '\n' + codexPluginBlock(ROOT).text);
   const files = fs.readdirSync(agentsDir(home)).sort();
-  assert.deepEqual(files, ['snowy-implementer.toml', 'snowy-plan-reviewer.toml', 'snowy-security-reviewer.toml', 'snowy-task-reviewer.toml']);
+  assert.deepEqual(files, ['snowy-implementer.toml', 'snowy-plan-reviewer.toml', 'snowy-planner.toml', 'snowy-security-reviewer.toml', 'snowy-task-reviewer.toml']);
   for (const g of genCodexAgents(ROOT)) {
     assert.equal(read(path.join(agentsDir(home), g.rel)), g.text);
     assert.equal(fs.statSync(path.join(agentsDir(home), g.rel)).mode & 0o777, 0o644);
@@ -61,7 +61,7 @@ test('slice3 2. apply: the end state, then a second run journals nothing', async
   // the block is the only change to config.toml: everything before it is byte-identical
   assert.ok(read(cfg(home)).startsWith(CONFIG));
   const n = journalLines(home).length;
-  assert.equal(n, 6, 'settings + config.toml + 4 agent files');
+  assert.equal(n, 7, 'settings + config.toml + 5 agent files');
   const again = await run3(home, ['apply', 'slice3']);
   assert.equal(again.code, 0, again.err);
   assert.equal(journalLines(home).length, n, 'second run journals nothing');
@@ -166,7 +166,7 @@ test('slice3 7. refusals: the plugin configured by hand, a foreign agent file, a
   assert.equal(f.code, 1);
   assert.match(f.err, /refusing to replace ~\/\.codex\/agents\/snowy-implementer\.toml/);
   assert.equal(read(path.join(agentsDir(foreign), 'snowy-implementer.toml')), 'name = "snowy-implementer"\ndescription = "mine"\ndeveloper_instructions = "mine"\n');
-  assert.equal(fs.readdirSync(agentsDir(foreign)).length, 4, 'the other three are written');
+  assert.equal(fs.readdirSync(agentsDir(foreign)).length, 5, 'the other four are written');
 
   const damaged = withConfig(makeHome(), CONFIG + '\n# snowy:begin snowy-plugin-codex\n[marketplaces.snowy-config]\n');
   const d = await run3(damaged, ['switch', 'snowy-plugin-codex', 'on']);
@@ -252,7 +252,7 @@ test('slice3 11. doctor reports Slice 3 before and after; install runs slice1, s
   assert.equal(r.claude.marketplace, 'ours');
   assert.equal(r.claude.enabled, 'true');
   assert.equal(r.codex.config, 'block');
-  assert.deepEqual(r.agents.files.map((f: any) => f.state), ['current', 'current', 'current', 'current']);
+  assert.deepEqual(r.agents.files.map((f: any) => f.state), genCodexAgents(ROOT).map(() => 'current'));
   // drift: an agent file edited by hand
   fs.appendFileSync(path.join(agentsDir(home), 'snowy-task-reviewer.toml'), '# edit\n');
   const drift = await run3(home, ['doctor']);

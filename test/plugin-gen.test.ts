@@ -120,15 +120,15 @@ test('gen 5. routing lives in shared/routing.json and is embedded from there', (
     assert.ok(claude.includes(`| ${l.difficulty} ${l.label} | ${l.shape} | \`${l.claude.model}\` | \`${l.claude.effort}\` |`), `claude row ${l.difficulty}`);
     assert.ok(codex.includes(`| ${l.difficulty} ${l.label} | ${l.shape} | \`${l.codex.model}\` | \`${l.codex.effort}\` |`), `codex row ${l.difficulty}`);
   }
-  // the user's table (2026-12-09): Haiku, luna and `ultra` are out; ladders run lowest first
+  assert.deepEqual(r.plan, { claude: { model: 'fable', effort: 'max', fallback: 'opus' }, codex: { model: 'astra', effort: 'max' } });
   assert.deepEqual(r.levels.map((l) => `${l.difficulty} ${l.claude.model}/${l.claude.effort} ${l.codex.model}/${l.codex.effort}`).sort().reverse(), [
-    '5 fable/max astra/max',
-    '4 opus/max astra/max',
-    '3 opus/xhigh astra/xhigh',
-    '2 sonnet/xhigh sol/xhigh',
-    '1 sonnet/xhigh sol/xhigh',
+    '5 sonnet/max sol/max',
+    '4 sonnet/xhigh sol/xhigh',
+    '3 sonnet/high sol/high',
+    '2 haiku/medium sol/medium',
+    '1 haiku/low sol/low',
   ]);
-  assert.deepEqual(r.models, { claude: ['sonnet', 'opus', 'fable'], codex: ['sol', 'astra'] });
+  assert.deepEqual(r.models, { claude: ['haiku', 'sonnet'], codex: ['sol'] });
   assert.deepEqual(r.efforts, { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['low', 'medium', 'high', 'xhigh', 'max'] });
   assert.deepEqual(r.lastKnown, { sol: 'gpt-6.2-sol', astra: 'gpt-6.2-astra' });
   assert.equal((r as any).lastResort, undefined);
@@ -143,7 +143,12 @@ test('gen 5. routing lives in shared/routing.json and is embedded from there', (
   fs.writeFileSync(file, JSON.stringify(j));
   const after = genCodexPlugin(repo).find((f) => f.rel === 'skills/tasks/SKILL.md')!.text;
   assert.match(after, /\| 5 critical \| .* \| `nova` \| `max` \|/);
-  assert.match(genCodexPlugin(repo).find((f) => f.rel === 'skills/execute/SKILL.md')!.text, /`sol` → `astra` → `nova`/);
+  assert.match(genCodexPlugin(repo).find((f) => f.rel === 'skills/execute/SKILL.md')!.text, /`codex nova\/max`/);
+  j.plan.claude.effort = 'xhigh';
+  fs.writeFileSync(file, JSON.stringify(j));
+  const updated = genClaudePlugin(repo);
+  assert.equal(frontmatter(updated.find((f) => f.rel === 'agents/planner.md')!.text).effort, 'xhigh');
+  assert.match(updated.find((f) => f.rel === 'skills/tasks/SKILL.md')!.text, /`model: "fable"` and `effort: "xhigh"`/);
   // a model that isn't on the ladder is refused
   const bad = (edit: (x: any) => void, msg: RegExp): void => {
     const k = structuredClone(j);
@@ -153,6 +158,12 @@ test('gen 5. routing lives in shared/routing.json and is embedded from there', (
   };
   bad((k) => (k.levels.find((l: any) => l.difficulty === 1).claude.model = 'haiku-typo'), /haiku-typo/);
   bad((k) => (k.levels.find((l: any) => l.difficulty === 1).codex.effort = 'ultra'), /effort "ultra" is not in efforts\.codex/);
+  bad((k) => (k.plan.claude.effort = 'high'), /plan.claude needs a model at xhigh or max/);
+  bad((k) => k.models.claude.push('opus'), /separate from workers/);
+  bad((k) => k.models.claude.push('fable'), /separate from workers/);
+  bad((k) => k.models.codex.push('astra'), /separate from workers/);
+  bad((k) => (k.levels[0].codex.model = 'astra'), /"astra" is not in models.codex/);
+  bad((k) => delete k.lastKnown.astra, /Codex family "astra" needs a last-known slug/);
   // every Codex family needs a last-known slug of that family
   bad((k) => delete k.lastKnown.nova, /Codex family "nova" needs a last-known slug/);
   bad((k) => (k.lastKnown.nova = 'gpt-7-astra'), /Codex family "nova" needs a last-known slug gpt-<version>-nova/);
@@ -163,13 +174,16 @@ test('gen 6. agents: Claude tool lists and tiers, Codex TOML with no model and a
   const claude = new Map(genClaudePlugin(ROOT).map((f) => [f.rel, f.text]));
   const codex = new Map(genCodexAgents(ROOT).map((f) => [f.rel, f.text]));
   const names = agentSources(ROOT).map((a) => a.name);
-  assert.deepEqual(names, ['implementer', 'plan-reviewer', 'security-reviewer', 'task-reviewer']);
+  assert.deepEqual(names, ['implementer', 'plan-reviewer', 'planner', 'security-reviewer', 'task-reviewer']);
   const fm = (n: string): Record<string, string> => frontmatter(claude.get(`agents/${n}.md`)!);
   assert.equal(fm('plan-reviewer').tools, 'Read, Grep, Glob');
   assert.equal(fm('plan-reviewer').disallowedTools, 'Edit, Write, NotebookEdit');
   assert.equal(fm('plan-reviewer').model, 'fable');
   assert.equal(fm('plan-reviewer').effort, 'max');
-  assert.equal(fm('security-reviewer').model, 'fable');
+  assert.equal(fm('planner').model, 'fable');
+  assert.equal(fm('planner').effort, 'max');
+  assert.equal(fm('planner').tools, 'Read, Grep, Glob');
+  assert.equal(fm('security-reviewer').model, 'sonnet');
   assert.equal(fm('implementer').tools, 'Read, Grep, Glob, Bash, Edit, Write');
   assert.equal(fm('implementer').model, undefined, 'per-task agents take model and effort per call');
   assert.equal(fm('task-reviewer').tools, 'Read, Grep, Glob, Bash');
@@ -181,7 +195,7 @@ test('gen 6. agents: Claude tool lists and tiers, Codex TOML with no model and a
     assert.match(t, /^developer_instructions = '''\nAccess: /m);
     // Codex: a model in the file beats the spawn's, so no file pins one (the spawn passes today's
     // slug from `snowy route codex`); the fixed-tier agents fix their effort only
-    const fixed = n === 'plan-reviewer' || n === 'security-reviewer';
+    const fixed = n === 'planner' || n === 'plan-reviewer' || n === 'security-reviewer';
     assert.equal(/^model = /m.test(t), false, n);
     assert.equal(/^model_reasoning_effort = "max"$/m.test(t), fixed, n);
     // only keys Codex 0.174.0's agent role file accepts
@@ -236,46 +250,43 @@ test('gen 9. claude plugin validate passes on the plugin folder and the marketpl
   }
 });
 
-test('gen 10. route placeholders, escalation and the unavailable-model rule, for both drivers', () => {
+test('gen 10. planning uses its own route, including cross-family review, and workers stay on numbered routes', () => {
   const r = loadRouting(ROOT);
   const R = (s: string, a: 'claude' | 'codex'): string => render(s, a, r, { skill: 'x', repoDir: ROOT });
-  // the tier: an alias or a family
-  assert.equal(R('{{model:5}} {{othermodel:5}} {{effort:5}} {{othereffort:1}}', 'claude'), 'fable astra max xhigh');
-  assert.equal(R('{{model:2}} {{othermodel:4}}', 'codex'), 'sol opus');
-  // as a shell word: a Codex family becomes a real slug when the command runs
-  assert.equal(R('-m {{othershellmodel:5}}', 'claude'), '-m "$(snowy route codex 5 --model)"');
+  assert.equal(R('{{model:plan}} {{othermodel:plan}} {{effort:plan}} {{othereffort:1}}', 'claude'), 'fable astra max low');
+  assert.equal(R('{{model:2}} {{othermodel:4}}', 'codex'), 'sol sonnet');
+  assert.equal(R('-m {{othershellmodel:plan}}', 'claude'), '-m "$(snowy route codex plan --model)"');
   assert.equal(R('-m {{shellmodel:2}}', 'codex'), '-m "$(snowy route codex 2 --model)"');
-  assert.equal(R('--model {{othershellmodel:5}}', 'codex'), '--model fable');
-  assert.equal(R('--model {{shellmodel:3}}', 'claude'), '--model opus');
-  assert.equal(R('{{routeexample:4}}', 'codex'), 'codex astra/max');
-  // escalation: effort first, up to max; then the next model up, at max; then ask
-  const ec = R('{{escalation}}', 'claude');
-  assert.match(ec, /Raise the effort one step at a time, up to `max`: `low` → `medium` → `high` → `xhigh` → `max`/);
-  assert.match(ec, /At `max`, move to the next model up, at `max`: `sonnet` → `opus` → `fable`/);
-  assert.match(ec, /On the top model you can use, at `max`, stop and ask the user/);
-  assert.match(ec, /no separate last resort/);
-  const ex = R('{{escalation}}', 'codex');
-  assert.match(ex, /next family up, at `max`, on the model `snowy route codex` gave for it: `sol` → `astra`/);
-  // unavailable: Claude steps down its ladder; Codex is routed only to listed models
-  assert.match(R('{{unavailable}}', 'claude'), /the Agent call fails|the call fails/);
-  assert.match(R('{{unavailable}}', 'claude'), /Claude Code says it ran the agent on another model\), use the next one down the ladder, `fable` → `opus` → `sonnet`/);
-  assert.match(R('{{unavailable}}', 'codex'), /`snowy route codex` returns only models that Codex lists/);
-  // every generated file: no Haiku, no luna, no ultra, no last resort; a family never stands where Codex needs a slug
-  const all = [...genClaudePlugin(ROOT), ...genCodexPlugin(ROOT), ...genCodexAgents(ROOT)];
-  for (const f of all) {
-    assert.doesNotMatch(f.text, /haiku|luna|ultra|last try/i, f.rel);
+  assert.equal(R('--model {{othershellmodel:plan}}', 'codex'), '--model fable');
+  assert.equal(R('--model {{shellmodel:3}}', 'claude'), '--model sonnet');
+  assert.equal(R('{{routeexample:4}}', 'codex'), 'codex sol/xhigh');
+  for (const f of [...genClaudePlugin(ROOT), ...genCodexPlugin(ROOT), ...genCodexAgents(ROOT)]) {
+    assert.doesNotMatch(f.text, /luna|ultra|last try/i, f.rel);
     assert.doesNotMatch(f.text, /-m (astra|sol)\b|model: "(astra|sol)"|^model = /m, f.rel);
+    if (/^skills\/(execute|review)\//.test(f.rel)) {
+      assert.doesNotMatch(f.text, /\b(fable|opus|astra)\b|snowy route codex plan/i, f.rel);
+    }
   }
-  const plan = genClaudePlugin(ROOT).find((f) => f.rel === 'skills/plan/SKILL.md')!.text;
-  assert.match(plan, /codex exec --sandbox read-only --ephemeral -m "\$\(snowy route codex 5 --model\)" -c model_reasoning_effort="max"/);
-  const xplan = genCodexPlugin(ROOT).find((f) => f.rel === 'skills/plan/SKILL.md')!.text;
-  assert.match(xplan, /--model fable --effort max/);
-  assert.match(xplan, /run `snowy route codex 5 --model`, then spawn the `snowy-plan-reviewer` agent/);
-  const xreview = genCodexPlugin(ROOT).find((f) => f.rel === 'skills/review/SKILL.md')!.text;
-  assert.match(xreview, /run `snowy route codex 5 --model`, then `spawn_agent` with `agent_type: "snowy-security-reviewer"`, `model: "<the slug it printed>"`, `reasoning_effort: "max"`/);
-  // TASKS.md records the tier name; max is no longer kept out of tasks
-  const tasks = genCodexPlugin(ROOT).find((f) => f.rel === 'skills/tasks/SKILL.md')!.text;
-  assert.doesNotMatch(tasks, /Never put `max` in a task/);
-  assert.match(tasks, /the Codex family \(`astra`\), never a slug/);
-  assert.match(genClaudePlugin(ROOT).find((f) => f.rel === 'skills/tasks/SKILL.md')!.text, /the Claude alias \(`opus`\), never a full model id/);
+  const c = new Map(genClaudePlugin(ROOT).map((f) => [f.rel, f.text]));
+  const x = new Map(genCodexPlugin(ROOT).map((f) => [f.rel, f.text]));
+  for (const name of ['plan', 'tasks', 'validate']) {
+    const file = 'skills/' + name + '/SKILL.md';
+    assert.match(c.get(file)!, /`subagent_type: "snowy:planner"`, `model: "fable"` and `effort: "max"`/);
+    assert.match(c.get(file)!, /retry with `model: "opus"` at the same effort/);
+    assert.match(x.get(file)!, /snowy route codex plan --model.*"snowy-planner".*fork_turns: "none".*printed astra slug.*reasoning_effort: "max"/);
+  }
+  assert.match(c.get('skills/plan/SKILL.md')!, /codex exec --sandbox read-only --ephemeral -m "\$\(snowy route codex plan --model\)" -c model_reasoning_effort="max"/);
+  assert.match(x.get('skills/plan/SKILL.md')!, /--model fable --effort max --fallback-model opus/);
+  assert.match(x.get('skills/plan/SKILL.md')!, /"snowy-plan-reviewer".*printed astra slug.*reasoning_effort: "max"/);
+  assert.match(x.get('skills/review/SKILL.md')!, /snowy route codex 5 --model.*"snowy-security-reviewer".*reasoning_effort: "max"/);
+  assert.match(c.get('skills/review/SKILL.md')!, /`model: "sonnet"`, `effort: "max"`/);
+  for (const plugin of [c, x]) {
+    const execute = plugin.get('skills/execute/SKILL.md')!;
+    assert.match(execute, /Recompute the route even for resumed tasks/);
+    assert.match(execute, /current row \+ 1, capped at 5/);
+    assert.match(execute, /At row 5, stop retrying/);
+    assert.match(execute, /`blocked`.*snowy:tasks/);
+    assert.match(plugin.get('skills/tasks/SKILL.md')!, /Steps:.*\nEdges:.*\nRED:.*\nGREEN:.*\nVerify:/);
+    assert.match(plugin.get('skills/validate/SKILL.md')!, /Skip this step if nothing failed\.[\s\S]+read-only planner/);
+  }
 });

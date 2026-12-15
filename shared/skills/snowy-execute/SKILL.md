@@ -1,6 +1,6 @@
 ---
 name: execute
-description: Run the snowy plan's tasks wave by wave, an implementer and a reviewer per task, test first, escalating the model when a task fails.
+description: Run the snowy plan's tasks wave by wave with a test-first implementer and a fresh reviewer. Retry only on worker models and return design gaps for replanning.
 argument-hint: "[--wave N] [--task T3]"
 ---
 # {{cmd:execute}}: implement the tasks
@@ -13,37 +13,35 @@ Options given with the command, if any: {{args}}. `--wave N` runs only that wave
 
 Run `snowy plans current --json`, then read `PLAN.md` and `TASKS.md`. With no `TASKS.md`, suggest `{{cmd:tasks}}` and stop. Set `state.json` `status` to `in-progress` and `phase` to `execute`.
 
-Pick the first wave that still has tasks other than `done` (or the one `--wave` names). Within it, take every task that isn't `done`.
+Pick the first unfinished wave (or the requested wave or task). Skip completed tasks. Keep blocked tasks paused until the planner revises them or the routing issue is resolved. Don't start dependent work while a prerequisite is blocked.
 
-Each task names its difficulty, model and effort. The routing table they come from (snowy's `shared/routing.json`):
+Use the task's difficulty to select a worker from this table for {{driver}}. Recompute the route even for resumed tasks. Replace stale or other-agent assignments in unfinished task headers and preserve history. Never run a model or effort copied from an old task.
 
 {{routing}}
 {{#codex}}
 
-Run `snowy route codex` once now, and spawn every agent below with the slugs it prints: a family's model is the slug on that family's rows. Never pass a family name as a model.
+Run `snowy route codex` once now. Use the printed slug for each row's family. Never pass a bare family as a model. Use `fork_turns: "none"` on every spawn so the worker gets only its assignment.
 {{/codex}}
 
 ## 2. Each task
 
-Mark it `in-progress` in `TASKS.md`. Then:
+Check the task has its inputs, steps, constraints, RED, GREEN and verify command. If anything is missing, use the blocked path below. Otherwise mark it `in-progress` in `TASKS.md`.
 
 1. **Implementer.** Start the `{{agent:implementer}}` agent with the task's model and effort:
 {{#claude}}
-   Agent tool, `subagent_type: "{{agent:implementer}}"`, `model: "<task model>"`, `effort: "<task effort>"`. The model is the alias the task names, and Claude Code resolves it.
+   Agent tool, `subagent_type: "{{agent:implementer}}"`, `model: "<task model>"`, `effort: "<task effort>"`. Pass the current row's alias and effort.
 {{/claude}}
 {{#codex}}
    `spawn_agent` with `agent_type: "{{agent:implementer}}"`, `model: "<today's slug for the task's family>"`, `reasoning_effort: "<task effort>"`. Then `wait_agent` for it.
 {{/codex}}
-   Its prompt is the task block, the plan's criteria it covers, and the plan's path. It shows RED, then GREEN, then refactors with the tests green.
-2. **Reviewer.** Start the `{{agent:task-reviewer}}` agent in a fresh context, one level above the implementer: the model and effort of the next row up in the routing table (difficulty + 1, at most 5){{#codex}}, with that row's slug from `snowy route codex`{{/codex}}. Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
-3. **On a block, or after two failed GREEN attempts,** escalate one step and run the task again with a new implementer, giving it the reviewer's findings:
-
-{{escalation}}
-
-   **A model you can't use.** {{unavailable}} Record it in the task's `history` lines.
+   Give it the task block, covered criteria, plan path and relevant contracts and dependency outputs. It shows RED, then GREEN, then refactors with the tests green.
+2. **Reviewer.** Start `{{agent:task-reviewer}}` in a fresh context with the same tool and explicit model and effort from the next worker row (current row + 1, capped at 5). Give it the task block, criteria and implementer's report. It reviews the spec first (criteria met, meaningful test, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
+3. **Retry.** On a reviewer block or two failed GREEN attempts, record the evidence and route in `history`. Retry with a fresh implementer one row higher and pass along the findings. At row 5, stop retrying. Never promote a worker to a planning model or do its work yourself.
 4. **Done.** On `VERDICT: pass`, mark the task `done` and append a `history` line: `- <date> pass at <model>/<effort> after <n> attempts`. Update `tasks.done` in `state.json`.
 
-Never set a model or effort on yourself, only on the agents you start: switching the session's model makes the next request re-read the whole conversation uncached.
+**Blocked.** On a missing design decision or a failed attempt at the ceiling (`{{routeexample:5}}`), mark the task `blocked`, record the failing check and open question, stop the wave and return it to `{{cmd:tasks}}` for clarification or splitting. Use `{{cmd:plan}}` if the approved design must change. Resume execution only with a revised worker assignment.
+
+Keep the session model unchanged.{{#claude}} If `{{model:1}}` is unavailable, retry at row 3 and log the change.{{/claude}} If you can't explicitly set the worker route or the tool reports an unexpected substitution, mark the task `blocked` and report the routing problem. Never accept work from outside the table.
 
 ## 3. Parallel tasks
 

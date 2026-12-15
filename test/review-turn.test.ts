@@ -48,7 +48,7 @@ test('review cross --turn: the turn diff from its snapshots goes to the reviewer
   const asked: string[][] = [];
   const codexModels: CodexRunner = (args) => {
     asked.push(args);
-    return { status: 0, stdout: catalog(['gpt-6.2-astra', 'gpt-6.10-astra', 'gpt-6.10-sol']) };
+    return { status: 0, stdout: catalog(['gpt-6.2-sol', 'gpt-6.10-astra', 'gpt-6.10-sol']) };
   };
   const r = await run(home, ['review', 'cross', '--turn', `${SID.a.slice(0, 8)}:2`, '--json', '--driver', 'claude'], { cwd: '/', scanTools: tools, codexModels });
   assert.equal(r.code, 0, r.err);
@@ -57,7 +57,7 @@ test('review cross --turn: the turn diff from its snapshots goes to the reviewer
   assert.equal(seen.length, 1);
   const c = seen[0];
   assert.equal(c.cmd, 'codex');
-  assert.deepEqual(c.args.slice(0, 6), ['exec', 'review', '-m', 'gpt-6.10-astra', '-c', 'model_reasoning_effort="max"'], 'the newest astra (6.10 beats 6.2) at max');
+  assert.deepEqual(c.args.slice(0, 6), ['exec', 'review', '-m', 'gpt-6.10-sol', '-c', 'model_reasoning_effort="max"'], 'the newest sol (6.10 beats 6.2) at max');
   assert.ok(c.args.includes('sandbox_mode="read-only"'));
   assert.equal(fs.realpathSync(c.cwd), fs.realpathSync(repo));
   assert.match(c.input, /\+export const b = "turn two";/, 'turn 2 changed src/b.ts');
@@ -65,10 +65,10 @@ test('review cross --turn: the turn diff from its snapshots goes to the reviewer
   assert.match(c.input, /The changes are what one agent turn changed \(turn claude 3fcc0a1e#2\): its stop snapshot compared with its start snapshot [0-9a-f]{40}\./);
   assert.doesNotMatch(c.input, /working tree compared with/);
   assert.match(r.err, /reviewer: codex \(claude drove, so codex reviews\); 3 changed lines against turn claude 3fcc0a1e#2/);
-  assert.match(r.err, /model: gpt-6\.10-astra at effort max \(the difficulty-5 tier\)/);
+  assert.match(r.err, /model: gpt-6\.10-sol at effort max \(the difficulty-5 tier\)/);
   assert.match(r.err, /context: no scanner results/);
 
-  // Codex drove: claude reviews with --model fable --effort max, before the variadic --tools
+  // Codex drove: claude reviews with --model sonnet --effort max, before the variadic --tools
   const cl = fakeTools({
     onPath: ['codex', 'claude'],
     exec: (cmd, args) => {
@@ -80,9 +80,9 @@ test('review cross --turn: the turn diff from its snapshots goes to the reviewer
   assert.equal(r2.code, 0, r2.err);
   const args = seen[1].args;
   assert.equal(seen[1].cmd, 'claude');
-  assert.deepEqual(args.slice(args.indexOf('--model'), args.indexOf('--model') + 4), ['--model', 'fable', '--effort', 'max']);
+  assert.deepEqual(args.slice(args.indexOf('--model'), args.indexOf('--model') + 4), ['--model', 'sonnet', '--effort', 'max']);
   assert.equal(args.at(-2), '--tools', '--tools stays last: it takes several values');
-  assert.match(r2.err, /model: fable at effort max/);
+  assert.match(r2.err, /model: sonnet at effort max/);
   assert.equal(asked.length, 1, 'codex debug models runs only when codex reviews');
 });
 
@@ -113,15 +113,15 @@ test('review cross --turn: cost guard, unknown turns, missing snapshots, bad arg
 });
 
 test('reviewer model: claude alias, codex newest slug or last-known, none for agy; prompt scope; command flags', () => {
-  assert.deepEqual(reviewerModel('claude', null), { model: 'fable', effort: 'max', note: null });
+  assert.deepEqual(reviewerModel('claude', null), { model: 'sonnet', effort: 'max', note: null });
   const known = reviewerModel('codex', null)!;
-  assert.deepEqual([known.model, known.effort], ['gpt-6.2-astra', 'max']);
-  assert.match(known.note!, /last-known gpt-6\.2-astra stands in/);
+  assert.deepEqual([known.model, known.effort], ['gpt-6.2-sol', 'max']);
+  assert.match(known.note!, /last-known gpt-6\.2-sol stands in/);
   const missing = reviewerModel('codex', () => ({ status: null, stdout: '', error: Object.assign(new Error('x'), { code: 'ENOENT' }) }))!;
-  assert.match(missing.note!, /codex is not on PATH; using the last-known gpt-6\.2-astra/);
+  assert.match(missing.note!, /codex is not on PATH; using the last-known gpt-6\.2-sol/);
   assert.equal(reviewerModel('agy', null), null);
-  const o = { schemaJson: '{}', outFile: '/tmp/o.txt', model: { model: 'gpt-6.2-astra', effort: 'max' } };
-  assert.deepEqual(commandFor('codex', 'P', o).args, ['exec', 'review', '-m', 'gpt-6.2-astra', '-c', 'model_reasoning_effort="max"', '-c', 'sandbox_mode="read-only"', '--ephemeral', '-o', '/tmp/o.txt', '-']);
+  const o = { schemaJson: '{}', outFile: '/tmp/o.txt', model: { model: 'gpt-6.2-sol', effort: 'max' } };
+  assert.deepEqual(commandFor('codex', 'P', o).args, ['exec', 'review', '-m', 'gpt-6.2-sol', '-c', 'model_reasoning_effort="max"', '-c', 'sandbox_mode="read-only"', '--ephemeral', '-o', '/tmp/o.txt', '-']);
   assert.ok(!commandFor('agy', 'P', o).args.includes('-m'));
   const branch = buildPrompt({ reviewer: 'claude', baseRef: 'main', mergeBase: 'abc', diff: '', context: [] });
   assert.match(branch, /working tree compared with main \(merge base abc\)/);

@@ -1,6 +1,6 @@
 {
   "name": "snowy",
-  "version": "0.1.0+4ef7063cdc1a",
+  "version": "0.1.0+fd60136141af",
   "description": "snowy workflow commands: plan, tasks, execute, review, validate, push, ask, turn, typed as $snowy:<command>",
   "skills": "./skills/",
   "interface": {

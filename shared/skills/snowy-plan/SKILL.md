@@ -20,13 +20,9 @@ Work through the steps in order. Stay in the normal mode: plan mode can't write 
 
 ## 2. Read first
 
-Map the code the goal touches before asking anything, so you never ask what the code already answers.
-{{#claude}}
-Use the built-in `Explore` subagent for this.
-{{/claude}}
-{{#codex}}
-Use the built-in `explorer` agent for this, or read the files yourself when the area is small.
-{{/codex}}
+{{include:planner}}
+
+Have the planner map the code the goal touches and identify the questions the repository can't answer.
 
 ## 3. Interview
 
@@ -46,7 +42,7 @@ Stop as soon as the plan is unambiguous, usually within eight questions.
 ## 4. Write the plan
 
 1. Pick a short kebab-case slug from the goal. For a new plan run `snowy plans init <slug> --title "<title>"`.
-2. Write `.snowy/plans/<slug>/PLAN.md`:
+2. Send the interview answers back to the planner for a complete draft. Save its response as `.snowy/plans/<slug>/PLAN.md`:
 
 ```markdown
 # <Title>
@@ -59,6 +55,10 @@ Status: draft · Branch: <branch> · Updated: <date>
 ### Non-goals
 ## Approach
 ### Alternatives considered
+### Implementation steps
+1. <AC ids, paths and symbols, exact change, dependencies and check>
+### Contracts and edge cases
+- <inputs, outputs, errors, invariants and compatibility>
 ## Acceptance criteria
 - AC1: WHEN <situation or action> THEN <observable result>
 - AC2: …
@@ -73,22 +73,24 @@ Every acceptance criterion is one `WHEN … THEN …` line with an id (`AC1`, `A
 
 3. Set `state.json` `phase` to `plan`, then run `snowy plans init` to refresh `INDEX.md`.
 
+Resolve open design choices with the planner before handoff. Each step must be implementable from the plan and repo alone.
+
 ## 5. Review
 
 Have the plan reviewed for ambiguity, untestable criteria, missing edge cases, scope creep and risk gaps. Prefer the other agent family, run headless and read-only:
 
 {{#claude}}
 - If `codex` is on `PATH`, run:
-  `codex exec --sandbox read-only --ephemeral -m {{othershellmodel:5}} -c model_reasoning_effort="{{othereffort:5}}" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ~/.codex/agents/snowy-plan-reviewer.toml. Do not edit files."`
-- Otherwise start the `{{agent:plan-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"` and `effort: "{{effort:5}}"`, and give it the plan's path. {{unavailable}}
+  `codex exec --sandbox read-only --ephemeral -m {{othershellmodel:plan}} -c model_reasoning_effort="{{othereffort:plan}}" -o .snowy/plans/<slug>/plan-review.md "Review the plan .snowy/plans/<slug>/PLAN.md. Follow the developer_instructions in ${CODEX_HOME:-$HOME/.codex}/agents/snowy-plan-reviewer.toml. Do not edit files."`
+- If unavailable, start a fresh Agent with `subagent_type: "{{agent:plan-reviewer}}"`, `model: "{{model:plan}}"` and `effort: "{{effort:plan}}"` and give it the plan's path. Use the same fallback as the planner.
 {{/claude}}
 {{#codex}}
 - If `claude` is on `PATH`, run:
-  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model {{othershellmodel:5}} --effort {{othereffort:5}} --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
-- Otherwise run `snowy route codex 5 --model`, then spawn the `{{agent:plan-reviewer}}` agent with `spawn_agent` (`agent_type: "{{agent:plan-reviewer}}"`, `model: "<the slug it printed>"`, `reasoning_effort: "{{effort:5}}"`) and give it the plan's path. {{unavailable}}
+  `claude -p "Review the plan .snowy/plans/<slug>/PLAN.md. Do not edit files." --agent snowy:plan-reviewer --model {{othershellmodel:plan}} --effort {{othereffort:plan}} --fallback-model {{planfallback}} --permission-mode dontAsk --no-session-persistence > .snowy/plans/<slug>/plan-review.md`
+- If unavailable, use `spawn_agent` with `agent_type: "{{agent:plan-reviewer}}"`, `fork_turns: "none"`, `model: "<the printed {{model:plan}} slug>"` and `reasoning_effort: "{{effort:plan}}"`. Give it the plan's path.
 {{/codex}}
 
-Apply the findings you agree with and show the user each revision as a diff. Explain any finding you reject. At most two review rounds; after the second, list what is still open under "Open questions".
+Send findings to the planner for revision. Show the user each diff and explain any rejected findings. After two rounds, list remaining issues under "Open questions". Stop before approval if a decision still blocks implementation.
 
 ## 6. Approve
 

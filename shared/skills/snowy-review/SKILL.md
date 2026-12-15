@@ -39,12 +39,12 @@ Run `snowy review cross --json --base <base> --driver {{driver}}`. It runs the o
 
 If it can't run (the other agent isn't installed or signed in), fall back to the same agent in a fresh context:
 {{#claude}}
-the `{{agent:security-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"`, `effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4. {{unavailable}}
+the `{{agent:security-reviewer}}` subagent with the Agent tool, `model: "{{model:5}}"`, `effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4.
 {{/claude}}
 {{#codex}}
-run `snowy route codex 5 --model`, then `spawn_agent` with `agent_type: "{{agent:security-reviewer}}"`, `model: "<the slug it printed>"`, `reasoning_effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4. {{unavailable}}
+run `snowy route codex 5 --model`, then `spawn_agent` with `agent_type: "{{agent:security-reviewer}}"`, `fork_turns: "none"`, `model: "<the slug it printed>"`, `reasoning_effort: "{{effort:5}}"`. Give it the base, the changed files and the findings of stages 1-4.
 {{/codex}}
-Its answer is a JSON array in the same format.
+Its answer is a JSON array in the same format. If the worker route is unavailable, report the review as blocked. Never substitute a planning model.
 
 ## 6. Refute
 

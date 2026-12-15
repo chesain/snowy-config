@@ -15,23 +15,23 @@ import { ROOT } from './helpers.ts';
 
 const TASKS = `# Tasks: ${MARK} plan
 
-### T1 · ${MARK} one                       wave 1 · difficulty 3 · claude opus/xhigh
+### T1 · ${MARK} one                       wave 1 · difficulty 3 · claude sonnet/high
 Status: done
-- 2026-12-01 pass at opus/xhigh after 1 attempts
-### T2 · two                              wave 1 · difficulty 3 · claude opus/xhigh
+- 2026-12-01 pass at sonnet/high after 1 attempts
+### T2 · two                              wave 1 · difficulty 3 · claude sonnet/high
 Status: done
-- 2026-12-02 pass at opus/xhigh after 1 attempt
-### T3 · three                            wave 2 · difficulty 3 · claude opus/xhigh
+- 2026-12-02 pass at sonnet/high after 1 attempt
+### T3 · three                            wave 2 · difficulty 3 · claude sonnet/high
 Status: done
-- 2026-12-03 pass at opus/xhigh after 1 attempts
-### T4 · four                             wave 2 · difficulty 2 · claude sonnet/xhigh
+- 2026-12-03 pass at sonnet/high after 1 attempts
+### T4 · four                             wave 2 · difficulty 2 · claude haiku/medium
 Status: done
-- 2026-12-03 block: escalated to sonnet/max
-- 2026-12-04 pass at sonnet/max after 2 attempts
-### T5 · five                             wave 3 · difficulty 4 · codex astra/max
+- 2026-12-03 block: escalated to sonnet/high
+- 2026-12-04 pass at sonnet/high after 2 attempts
+### T5 · five                             wave 3 · difficulty 4 · codex sol/xhigh
 Status: done
-- 2026-12-05 pass at gpt-6.2-astra/max after 1 attempts
-### T6 · six                              wave 3 · difficulty 2 · claude sonnet/xhigh
+- 2026-12-05 pass at gpt-6.2-sol/xhigh after 1 attempts
+### T6 · six                              wave 3 · difficulty 2 · claude haiku/medium
 Status: todo
 `;
 
@@ -131,11 +131,20 @@ test('stats: routing calibration from TASKS.md history lines (assigned vs needed
     suggestions: ['difficulty 3: the last 3 tasks passed first time; /snowy:tasks can suggest difficulty 2 for similar tasks'],
   }, 'the repo is found through a session cwd, not the current folder');
   const r = loadRouting(ROOT);
-  assert.equal(neededDifficulty(r, 'claude', 'sonnet', 'max'), 3, 'above sonnet/xhigh, below opus/xhigh: rounds up');
-  assert.equal(neededDifficulty(r, 'claude', 'fable', 'max'), 5);
-  assert.equal(neededDifficulty(r, 'codex', 'gpt-6.10-sol', 'xhigh'), 1);
-  assert.equal(neededDifficulty(r, 'claude', 'haiku', 'low'), null);
+  assert.equal(neededDifficulty(r, 'claude', 'sonnet', 'max'), 5);
+  assert.equal(neededDifficulty(r, 'claude', 'haiku', 'low'), 1);
+  assert.equal(neededDifficulty(r, 'codex', 'gpt-6.10-sol', 'xhigh'), 4);
+  assert.equal(neededDifficulty(r, 'claude', 'fable', 'max'), null);
+  assert.equal(neededDifficulty(r, 'codex', 'gpt-6.2-astra', 'max'), null);
   assert.equal(parseTasks('### T9 · x   wave 1 · difficulty 5 · claude fable/max\n- 2026-12-01 pass at fable/max after 3 attempts\n', r)[0].pass!.attempts, 3);
+});
+
+test('stats: legacy planning models do not establish a streak for cheaper workers', async () => {
+  const { home, repo } = statsHome();
+  fs.writeFileSync(path.join(repo, '.snowy', 'plans', 'p1', 'TASKS.md'), TASKS.replaceAll('sonnet/high', 'opus/xhigh'));
+  const j = JSON.parse((await run(home, ['stats', '--json'], { cwd: repo })).out);
+  assert.deepEqual(j.routing.byDifficulty.find((d: any) => d.difficulty === 3).needed, { '?': 3 });
+  assert.deepEqual(j.routing.suggestions, []);
 });
 
 test('stats --days: the window moves; text output; nothing from the transcripts is printed or written', async () => {

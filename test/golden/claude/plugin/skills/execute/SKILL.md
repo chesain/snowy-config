@@ -1,6 +1,6 @@
 ---
 name: execute
-description: "Run the snowy plan's tasks wave by wave, an implementer and a reviewer per task, test first, escalating the model when a task fails."
+description: "Run the snowy plan's tasks wave by wave with a test-first implementer and a fresh reviewer. Retry only on worker models and return design gaps for replanning."
 argument-hint: "[--wave N] [--task T3]"
 disable-model-invocation: true
 ---
@@ -54,39 +54,34 @@ If `snowy` isn't on `PATH`, say so and stop: the user installs it with `bin/snow
 
 Run `snowy plans current --json`, then read `PLAN.md` and `TASKS.md`. With no `TASKS.md`, suggest `/snowy:tasks` and stop. Set `state.json` `status` to `in-progress` and `phase` to `execute`.
 
-Pick the first wave that still has tasks other than `done` (or the one `--wave` names). Within it, take every task that isn't `done`.
+Pick the first unfinished wave (or the requested wave or task). Skip completed tasks. Keep blocked tasks paused until the planner revises them or the routing issue is resolved. Don't start dependent work while a prerequisite is blocked.
 
-Each task names its difficulty, model and effort. The routing table they come from (snowy's `shared/routing.json`):
+Use the task's difficulty to select a worker from this table for claude. Recompute the route even for resumed tasks. Replace stale or other-agent assignments in unfinished task headers and preserve history. Never run a model or effort copied from an old task.
 
 | Difficulty | Task shape | Model (Agent tool `model`, an alias) | Effort (`effort`) |
 |---|---|---|---|
-| 5 critical | Security-sensitive code, cross-module design, concurrency, data migration | `fable` | `max` |
-| 4 hard | Multi-file feature, subtle bug, unclear test seam | `opus` | `max` |
-| 3 standard | Clear scope, 1-3 files, obvious tests | `opus` | `xhigh` |
-| 2 easy | Mechanical edits, config, docs, test scaffolds | `sonnet` | `xhigh` |
-| 1 lookup | Search, summarize, inventory | `sonnet` | `xhigh` |
+| 5 critical | Security-sensitive code, concurrency, data migration | `sonnet` | `max` |
+| 4 hard | Multi-file integration, subtle bug, complex tests | `sonnet` | `xhigh` |
+| 3 standard | Clear scope, 1-3 files, obvious tests | `sonnet` | `high` |
+| 2 easy | Mechanical edits, config, docs, test scaffolds | `haiku` | `medium` |
+| 1 lookup | Search, summarize, inventory | `haiku` | `low` |
 
 Each model is an alias, which Claude Code resolves when the agent starts: on the Anthropic API, to the newest model of its family.
 
 ## 2. Each task
 
-Mark it `in-progress` in `TASKS.md`. Then:
+Check the task has its inputs, steps, constraints, RED, GREEN and verify command. If anything is missing, use the blocked path below. Otherwise mark it `in-progress` in `TASKS.md`.
 
 1. **Implementer.** Start the `snowy:implementer` agent with the task's model and effort:
-   Agent tool, `subagent_type: "snowy:implementer"`, `model: "<task model>"`, `effort: "<task effort>"`. The model is the alias the task names, and Claude Code resolves it.
-   Its prompt is the task block, the plan's criteria it covers, and the plan's path. It shows RED, then GREEN, then refactors with the tests green.
-2. **Reviewer.** Start the `snowy:task-reviewer` agent in a fresh context, one level above the implementer: the model and effort of the next row up in the routing table (difficulty + 1, at most 5). Give it the task block, the criteria, and the implementer's report. It reviews the spec first (criteria met, the test really tests them, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
-3. **On a block, or after two failed GREEN attempts,** escalate one step and run the task again with a new implementer, giving it the reviewer's findings:
-
-   - Raise the effort one step at a time, up to `max`: `low` → `medium` → `high` → `xhigh` → `max`.
-   - At `max`, move to the next model up, at `max`: `sonnet` → `opus` → `fable`.
-   - On the top model you can use, at `max`, stop and ask the user what to do. There is no separate last resort.
-   - Record each step in the task's `history` lines.
-
-   **A model you can't use.** If a model can't be used (the call fails, or Claude Code says it ran the agent on another model), use the next one down the ladder, `fable` → `opus` → `sonnet`, at the same effort; the one that works is then the top model you can use. Record it in the task's `history` lines.
+   Agent tool, `subagent_type: "snowy:implementer"`, `model: "<task model>"`, `effort: "<task effort>"`. Pass the current row's alias and effort.
+   Give it the task block, covered criteria, plan path and relevant contracts and dependency outputs. It shows RED, then GREEN, then refactors with the tests green.
+2. **Reviewer.** Start `snowy:task-reviewer` in a fresh context with the same tool and explicit model and effort from the next worker row (current row + 1, capped at 5). Give it the task block, criteria and implementer's report. It reviews the spec first (criteria met, meaningful test, RED before GREEN, verify passes), then code quality and scope, and answers `VERDICT: pass` or `VERDICT: block`.
+3. **Retry.** On a reviewer block or two failed GREEN attempts, record the evidence and route in `history`. Retry with a fresh implementer one row higher and pass along the findings. At row 5, stop retrying. Never promote a worker to a planning model or do its work yourself.
 4. **Done.** On `VERDICT: pass`, mark the task `done` and append a `history` line: `- <date> pass at <model>/<effort> after <n> attempts`. Update `tasks.done` in `state.json`.
 
-Never set a model or effort on yourself, only on the agents you start: switching the session's model makes the next request re-read the whole conversation uncached.
+**Blocked.** On a missing design decision or a failed attempt at the ceiling (`claude sonnet/max`), mark the task `blocked`, record the failing check and open question, stop the wave and return it to `/snowy:tasks` for clarification or splitting. Use `/snowy:plan` if the approved design must change. Resume execution only with a revised worker assignment.
+
+Keep the session model unchanged. If `haiku` is unavailable, retry at row 3 and log the change. If you can't explicitly set the worker route or the tool reports an unexpected substitution, mark the task `blocked` and report the routing problem. Never accept work from outside the table.
 
 ## 3. Parallel tasks
 
